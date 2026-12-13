@@ -16,7 +16,7 @@
 
       <h3>
         <span class="indicator" [class.active]="!auctionComplete()"></span>
-        {{ auctionComplete() ? 'Auction Complete' : 'Live Auction' }}
+        {{ auctionComplete() ? 'Auction Complete' : liveCount() > 1 ? liveCount() + ' Live Auctions' : 'Live Auction' }}
       </h3>
     </div>
 

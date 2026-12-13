@@ -81,6 +81,28 @@
             }
           }
 
+          @if (config.auctions && (auctions$ | async); as auctions) {
+            <section>
+              <div class="inner">
+                <h3 i18n>Auctions</h3>
+
+                  <div class="section-stats-wrapper">
+                    <p i18n>Showing auctions ending soon, <a class="highlight" [routerLink]="['market', 'auctions']">({{ auctions.length | number }}) view all.</a></p>
+                  </div>
+
+                  <app-market-item-grid
+                    [marketItemData]="auctions"
+                    [viewType]="'compact'"
+                    [limit]="(isMobile$ | async) ? 100 : 110"
+                    [fitCount]="allCount"
+                    [marketType]="'auctions'"
+                    [activeSort]="SortOption.PRICE_HIGH"
+                    [defaultBackground]="activeCollection.defaultBackground"
+                  />
+              </div>
+            </section>
+          }
+
           <section>
             <div class="inner">
               <h3 i18n>For Sale</h3>
@@ -106,28 +128,6 @@
               }
             </div>
           </section>
-
-          @if (config.auctions && (auctions$ | async); as auctions) {
-            <section>
-              <div class="inner">
-                <h3 i18n>Auctions</h3>
-
-                  <div class="section-stats-wrapper">
-                    <p i18n>Showing auctions ending soon, <a class="highlight" [routerLink]="['market', 'auctions']">({{ auctions.length | number }}) view all.</a></p>
-                  </div>
-
-                  <app-market-item-grid
-                    [marketItemData]="auctions"
-                    [viewType]="'compact'"
-                    [limit]="(isMobile$ | async) ? 100 : 110"
-                    [fitCount]="allCount"
-                    [marketType]="'auctions'"
-                    [activeSort]="SortOption.PRICE_HIGH"
-                    [defaultBackground]="activeCollection.defaultBackground"
-                  />
-              </div>
-            </section>
-          }
 
           <section>
             <div class="inner">

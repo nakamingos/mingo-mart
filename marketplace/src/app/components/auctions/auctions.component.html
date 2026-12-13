@@ -2,6 +2,7 @@
   [item]="activeAuction()!"
   [collection]="collection()!"
   [navButtons]="(auctions()?.length ?? 0) > 1"
+  [liveCount]="liveCount()"
   (nextClicked)="nextAuction()"
   (prevClicked)="prevAuction()"
 />

@@ -1,4 +1,4 @@
-import { Component, effect, input, output, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
 import { LazyImageModule } from '@/modules/lazy-image.module';
@@ -32,12 +32,26 @@ export class AuctionsComponent {
   collection = input<Collection | null | undefined>();
 
   activeAuction = signal<MarketItem | null>(null);
+
+  /** Ticks every 10 seconds, so an auction that runs out stops counting as live */
+  private now = signal(Date.now());
+
+  /** Auctions not settled whose time hasn't run out (no end time yet: waiting for a first bid) */
+  liveCount = computed(() => {
+    const now = this.now();
+    return (this.auctions() ?? []).filter(({ auction }) => (
+      !!auction && !auction.settled && (!auction.endTime || new Date(auction.endTime).getTime() > now)
+    )).length;
+  });
   activeAuctionIndex = signal(0);
 
   constructor(
     public dataSvc: DataService,
     public imageSvc: ImageService
   ) {
+
+    const ticker = setInterval(() => this.now.set(Date.now()), 10_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(ticker));
 
     effect(async () => {
       const auctions = this.auctions();

@@ -58,6 +58,8 @@ export class AuctionComponent {
   collection$ = toObservable(this.collection);
 
   navButtons = input<boolean>(false);
+  /** How many of the collection's auctions are live, for the header ("2 Live Auctions") */
+  liveCount = input<number>(1);
   nextClicked = output<void>();
   prevClicked = output<void>();
 

@@ -17,6 +17,8 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 
 import { GlobalState } from '@/models/global-state';
 import { getEventVenueLabel } from '@/constants/event-venues';
+import { isCreatedForSomeoneElse } from '@/constants/created-for';
+import { Event } from '@/models/db';
 
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
 
@@ -61,6 +63,11 @@ export class UserActivityComponent {
   };
 
   getVenueLabel = getEventVenueLabel;
+
+  label(event: Event): string {
+    if (event.type === 'created' && isCreatedForSomeoneElse(event)) return 'Created for';
+    return this.labels[event.type];
+  }
 
   usd$ = this.store.select(dataStateSelectors.selectUsd);
 

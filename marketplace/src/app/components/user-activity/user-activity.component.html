@@ -20,7 +20,7 @@
         <tr>
           <td>
             <div class="cell-inner">
-              {{ labels[event.type] }}
+              {{ label(event) }}
               @if (getVenueLabel(event.venue); as venueLabel) {
                 <span>({{ venueLabel }})</span>
               }
@@ -78,7 +78,7 @@
 
           <div class="label">
             @if (event.type) {
-              <div>{{ labels[event.type] }}</div>
+              <div>{{ label(event) }}</div>
             }
 
             @if (

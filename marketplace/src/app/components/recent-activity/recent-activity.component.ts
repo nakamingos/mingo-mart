@@ -28,6 +28,7 @@ import { combineLatest, firstValueFrom, map } from 'rxjs';
 
 import { ActivityGroup, visibleActivity } from './activity-groups';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { isCreatedForSomeoneElse } from '@/constants/created-for';
 
 @Component({
   standalone: true,
@@ -145,6 +146,7 @@ export class RecentActivityComponent {
 
   label(group: ActivityGroup): string {
     const type = group.event.type!;
+    if (type === 'created' && isCreatedForSomeoneElse(group.event)) return 'Created for';
     return (group.items.length > 1 && this.bundleLabels[type]) || this.labels[type];
   }
 

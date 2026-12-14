@@ -2,11 +2,14 @@
   @if (item(); as item) {
     @if (item.isSupported && !disabled()) {
 
-      <!-- In escrow (ours or another market's) for this wallet: what it could do once it's back in
-           the wallet shows greyed out, saying where to withdraw it from -->
+      <!-- In escrow (ours or another market's) for this wallet, or wrapped in an Emblem vault it
+           holds: what it could do once it's back in the wallet shows greyed out, saying how -->
       @let isDepositor = (item.prevOwner | lowercase) === (address | lowercase);
       @let withdrawFrom = (web3Svc.hasMarket && item.isEscrowed && isDepositor) ? 'escrow'
         : (item.escrowVenue && isDepositor) ? venueLabel(item.escrowVenue) : null;
+      @let isWrapHolder = !!item.wrap?.owner && (item.wrap?.owner | lowercase) === (address | lowercase);
+      @let blockedNote = withdrawFrom ? 'Withdraw from ' + withdrawFrom + ' first'
+        : isWrapHolder ? 'Unwrap on ' + venueLabel(item.wrap!.venue) + ' first' : null;
 
       <!-- Remint button -->
       <!-- @if (chainId === 11155111 && isDev) {
@@ -27,8 +30,8 @@
           @if (actionsState().auction) {
             <ng-container *ngTemplateOutlet="auctionForm; context:{ $implicit: item }" />
           }
-        } @else if (withdrawFrom) {
-          <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Send to auction', from: withdrawFrom, class: 'send-to-auction-button' }" />
+        } @else if (blockedNote) {
+          <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Send to auction', note: blockedNote, class: 'send-to-auction-button' }" />
         }
       }
 
@@ -67,8 +70,8 @@
         @if (actionsState().sell) {
           <ng-container *ngTemplateOutlet="sellForm; context:{ $implicit: item }" />
         }
-      } @else if (web3Svc.hasMarket && item.escrowVenue && withdrawFrom) {
-        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Sell on Mingo Mart', from: withdrawFrom, class: 'sell' }" />
+      } @else if (web3Svc.hasMarket && ((item.escrowVenue && withdrawFrom) || isWrapHolder)) {
+        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Sell on Mingo Mart', note: blockedNote, class: 'sell' }" />
       }
 
       <!-- Escrow actions (Send) -->
@@ -145,8 +148,8 @@
         @if (actionsState().transfer) {
           <ng-container *ngTemplateOutlet="transferForm; context:{ $implicit: item }" />
         }
-      } @else if (withdrawFrom) {
-        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Transfer', from: withdrawFrom, class: 'transfer' }" />
+      } @else if (blockedNote) {
+        <ng-container *ngTemplateOutlet="needsWithdraw; context:{ $implicit: 'Transfer', note: blockedNote, class: 'transfer' }" />
       }
 
       <!-- Bridge button -->
@@ -176,6 +179,22 @@
 }
 
 <!-- Out links -->
+<!-- Wrapped in an Emblem vault: its holder can unwrap it on Emblem's site (a bundle's vault, all its items) -->
+@if (emblemUnwrapUrl(item()); as unwrapUrl) {
+  @if ((walletAddress$ | async); as address) {
+    @if ((address | lowercase) === (item().wrap?.owner | lowercase)) {
+      <a
+        class="button external-button unwrap"
+        [href]="unwrapUrl"
+        target="_blank"
+        rel="noopener">
+
+        {{ (item().wrap?.bundleSize ?? 1) > 1 ? 'Unwrap bundle on Emblem Vault' : 'Unwrap on Emblem Vault' }}
+      </a>
+    }
+  }
+}
+
 <!-- Listed on OpenSea (wrapped): buy it there. Not for the seller (whoever holds the wrapper). -->
 @if (openSeaListingUrl(item()); as openSeaUrl) {
   @if (((walletAddress$ | async) | lowercase) !== (item().wrap?.owner | lowercase)) {
@@ -282,10 +301,10 @@
 </ng-template>
 
 <!-- An action the item can't take until it's withdrawn -->
-<ng-template #needsWithdraw let-label let-from="from" let-class="class">
+<ng-template #needsWithdraw let-label let-note="note" let-class="class">
   <button type="button" [class]="class + ' needs-withdraw'" disabled>
     <span>{{ label }}</span>
-    <span class="note">Withdraw it from {{ from }} first</span>
+    <span class="note">{{ note }}</span>
   </button>
 </ng-template>
 

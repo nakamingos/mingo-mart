@@ -29,6 +29,11 @@ const eventVenueLogos: Partial<Record<EventVenue, string>> = {
 /** Emblem's ethscriptions wrapper (an ERC-721): OpenSea's "ethscriptions" collection */
 export const EMBLEM_VAULT_WRAPPER_ADDRESS = '0x8c3c0274c33f263f0a55d129cfc8eaa3667a9e8b';
 
+/** Where the holder of an Emblem vault (wrapper token) can unwrap it, on Emblem's site */
+export function getEmblemUnwrapUrl(wrapperTokenId: string): string {
+  return `https://emblemvault.ai/wrap/lookup?vault=${wrapperTokenId}`;
+}
+
 /** An Emblem wrapper token's page on OpenSea */
 export function getOpenSeaItemUrl(wrapperTokenId: string): string {
   return `https://opensea.io/item/ethereum/${EMBLEM_VAULT_WRAPPER_ADDRESS}/${wrapperTokenId}`;

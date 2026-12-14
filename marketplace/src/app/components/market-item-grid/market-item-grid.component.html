@@ -43,6 +43,8 @@
   }
 
   <ng-template #marketItemTemplate let-marketItem let-i="index">
+    <!-- Listed: the listed colour. In For Sale, every listing, wherever it is (other markets' show their
+         logo); in Owned and All, Mingo Mart's -->
     <div
       class="item"
       (waIntersectionObservee)="onIntersection($event)"
@@ -63,10 +65,8 @@
         marketItem.event?.type === 'wrapped'
       "
       [class.listing]="
-        (
-          marketType === 'listings' ||
-          ((marketType === 'owned' || marketType === 'all') && viewType === 'market')
-        ) && marketItem.listing
+        (marketType === 'listings' && (marketItem.listing || marketItem.externalListing)) ||
+        ((marketType === 'owned' || marketType === 'all') && viewType === 'market' && marketItem.listing)
       "
       [class.auction]="
         (

@@ -83,6 +83,22 @@
         mix-blend-mode: normal;
         transform: translateY(0);
       }
+
+      // The auctioned item rides up with the page (and its auction card); the page covers the
+      // spot it leaves as fast as it leaves it. No transition on transform, or it would lag.
+      &.scrolls-with-page {
+        transform: translateY(calc(var(--page-scroll, 0px) * -1));
+        transition-property: opacity, filter;
+
+        // Moved by the browser with the scroll itself, so it can't fall a frame behind: each pixel
+        // scrolled (up to 2000) moves it a pixel up
+        @supports (animation-timeline: scroll()) {
+          transform: none;
+          animation: scroll-with-page linear both;
+          animation-timeline: scroll(root block);
+          animation-range: 0px 2000px;
+        }
+      }
     }
   }
 }
@@ -92,4 +108,9 @@ app-collection-info {
   z-index: 1;
   bottom: 0;
   left: 0;
+}
+
+@keyframes scroll-with-page {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2000px); }
 }

@@ -16,7 +16,7 @@ import { Event, ExternalListing, Listing, MarketItem } from '@/models/db';
 import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
-import { Collection } from '@/models/data.state';
+import { Collection, CollectionStats } from '@/models/data.state';
 import { SortOption } from '@/models/sorts.model';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
@@ -1397,6 +1397,25 @@ export class DataService {
    * @param slug Collection slug
    * @param days Number of days to fetch stats for
    */
+  /** A collection's volume (all time, 30 days, 7 days, 24 hours), sales and owners, for its stats bar */
+  fetchCollectionStats(slug: string): Observable<CollectionStats | null> {
+    return from(supabase.rpc(`fetch_collection_stats${this.suffix}`, { p_slug: slug })).pipe(
+      map((res: any) => {
+        if (res.error || !res.data) return null;
+        const data = res.data;
+        return {
+          volume: Number(data.volume),
+          volume7d: Number(data.volume7d),
+          volume30d: Number(data.volume30d),
+          volume24h: Number(data.volume24h),
+          sales: Number(data.sales),
+          owners: Number(data.owners),
+        };
+      }),
+      catchError(() => of(null)),
+    );
+  }
+
   fetchStats(slug: string, days: number = 1000): Observable<any> {
     const endDate = new Date();
     const startDate = new Date();

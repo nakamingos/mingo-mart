@@ -1,3 +1,14 @@
-<!-- {{ collection() | json }} -->
+<div class="stats-bar">
+  <h2 class="name">{{ collection()?.name }}</h2>
 
-{{ stats$ | async | json }}
+  @if (items().length) {
+    <dl class="stats">
+      @for (item of items(); track item.label) {
+        <div class="stat">
+          <dt>{{ item.label }}</dt>
+          <dd>{{ item.value }}</dd>
+        </div>
+      }
+    </dl>
+  }
+</div>

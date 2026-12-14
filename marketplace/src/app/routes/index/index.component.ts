@@ -13,6 +13,7 @@ import { SplashComponent } from '@/routes/index/splash/splash.component';
 import { BrbComponent } from '@/components/brb/brb.component';
 import { MintComponent } from '@/components/mint/mint.component';
 import { AuctionsComponent } from '@/components/auctions/auctions.component';
+import { StatsComponent } from '@/components/stats/stats.component';
 
 import { CalcPipe } from '@/pipes/calculate.pipe';
 
@@ -40,6 +41,7 @@ import * as marketStateSelectors from '@/state/market/market-state.selectors';
     BrbComponent,
     MintComponent,
     AuctionsComponent,
+    StatsComponent,
 
     CalcPipe,
   ],

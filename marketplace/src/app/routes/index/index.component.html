@@ -36,6 +36,8 @@
 
       <div class="sections-wrapper">
 
+        <app-stats [collection]="activeCollection" [listings]="listings$ | async" />
+
         <section class="overview">
           <app-recent-activity
             [collection]="activeCollection"

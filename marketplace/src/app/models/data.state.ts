@@ -46,6 +46,18 @@ export interface Collection {
   };
 }
 
+/** A collection's trading numbers, for the stats bar on its page */
+export interface CollectionStats {
+  /** All-time volume, in ETH */
+  volume: number;
+  volume7d: number;
+  volume30d: number;
+  volume24h: number;
+  sales: number;
+  /** Wallets that own its items (escrowed items count for the seller, wrapped ones for the wrapper's holder) */
+  owners: number;
+}
+
 export interface DataState {
   usd: number | null;
   events: Event[] | null;

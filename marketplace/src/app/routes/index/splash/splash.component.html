@@ -18,6 +18,7 @@
       class="image-wrapper"
       [style.visibility]="shown[idx] ? null : 'hidden'"
       [class.center]="idx === centerIndex()"
+      [class.scrolls-with-page]="idx === centerIndex() && centerIsAuction()"
       [class]="image.type"
       (dblclick)="openImage(image)">
 

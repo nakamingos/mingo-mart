@@ -73,7 +73,11 @@ export class StatsComponent {
       items.push({ label: 'Listed', value: count(listings.length) + share });
     }
 
-    if (stats && stats.owners > 1) items.push({ label: 'Owners', value: count(stats.owners) });
+    // Unique owners, and as a share of the supply (how spread out the collection is)
+    if (stats && stats.owners > 1) {
+      const share = supply ? ` (${percent(stats.owners / supply)})` : '';
+      items.push({ label: 'Owners (Unique)', value: count(stats.owners) + share });
+    }
     return items;
   });
 

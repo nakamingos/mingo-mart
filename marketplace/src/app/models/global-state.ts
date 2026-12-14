@@ -221,6 +221,7 @@ export type EventVenue =
   | 'ethscriptions-market'
   | 'etch-market'
   | 'ordex-market'
+  | 'memescribe-market'
   | 'emblem-vault'
   | 'opensea'
   | 'blur';

@@ -34,11 +34,12 @@ interface VenueItems {
 /**
  * Markets that stopped trading but whose contracts still hold deposits.
  * Etch: about 4,500 gas an item, so a full batch is under 0.5M gas.
- * ethscriptions.com: its contract only withdraws one item per transaction.
+ * ethscriptions.com and MemeScribe: their contracts only withdraw one item per transaction.
  */
 const CLOSED_VENUES: ClosedVenue[] = [
   { venue: 'etch-market', batchSize: 100 },
   { venue: 'ethscriptions-market', batchSize: 1 },
+  { venue: 'memescribe-market', batchSize: 1 },
 ];
 
 /** A dismissed banner stays hidden this long for that wallet */
@@ -46,14 +47,14 @@ const DISMISS_MS = 60 * 60 * 1000;
 const DISMISS_KEY = 'etch-withdrawal-dismissed:';
 
 /**
- * Finds everything the connected wallet left at markets that have closed (Etch, ethscriptions.com),
- * in any collection (Mingo Mart's own data only covers the collections it lists), and withdraws it
- * all.
+ * Finds everything the connected wallet left at markets that have closed (Etch, ethscriptions.com,
+ * MemeScribe), in any collection (Mingo Mart's own data only covers the collections it lists), and
+ * withdraws it all.
  *
  * The list comes from api.ethscriptions.com, filtered on previous_owner = this wallet, and every
  * withdrawal is sent from that same wallet. Etch's contract doesn't check who is withdrawing (it
  * always succeeds, and indexers only honour it from the item's previous owner); ethscriptions.com's
- * checks its own deposit record, so items it has no record of are left out.
+ * and MemeScribe's check their own deposit records, so items they have no record of are left out.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -83,7 +84,11 @@ export class EtchWithdrawalComponent {
   heldAt = computed(() => this.escrowed().filter((v) => v.ids.length));
   itemCount = computed(() => this.heldAt().reduce((n, v) => n + v.ids.length, 0));
   transactionCount = computed(() => this.heldAt().reduce((n, v) => n + Math.ceil(v.ids.length / v.batchSize), 0));
-  venueNames = computed(() => this.heldAt().map((v) => v.label).join(' and '));
+  /** e.g. "Etch, Ethscriptions.com and MemeScribe" */
+  venueNames = computed(() => {
+    const names = this.heldAt().map((v) => v.label);
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
+  });
   /** e.g. "3 at Etch, 2 at Ethscriptions.com" */
   breakdown = computed(() => this.heldAt().map((v) => `${v.ids.length} at ${v.label}`).join(', '));
   visible = computed(() => !this.dismissed() && (this.itemCount() > 0 || this.transactionComplete()));

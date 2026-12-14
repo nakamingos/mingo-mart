@@ -9,6 +9,7 @@ export const eventVenueLabels: Record<EventVenue, string> = {
   'ethscriptions-market': 'Ethscriptions.com',
   'etch-market': 'Etch',
   'ordex-market': 'Ordex',
+  'memescribe-market': 'MemeScribe',
   'emblem-vault': 'Emblem Vault',
   opensea: 'OpenSea',
   blur: 'Blur',

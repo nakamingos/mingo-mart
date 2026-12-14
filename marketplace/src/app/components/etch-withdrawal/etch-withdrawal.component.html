@@ -42,7 +42,7 @@
     } @else {
       <span>
         {{ transactionCount() === 1 ? 'One transaction' : transactionCount() + ' transactions' }} from your wallet.
-        Etch's site doesn't need to be online.
+        {{ heldAt().length > 1 ? 'Their sites don\'t' : venueNames() + '\'s site doesn\'t' }} need to be online.
       </span>
     }
   </div>

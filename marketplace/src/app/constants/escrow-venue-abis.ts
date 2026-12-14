@@ -52,6 +52,16 @@ export const etchMarketAbi = parseAbi([
   'function withdrawMultipleEthscriptions(bytes32[] ethscriptionIds, uint64 expiration, bytes trustedSign)',
 ]);
 
+/**
+ * MemeScribe's market (MemeScribeMarket, verified on Sourcify). One item per withdrawal, which also
+ * ends its listing. Like ethscriptions.com's, it keeps a record of each deposit and refuses
+ * withdrawals it has no record of.
+ */
+export const memescribeMarketAbi = parseAbi([
+  'function withdrawEthscription(bytes32 ethscriptionId)',
+  'function userEthscriptionPossiblyStored(address owner, bytes32 ethscriptionId) view returns (bool)',
+]);
+
 /** ethscriptions.com's EthscriptionsMarketV3. Withdrawals are behind its 'withdraw' feature flag. */
 export const ethscriptionsMarketAbi = parseAbi([
   'function withdrawEthscription(bytes32 ethscriptionId)',

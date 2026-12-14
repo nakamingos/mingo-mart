@@ -6,6 +6,7 @@ export {
   etherPhunksMarketAbi,
   ethscriptionsMarketAbi,
   flooredMarketAbi,
+  memescribeMarketAbi,
   venueProceedsAbi,
 } from './escrow-venue-abis';
 
@@ -21,7 +22,7 @@ export {
  */
 export type ExternalEscrowVenue = Extract<
   EventVenue,
-  'etherphunks-market' | 'floored-market' | 'etch-market' | 'ethscriptions-market' | 'ordex-market'
+  'etherphunks-market' | 'floored-market' | 'etch-market' | 'ethscriptions-market' | 'ordex-market' | 'memescribe-market'
 >;
 
 export interface ExternalEscrow {
@@ -77,6 +78,13 @@ const MAINNET_ESCROWS: ExternalEscrow[] = [
     canBatchWithdraw: false,
     canClaimProceeds: false,
     note: 'Withdrawing from Ordex needs a signature from Ordex\'s own servers, which are offline.',
+  },
+  {
+    venue: 'memescribe-market',
+    address: '0x0e720b468737664ec57bb545f798f71bc57605c1',
+    canWithdraw: true,
+    canBatchWithdraw: false,
+    canClaimProceeds: false,
   },
 ];
 

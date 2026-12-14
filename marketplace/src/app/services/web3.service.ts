@@ -31,6 +31,7 @@ import {
   etchMarketAbi,
   etherPhunksMarketAbi,
   ethscriptionsMarketAbi,
+  memescribeMarketAbi,
   flooredMarketAbi,
   venueProceedsAbi,
   getExternalEscrowByVenue,
@@ -521,18 +522,22 @@ export class Web3Service {
   }
 
   /**
-   * The hashIds among `hashIds` that `depositor` can withdraw from `venue`. ethscriptions.com keeps
-   * its own record of each deposit and refuses withdrawals it has no record of (an item that
-   * reached it some other way); the other venues don't keep one, so all of them are returned.
+   * The hashIds among `hashIds` that `depositor` can withdraw from `venue`. ethscriptions.com and
+   * MemeScribe keep their own record of each deposit and refuse withdrawals they have no record of
+   * (an item that reached them some other way); the other venues don't keep one, so all of them are
+   * returned.
    */
   async filterVenueDepositsOnRecord(venue: ExternalEscrowVenue, depositor: string, hashIds: string[]): Promise<string[]> {
-    if (venue !== 'ethscriptions-market' || !hashIds.length) return hashIds;
+    const recordAbi = venue === 'ethscriptions-market' ? ethscriptionsMarketAbi
+      : venue === 'memescribe-market' ? memescribeMarketAbi
+      : null;
+    if (!recordAbi || !hashIds.length) return hashIds;
     const escrow = getExternalEscrowByVenue(venue);
     if (!escrow) return [];
     const results = await multicall(this.l1Client, {
       contracts: hashIds.map((hashId) => ({
         address: escrow.address,
-        abi: ethscriptionsMarketAbi,
+        abi: recordAbi,
         functionName: 'userEthscriptionPossiblyStored',
         args: [depositor as `0x${string}`, hashId as `0x${string}`],
       })),
@@ -568,6 +573,8 @@ export class Web3Service {
       case 'ethscriptions-market':
         if (!(await this.isVenueWithdrawEnabled(venue))) throw new Error('Ethscriptions.com has withdrawals switched off');
         return this.writeVenueContract(escrow, ethscriptionsMarketAbi, 'withdrawEthscription', [ids[0]]);
+      case 'memescribe-market':
+        return this.writeVenueContract(escrow, memescribeMarketAbi, 'withdrawEthscription', [ids[0]]);
       default:
         throw new Error(`Withdrawing from ${venue} is not supported`);
     }

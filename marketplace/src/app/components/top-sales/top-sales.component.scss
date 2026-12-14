@@ -38,9 +38,9 @@ h3 {
     display: none;
   }
 
-  // Phones: Recent Activity's spacing, out to the screen's edges while scrolling
+  // Phones: Recent Activity's spacing there, out to the screen's edges while scrolling
   @media (max-width: $mobile) {
-    gap: 3rem;
+    gap: 2rem;
     margin: 0 -2rem;
     padding: 0 2rem 2rem;
   }

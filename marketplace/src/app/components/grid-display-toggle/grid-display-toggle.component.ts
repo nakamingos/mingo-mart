@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GridDisplay } from '@/models/view-types';
-import { GRID_DISPLAYS, GridDisplayService } from '@/services/grid-display.service';
+import { GridDisplayService, gridDisplaysFor } from '@/services/grid-display.service';
 
 /**
  * The market toolbar's layout, details and price buttons (icons: public/buttons, 7×7 BMPs). On
@@ -16,7 +16,10 @@ import { GRID_DISPLAYS, GridDisplayService } from '@/services/grid-display.servi
 })
 export class GridDisplayToggleComponent {
 
-  readonly options: { display: GridDisplay; label: string; icon: string }[] = [
+  /** The collection fits in one row: no large grid (see ONE_ROW_MAX) */
+  readonly fewItems = input(false);
+
+  readonly allOptions: { display: GridDisplay; label: string; icon: string }[] = [
     { display: 'large-grid', label: 'Large grid', icon: 'grid_7px.bmp' },
     { display: 'grid', label: 'Grid', icon: 'compact_grid_7px.bmp' },
     { display: 'mosaic', label: 'Mosaic', icon: 'mosaic_7px.bmp' },
@@ -26,15 +29,24 @@ export class GridDisplayToggleComponent {
 
   readonly tableNote = 'Tables always show details and prices';
 
-  readonly currentOption = computed(() => this.optionFor(this.gridDisplay.display()));
+  readonly options = computed(() => {
+    const displays = gridDisplaysFor(this.fewItems());
+    return this.allOptions.filter((option) => displays.includes(option.display));
+  });
+
+  /** The layout shown (the grid in place of the large grid when it isn't offered) */
+  readonly display = computed(() => this.gridDisplay.displayFor(this.fewItems()));
+
+  readonly currentOption = computed(() => this.optionFor(this.display()));
   readonly nextOption = computed(() => {
-    const index = GRID_DISPLAYS.indexOf(this.gridDisplay.display());
-    return this.optionFor(GRID_DISPLAYS[(index + 1) % GRID_DISPLAYS.length]);
+    const options = this.options();
+    const index = options.findIndex((option) => option.display === this.display());
+    return options[(index + 1) % options.length];
   });
 
   constructor(public gridDisplay: GridDisplayService) {}
 
   private optionFor(display: GridDisplay) {
-    return this.options.find((option) => option.display === display) ?? this.options[1];
+    return this.allOptions.find((option) => option.display === display) ?? this.allOptions[1];
   }
 }

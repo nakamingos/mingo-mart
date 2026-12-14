@@ -30,7 +30,7 @@ import { FormatCashPipe } from '@/pipes/format-cash.pipe';
 import { AddressPipe } from '@/pipes/address.pipe';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 import { GridDisplayToggleComponent } from '@/components/grid-display-toggle/grid-display-toggle.component';
-import { GridDisplayService } from '@/services/grid-display.service';
+import { GridDisplayService, ONE_ROW_MAX } from '@/services/grid-display.service';
 
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
@@ -166,6 +166,7 @@ export class MarketComponent {
   usd$ = this.store.select(dataStateSelectors.selectUsd);
 
   ceil = Math.ceil;
+  oneRowMax = ONE_ROW_MAX;
   objectKeys = Object.keys;
   objectValues = Object.values;
 

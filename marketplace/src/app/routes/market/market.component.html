@@ -16,6 +16,8 @@
       }
 
       @let gridCollection = isWalletPage ? null : (activeCollection$ | async);
+      <!-- Fits in one row: no large grid, and the mosaic is gallery rows -->
+      @let fewItems = !!gridCollection && gridCollection.supply <= oneRowMax;
 
       @let routeParamAddress = (routeParamAddress$ | async);
       @let showComments = routeParamAddress && (globalConfig$ | async)?.comments;
@@ -32,7 +34,7 @@
                   [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
                   [sortOptions]="isWalletPage ? walletSorts : null"
                 />
-                <app-grid-display-toggle />
+                <app-grid-display-toggle [fewItems]="fewItems" />
               </div>
 
               <div class="right">
@@ -144,7 +146,8 @@
               [defaultBackground]="gridCollection?.defaultBackground"
               [total]="marketItemData.total"
               [screenFitCount]="gridCollection?.supply"
-              [display]="gridDisplay.display()"
+              [display]="gridDisplay.displayFor(fewItems)"
+              [gallery]="fewItems"
               [showPrices]="gridDisplay.pricesVisible()"
               [showDetails]="gridDisplay.detailsVisible()"
               [selectAll]="selectAll"

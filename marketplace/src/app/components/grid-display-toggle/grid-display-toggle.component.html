@@ -1,10 +1,10 @@
 <!-- Wider screens: a button per layout, then details and prices -->
 <div class="wide" role="group" aria-label="Layout">
-  @for (option of options; track option.display) {
+  @for (option of options(); track option.display) {
     <button
       type="button"
-      [class.active]="gridDisplay.display() === option.display"
-      [attr.aria-pressed]="gridDisplay.display() === option.display"
+      [class.active]="display() === option.display"
+      [attr.aria-pressed]="display() === option.display"
       [attr.aria-label]="option.label"
       [title]="option.label"
       (click)="gridDisplay.setDisplay(option.display)">
@@ -48,7 +48,7 @@
     class="active"
     [attr.aria-label]="'Layout: ' + current.label + '. Change layout'"
     [title]="current.label + ' (tap for ' + nextOption().label + ')'"
-    (click)="gridDisplay.cycleDisplay()">
+    (click)="gridDisplay.cycleDisplay(fewItems())">
 
     <i class="icon" [style.--icon]="'url(/buttons/' + current.icon + ')'"></i>
   </button>

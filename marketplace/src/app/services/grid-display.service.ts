@@ -11,6 +11,18 @@ export const GRID_DISPLAYS: GridDisplay[] = ['large-grid', 'grid', 'mosaic', 'ta
 const TABLES: GridDisplay[] = ['table', 'compact-table'];
 
 /**
+ * A collection this small fits in one row of the grid on desktop (16 columns): its items already
+ * get as large as fit, so the large grid would look the same and isn't offered (the grid is shown
+ * instead), and the mosaic lays them out in gallery rows.
+ */
+export const ONE_ROW_MAX = 16;
+
+/** The layouts offered for a collection: no large grid for one that fits in a row */
+export function gridDisplaysFor(fewItems: boolean): GridDisplay[] {
+  return fewItems ? GRID_DISPLAYS.filter((display) => display !== 'large-grid') : GRID_DISPLAYS;
+}
+
+/**
  * The market grids' layout and what shows under each item, remembered per browser. Details are
  * everything under an item (number, venue logo, price); prices are one of them, so hiding details
  * hides prices too (and showing details again brings back prices it hid), and showing prices shows
@@ -29,10 +41,20 @@ export class GridDisplayService {
   readonly detailsVisible = computed(() => this.isTable() || this.showDetails());
   readonly pricesVisible = computed(() => this.isTable() || this.showPrices());
 
-  /** The phone toolbar's layout button: the next layout, back to the first after the last */
-  cycleDisplay(): void {
-    const index = GRID_DISPLAYS.indexOf(this.display());
-    this.setDisplay(GRID_DISPLAYS[(index + 1) % GRID_DISPLAYS.length]);
+  /**
+   * The layout shown: the one picked, except the grid in place of the large grid for a collection
+   * that fits in a row (the pick is kept for other collections)
+   */
+  displayFor(fewItems: boolean): GridDisplay {
+    const display = this.display();
+    return fewItems && display === 'large-grid' ? 'grid' : display;
+  }
+
+  /** The phone toolbar's layout button: the next layout offered, back to the first after the last */
+  cycleDisplay(fewItems = false): void {
+    const displays = gridDisplaysFor(fewItems);
+    const index = displays.indexOf(this.displayFor(fewItems));
+    this.setDisplay(displays[(index + 1) % displays.length]);
   }
 
   /** The phone toolbar's details button: details and prices, then details only, then neither */

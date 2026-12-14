@@ -50,6 +50,9 @@
       (waIntersectionObservee)="onIntersection($event)"
       [class.selected]="selected[marketItem.hashId]"
       [attr.data-index]="i"
+      [attr.data-gallery-id]="isGallery ? marketItem.hashId : null"
+      [style.width.px]="isGallery ? galleryLayout()?.[marketItem.hashId]?.width : null"
+      [style.--ratio]="isGallery ? galleryLayout()?.[marketItem.hashId]?.ratio : null"
       [class.owned]="marketType === 'owned' && viewType === 'market'"
       [class.mixed-grid]="marketType === 'owned' || marketType === 'all'"
       [class.bridged]="
@@ -99,6 +102,7 @@
             [lazyLoad]="marketItem | imageUrlPipe"
             [defaultImage]="'/loadingmingo.gif'"
             [style.--item-base-background]="baseImageBackgroundColor(marketItem)"
+            (load)="onImageLoad(marketItem.hashId, $event)"
             width="50"
             height="50"
           />

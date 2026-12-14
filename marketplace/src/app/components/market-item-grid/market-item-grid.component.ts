@@ -59,6 +59,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     '[style.--fit-columns]': 'fitColumns',
     '[style.--fit-columns-mobile]': 'fitColumnsMobile',
     '[style.grid-template-columns]': 'screenColumnsTemplate()',
+    '[class.gallery]': 'isGallery',
   },
   templateUrl: './market-item-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -101,6 +102,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
    * as 'grid'.
    */
   @Input() display: GridDisplay | null = null;
+  /**
+   * The collection fits in one row (see ONE_ROW_MAX): the mosaic lays its items out in gallery
+   * rows, each image its own shape, every row as wide as the grid
+   */
+  @Input() gallery: boolean = false;
   @Input() showPrices: boolean = true;
   /** Everything under each item: number, venue logo, price */
   @Input() showDetails: boolean = true;
@@ -139,9 +145,22 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     const columns = this.screenColumns();
     return columns ? `repeat(${columns}, calc(100% / ${columns}))` : null;
   });
+  get isGallery(): boolean {
+    return this.gallery && this.display === 'mosaic' && this.viewType === 'market';
+  }
+
+  /** Each image's width / height, once it has loaded (gallery rows) */
+  private imageRatios = new Map<string, number>();
+  /** Gallery rows: each item's width (px) and image shape, by hashId; null until worked out */
+  galleryLayout = signal<Record<string, { width: number; ratio: number }> | null>(null);
+  private galleryFrame = 0;
+
   private resizeObserver?: ResizeObserver;
   private lastWidth = 0;
-  private onWindowResize = () => this.updateScreenColumns();
+  private onWindowResize = () => {
+    this.updateScreenColumns();
+    this.updateGallery();
+  };
 
   ngAfterViewInit(): void {
     if (typeof ResizeObserver === 'undefined') return;
@@ -150,6 +169,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       if (Math.abs(entry.contentRect.width - this.lastWidth) < 1) return;
       this.lastWidth = entry.contentRect.width;
       this.updateScreenColumns();
+      this.updateGallery();
     });
     this.resizeObserver.observe(this.el.nativeElement);
     window.addEventListener('resize', this.onWindowResize);
@@ -158,6 +178,53 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
+    cancelAnimationFrame(this.galleryFrame);
+  }
+
+  /** Gallery rows: an image loaded, so its shape is known */
+  onImageLoad(hashId: string, event: Event): void {
+    if (!this.isGallery) return;
+    const img = event.target as HTMLImageElement;
+    if (!img.naturalWidth || !img.naturalHeight || img.src.includes('loadingmingo')) return;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    if (this.imageRatios.get(hashId) === ratio) return;
+    this.imageRatios.set(hashId, ratio);
+    // Once for a batch of images loading together
+    cancelAnimationFrame(this.galleryFrame);
+    this.galleryFrame = requestAnimationFrame(() => this.updateGallery());
+  }
+
+  /**
+   * Gallery rows: splits the items (in the order shown) into rows of about 3 (2 on phones), as
+   * even in height as their shapes allow. Every image in a row is the same height, and the row
+   * fills the grid's width (shorter, centred, if it would be taller than 3/4 of the screen).
+   */
+  private updateGallery(): void {
+    if (!this.isGallery) {
+      if (this.galleryLayout()) this.galleryLayout.set(null);
+      return;
+    }
+    const host = this.el.nativeElement as HTMLElement;
+    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .item[data-gallery-id]'));
+    const width = host.clientWidth;
+    if (!items.length || width <= 0) return;
+
+    const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
+    const ids = items.map((item) => item.dataset['galleryId']!);
+    const ratios = ids.map((id) => this.imageRatios.get(id) ?? 1);
+    const perRow = window.innerWidth <= 800 ? 2 : 3;
+    const maxHeight = window.innerHeight * .75;
+
+    const layout: Record<string, { width: number; ratio: number }> = {};
+    let start = 0;
+    for (const count of galleryRows(ratios, Math.ceil(ids.length / perRow))) {
+      const row = ratios.slice(start, start + count);
+      const height = Math.min((width - gap * (count - 1)) / row.reduce((sum, ratio) => sum + ratio, 0), maxHeight);
+      // Rounded down, so a row never comes out a fraction too wide and wraps
+      row.forEach((ratio, i) => layout[ids[start + i]] = { width: Math.floor(ratio * height * 100) / 100, ratio });
+      start += count;
+    }
+    this.galleryLayout.set(layout);
   }
 
   /**
@@ -247,6 +314,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData || changes.display || changes.showPrices || changes.showDetails) {
       // After the items render, so they can be measured
       setTimeout(() => this.updateScreenColumns());
+    }
+
+    if (changes.gallery || changes.display || changes.viewType || changes.marketItemData || changes.activeSort || changes.traitFilters || changes.narrow) {
+      // After the items render, in their new order
+      setTimeout(() => this.updateGallery());
     }
 
     if (changes.selected && !changes.selected.firstChange) {
@@ -381,18 +453,57 @@ export function screenFitColumns(args: {
   rowGap: number;
 }): number | null {
   const { count, normalColumns, width, available, labelHeight, rowGap } = args;
-  if (count <= 0 || width <= 0 || available <= 0) return null;
+  if (count <= 0 || width <= 0) return null;
+  // Fewer items than a row: one row, as wide as fits; if even that's taller than the room left,
+  // still one row across the grid (the page gets a little longer)
+  const oneRow = count < normalColumns ? count : null;
+  if (available <= 0) return oneRow;
 
   const height = (columns: number) => {
     const rows = Math.ceil(count / columns);
     return rows * (width / columns + labelHeight) + (rows - 1) * rowGap;
   };
-  // Fewer items than a row: one row, as wide as fits
-  const first = count < normalColumns ? count : 1;
+  const first = oneRow ?? 1;
   for (let columns = first; columns < normalColumns; columns++) {
     if (height(columns) <= available) return columns;
   }
-  return null;
+  return oneRow;
+}
+
+/**
+ * Gallery rows: how many items go in each row, keeping their order. Splits items with these shapes
+ * (width / height) into `rowCount` rows whose shapes add up as evenly as possible, so the rows,
+ * each filling the same width, come out about the same height.
+ */
+export function galleryRows(ratios: number[], rowCount: number): number[] {
+  const n = ratios.length;
+  const rows = Math.max(1, Math.min(rowCount, n));
+  const target = ratios.reduce((sum, ratio) => sum + ratio, 0) / rows;
+  const sums = [0];
+  ratios.forEach((ratio, i) => sums.push(sums[i] + ratio));
+
+  // cost[r][i]: the best split of the first i items into r rows; from[r][i]: where its last row starts
+  const cost = Array.from({ length: rows + 1 }, () => new Array<number>(n + 1).fill(Infinity));
+  const from = Array.from({ length: rows + 1 }, () => new Array<number>(n + 1).fill(0));
+  cost[0][0] = 0;
+  for (let r = 1; r <= rows; r++) {
+    for (let i = r; i <= n; i++) {
+      for (let j = r - 1; j < i; j++) {
+        const c = cost[r - 1][j] + (sums[i] - sums[j] - target) ** 2;
+        if (c < cost[r][i]) {
+          cost[r][i] = c;
+          from[r][i] = j;
+        }
+      }
+    }
+  }
+
+  const counts: number[] = [];
+  for (let r = rows, i = n; r > 0; r--) {
+    counts.unshift(i - from[r][i]);
+    i = from[r][i];
+  }
+  return counts;
 }
 
 /**

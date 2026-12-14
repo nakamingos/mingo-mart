@@ -377,6 +377,25 @@
     }
   }
 
+  // Gallery rows (a collection that fits in one row, in the mosaic): each image its own shape, the
+  // same height as the others in its row, the row as wide as the grid. Widths come from the
+  // component; until then, three to a row.
+  &.gallery[data-display="mosaic"] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+
+    .item {
+      flex: none;
+      width: calc((100% - 2 * 1.2rem) / 3);
+    }
+
+    .image-wrapper img {
+      aspect-ratio: var(--ratio, 1);
+    }
+  }
+
   // One row per item: image, number, then the price on the right
   &[data-display="table"],
   &[data-display="compact-table"] {

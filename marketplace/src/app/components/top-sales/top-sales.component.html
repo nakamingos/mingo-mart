@@ -1,0 +1,24 @@
+@if (shown().length) {
+  <div class="row">
+    <h3>Top Sales</h3>
+
+    <div class="sales">
+      @for (sale of shown(); track sale.txHash + sale.hashId) {
+        <a class="sale" [routerLink]="['/', 'details', sale.hashId]">
+          <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground()" [style.--sale-base-background]="imageBackgroundColor()">
+            <img
+              [lazyLoad]="dataSvc.staticUrl + '/static/images/' + sale.sha"
+              [defaultImage]="'/loadingmingo.gif'"
+              width="120"
+              height="120"
+            />
+          </div>
+
+          <div class="token-id">#{{ sale.tokenId }}</div>
+          <div class="price">Ξ{{ sale.value }}</div>
+          <div class="date">{{ sale.blockTimestamp | date: 'MMM y' }}</div>
+        </a>
+      }
+    </div>
+  </div>
+}

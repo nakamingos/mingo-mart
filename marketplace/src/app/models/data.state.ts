@@ -58,6 +58,17 @@ export interface CollectionStats {
   owners: number;
 }
 
+/** One of a collection's biggest sales */
+export interface TopSale {
+  hashId: string;
+  tokenId: number;
+  sha: string;
+  /** In ETH */
+  value: number;
+  blockTimestamp: string;
+  txHash: string;
+}
+
 export interface DataState {
   usd: number | null;
   events: Event[] | null;

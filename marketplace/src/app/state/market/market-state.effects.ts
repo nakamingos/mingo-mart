@@ -302,13 +302,6 @@ export class MarketStateEffects {
     })
   ));
 
-  // fetchMarketStats$ = createEffect(() => this.actions$.pipe(
-  //   ofType(marketStateActions.setMarketSlug),
-  //   switchMap((action) => this.dataSvc.fetchStats(action.marketSlug).pipe(
-  //     tap((stats) => console.log('fetchMarketStats$', action, stats)),
-  //   )),
-  // ), { dispatch: false });
-
   /**
    * The wallet page's items: the address's (or ENS name's) in every active collection, each with
    * its collection (for its image background). Ranks only once a rank sort is picked: they need

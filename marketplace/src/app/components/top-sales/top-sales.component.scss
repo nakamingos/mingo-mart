@@ -1,0 +1,92 @@
+@use '@scss/abstracts/variables' as *;
+@use '@scss/abstracts/mixins' as *;
+
+// Laid out like the page's other sections (the same width, heading, then the row), with Recent
+// Activity's cards
+:host {
+  display: block;
+  width: 100%;
+}
+
+.row {
+  @include max-width();
+
+  @media (max-width: $mobile) {
+    padding: 0 2rem;
+  }
+}
+
+h3 {
+  font-size: 2.4rem;
+  padding-bottom: 2rem;
+}
+
+// Recent Activity's 12rem cards. When all 10 fit, they spread across the whole row, edge to edge
+// like the grids above and below it (the gaps grow, the cards don't); when they don't, the row
+// scrolls sideways, as on phones.
+.sales {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  overflow-x: auto;
+  padding-bottom: 5rem;
+
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  // Phones: Recent Activity's spacing, out to the screen's edges while scrolling
+  @media (max-width: $mobile) {
+    gap: 3rem;
+    margin: 0 -2rem;
+    padding: 0 2rem 2rem;
+  }
+}
+
+.sale {
+  flex: none;
+  width: 12rem;
+  text-decoration: none;
+  color: rgba(var(--text-color), 1);
+
+  .image-wrapper {
+    background-color: var(--sale-base-background, rgba(var(--base-color), 1));
+
+    &.transparent-background {
+      background-color: transparent;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+  }
+
+  // The number in the sale colour, as on Recent Activity's sales
+  .token-id {
+    padding-top: 1rem;
+    margin-bottom: .5rem;
+    font-weight: 700;
+    color: rgba(var(--base-color), 1);
+  }
+
+  .price {
+    font-size: 1.4rem;
+    font-weight: 500;
+    color: rgba(var(--text-color), .9);
+  }
+
+  .date {
+    padding-top: .5rem;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: rgba(var(--text-color), .65);
+  }
+}

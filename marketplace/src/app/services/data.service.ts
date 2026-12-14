@@ -16,7 +16,7 @@ import { Event, ExternalListing, Listing, MarketItem } from '@/models/db';
 import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
-import { Collection, CollectionStats } from '@/models/data.state';
+import { Collection, CollectionStats, TopSale } from '@/models/data.state';
 import { SortOption } from '@/models/sorts.model';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
@@ -841,22 +841,19 @@ export class DataService {
   // TOP SALES ///////////////////////////////////////////
   ////////////////////////////////////////////////////////
 
-  /**
-   * Fetches top sales
-   * @param limit Number of sales to fetch
-   */
-  fetchTopSales(limit: number): Observable<any> {
-    return of([]);
-    // return this.apollo.watchQuery({
-    //   query: GET_TOP_SALES,
-    //   variables: {
-    //     skip: 0,
-    //     limit: limit,
-    //   },
-    //   pollInterval: 5000,
-    // }).valueChanges.pipe(
-    //   map((result: any) => result.data.events as any[]),
-    // );
+  /** A collection's biggest sales, biggest first, for the Top Sales row on its page */
+  fetchTopSales(slug: string, limit: number): Observable<TopSale[]> {
+    return from(supabase.rpc(`fetch_top_sales${this.suffix}`, { p_slug: slug, p_limit: limit })).pipe(
+      map((res: any) => (res.error ? [] : (res.data ?? [])).map((sale: any) => ({
+        hashId: sale.hashId,
+        tokenId: Number(sale.tokenId),
+        sha: sale.sha,
+        value: Number(sale.value),
+        blockTimestamp: sale.blockTimestamp,
+        txHash: sale.txHash,
+      }))),
+      catchError(() => of([])),
+    );
   }
 
   ////////////////////////////////////////////////////////
@@ -1413,32 +1410,6 @@ export class DataService {
         };
       }),
       catchError(() => of(null)),
-    );
-  }
-
-  fetchStats(slug: string, days: number = 1000): Observable<any> {
-    const endDate = new Date();
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
-
-    const query = supabase
-      .rpc(
-        `get_total_volume${this.suffix}`,
-        { start_date: startDate, end_date: endDate, slug_filter: slug }
-      );
-
-    const queryTopSales = supabase
-      .rpc(
-        `fetch_top_sales${this.suffix}`,
-        { p_slug: slug, p_limit: 100 }
-      );
-
-    return forkJoin([from(query), from(queryTopSales)]).pipe(
-      map(([res, topSales]) => ({
-        totalVolume: res.data[0],
-        topSales: topSales.data,
-      })),
-      // tap((res) => console.log('fetchStats', res)),
     );
   }
 

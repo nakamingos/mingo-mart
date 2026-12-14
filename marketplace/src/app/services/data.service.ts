@@ -351,7 +351,7 @@ export class DataService {
           listing: item.ethscription.listing ? item.ethscription.listing[0] : null,
           bid: item.ethscription.bid ? item.ethscription.bid[0] : null,
           auction: item.ethscription.auction ? item.ethscription.auction[0] : null,
-          // A listing on another market Mingo Mart can buy from (the database only returns those)
+          // A listing on another market Mingo Mart can buy from, or on OpenSea (the database only returns those)
           externalListing: item.ethscription.externalListing ?? null,
           lastSale: item.ethscription.lastSale ?? null,
           lastSoldAt: item.ethscription.lastSoldAt ?? null,

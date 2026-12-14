@@ -20,7 +20,10 @@ export class CalcPipe implements PipeTransform {
     // console.log(value)
 
     if (type === 'lowestListingPrice') {
-      let val = Math.min(...value.map((item) => Number(formatEther(BigInt((item.listing ?? item.externalListing)!.minValue!)))));
+      // A bundle's price is for all its items, so bundles don't count
+      const single = value.filter((item) => item.listing || (item.externalListing?.bundleSize ?? 1) <= 1);
+      if (!single.length) return 0;
+      let val = Math.min(...single.map((item) => Number(formatEther(BigInt((item.listing ?? item.externalListing)!.minValue!)))));
       return val;
     }
 

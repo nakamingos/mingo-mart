@@ -176,6 +176,20 @@
 }
 
 <!-- Out links -->
+<!-- Listed on OpenSea (wrapped): buy it there. Not for the seller (whoever holds the wrapper). -->
+@if (openSeaListingUrl(item()); as openSeaUrl) {
+  @if (((walletAddress$ | async) | lowercase) !== (item().wrap?.owner | lowercase)) {
+    <a
+      class="button external-button"
+      [href]="openSeaUrl"
+      target="_blank"
+      rel="noopener">
+
+      {{ (item().externalListing?.bundleSize ?? 1) > 1 ? 'Buy bundle on OpenSea' : 'Buy on OpenSea' }}
+    </a>
+  }
+}
+
 @if (!item().isSupported) {
   <a
     class="button external-button"

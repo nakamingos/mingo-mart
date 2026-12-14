@@ -72,7 +72,7 @@ export const marketStateReducer: ActionReducer<MarketState, Action> = createRedu
     const setMarketData = {
       ...state,
       marketData,
-      // Ours, and ones on other markets Mingo Mart can buy from
+      // Ours, ones on other markets Mingo Mart can buy from, and OpenSea's (wrapped items)
       listings: marketData?.filter((item: MarketItem) => {
         const listing = item.listing ?? item.externalListing;
         return listing && listing.minValue !== '0';

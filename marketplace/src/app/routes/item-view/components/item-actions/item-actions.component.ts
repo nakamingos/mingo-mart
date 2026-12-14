@@ -23,7 +23,7 @@ import { addCooldown } from '@/state/app/app-state.actions';
 import { selectNotifications } from '@/state/notification/notification.selectors';
 import { setCreateConversationWithAddress } from '@/state/chat/chat.actions';
 
-import { getEventVenueLabel } from '@/constants/event-venues';
+import { getEventVenueLabel, getOpenSeaItemUrl } from '@/constants/event-venues';
 import { ExternalEscrowVenue, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 
 import { environment } from '@environments/environment';
@@ -106,6 +106,12 @@ export class ItemActionsComponent {
   );
 
   venueLabel = getEventVenueLabel;
+
+  /** A wrapped item listed on OpenSea: its page there, where it can be bought (Mingo Mart can't, yet) */
+  openSeaListingUrl(item: MarketItem): string | null {
+    if (item.listing || item.externalListing?.venue !== 'opensea' || !item.wrap?.tokenId) return null;
+    return getOpenSeaItemUrl(item.wrap.tokenId);
+  }
   venueEscrow = getExternalEscrowByVenue;
 
   config$ = this.store.select(selectConfig);

@@ -39,9 +39,10 @@ export class StatsComponent {
     switchMap((slug) => slug ? this.dataSvc.fetchCollectionStats(slug) : of(null)),
   ));
 
-  /** Lowest listing price, in ETH */
+  /** Lowest listing price, in ETH (a bundle's price is for all its items, so bundles don't count) */
   private floor = computed(() => {
     const prices = (this.listings() ?? [])
+      .filter((item) => item.listing || (item.externalListing?.bundleSize ?? 1) <= 1)
       .map((item) => (item.listing ?? item.externalListing)?.minValue)
       .filter((value): value is string => !!value)
       .map((value) => Number(formatEther(BigInt(value))));

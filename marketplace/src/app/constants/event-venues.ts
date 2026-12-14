@@ -22,6 +22,7 @@ const eventVenueLogos: Partial<Record<EventVenue, string>> = {
   'ethscriptions-market': '/venues/ethscriptions.svg',
   'etch-market': '/venues/etch.svg',
   'ordex-market': '/venues/ordex.svg',
+  'memescribe-market': '/venues/memescribe.svg',
   'emblem-vault': '/venues/emblem.svg',
   opensea: '/venues/opensea.svg',
   blur: '/venues/blur.svg',

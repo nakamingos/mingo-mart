@@ -83,7 +83,7 @@
             }
           }
 
-          @if (config.auctions && (auctions$ | async); as auctions) {
+          @if (config.auctions && (hasLiveAuctions$ | async) && (auctions$ | async); as auctions) {
             <section>
               <div class="inner">
                 <h3 i18n>Auctions</h3>

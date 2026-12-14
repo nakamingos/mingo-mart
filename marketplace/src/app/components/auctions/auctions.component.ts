@@ -9,6 +9,7 @@ import { ImageService } from '@/services/image.service';
 import { MarketItem } from '@/models/db';
 
 import { AuctionComponent } from './auction/auction.component';
+import { isLiveAuction } from '@/constants/live-auction';
 import { Collection } from '@/models/data.state';
 
 @Component({
@@ -36,12 +37,10 @@ export class AuctionsComponent {
   /** Ticks every 10 seconds, so an auction that runs out stops counting as live */
   private now = signal(Date.now());
 
-  /** Auctions not settled whose time hasn't run out (no end time yet: waiting for a first bid) */
+  /** How many of the auctions are live (see isLiveAuction) */
   liveCount = computed(() => {
     const now = this.now();
-    return (this.auctions() ?? []).filter(({ auction }) => (
-      !!auction && !auction.settled && (!auction.endTime || new Date(auction.endTime).getTime() > now)
-    )).length;
+    return (this.auctions() ?? []).filter((item) => isLiveAuction(item, now)).length;
   });
   activeAuctionIndex = signal(0);
 

@@ -15,6 +15,8 @@ import { MintComponent } from '@/components/mint/mint.component';
 import { AuctionsComponent } from '@/components/auctions/auctions.component';
 import { StatsComponent } from '@/components/stats/stats.component';
 import { TopSalesComponent } from '@/components/top-sales/top-sales.component';
+import { isLiveAuction } from '@/constants/live-auction';
+import { combineLatest, distinctUntilChanged, map, timer } from 'rxjs';
 
 import { CalcPipe } from '@/pipes/calculate.pipe';
 
@@ -73,6 +75,11 @@ export class IndexComponent {
   auctionHashId = signal<string | null>(null);
 
   auctions$ = this.store.select(marketStateSelectors.selectAuctions);
+  /** The Auctions section shows only while one of the collection's auctions is live (checked every 10 seconds, as auctions run out) */
+  hasLiveAuctions$ = combineLatest([this.auctions$, timer(0, 10_000)]).pipe(
+    map(([auctions]) => (auctions ?? []).some((item) => isLiveAuction(item))),
+    distinctUntilChanged(),
+  );
 
   SortOption = SortOption;
 

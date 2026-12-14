@@ -85,3 +85,19 @@ indexer already records these sales, and the poll drops the listing within 5 min
 - One listing per transaction. Buying several, or mixing them with our listings, needs the
   sweep/aggregator contract.
 - Test on a mainnet fork, then with one real purchase.
+
+## A longer Top Sales row
+
+Top Sales shows a collection's top 10: across the row on desktop, scrolling sideways on phones.
+Showing more (say the top 25) in a row that scrolls at every size, like Recent Activity, was
+discussed and put off.
+
+**For:** it would match Recent Activity, and show what ordinary items sell for, not just the
+specials. The database cost hardly changes (the top sales come from the index either way).
+
+**Things to handle:**
+- The row would no longer end flush with the grids above and below; its last card is cut off at
+  the edge, as in Recent Activity (which also shows there's more).
+- Mouse users can't easily scroll sideways (the scrollbar is hidden, as in Recent Activity): small
+  arrow buttons at the ends would help both rows.
+- Keep hiding it below 10 sales; show up to 25 above that. Maybe call it "Top 25 Sales".

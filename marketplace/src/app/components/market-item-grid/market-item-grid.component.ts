@@ -513,8 +513,16 @@ export function galleryRows(ratios: number[], rowCount: number): number[] {
  * of `baseColumns` x `baseRows` takes: rows used x item size must not exceed that area's height.
  */
 export function fitColumnCount(count: number, baseColumns: number, baseRows: number): number {
+  let fit = baseColumns;
   for (let columns = 1; columns < baseColumns; columns++) {
-    if (Math.ceil(count / columns) * baseColumns <= baseRows * columns) return columns;
+    if (Math.ceil(count / columns) * baseColumns <= baseRows * columns) {
+      fit = columns;
+      break;
+    }
   }
-  return baseColumns;
+  // Two rows whose second is less than half full (10 items as 9 and 1): with an even count, two
+  // even rows instead (5 and 5), larger items taking the extra height
+  const spill = count - fit;
+  if (spill > 0 && spill < fit / 2 && count % 2 === 0) return count / 2;
+  return fit;
 }

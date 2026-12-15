@@ -1,7 +1,8 @@
 @use '@scss/abstracts/variables' as *;
 
 // The home page's card rows (Auctions, Recent Sales, and the drafts). Widths from the template
-// (170%): auctions 217px, recent sales 198px, collectors 239px, recently verified 259px. Styled
+// (170%): recent sales 198px (auctions too, so their pictures are the same size), collectors
+// 239px, recently verified 259px. Styled
 // like the collection page's Top Sales and Recent Activity cards: the text straight on the page
 // under the picture, the name bold in the event's colour.
 
@@ -26,7 +27,7 @@
   color: rgba(var(--text-color), 1);
   text-decoration: none;
 
-  &.auction { width: 21.7rem; }
+  &.auction { width: 19.8rem; }
   &.sale { width: 19.8rem; }
   &.collector { width: 23.9rem; }
   &.verified { width: 25.9rem; }

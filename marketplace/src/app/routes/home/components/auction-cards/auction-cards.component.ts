@@ -15,9 +15,9 @@ import { formatEth } from '@/utils/format-numbers';
 import { CollectionPopupDirective } from '../collection-popup/collection-popup.directive';
 
 /**
- * The home page's live auctions, one card each (217px wide in the template): the item, its current
- * bid (or reserve), time left, how many bids and the smallest next bid. Resting the pointer on a
- * card's collection opens the collection's pop-up.
+ * The home page's live auctions, one card each (as wide as a Recent Sales card): the item, its
+ * current bid (or reserve), time left, how many bids and the smallest next bid. Resting the
+ * pointer on a card's collection opens the collection's pop-up.
  */
 @Component({
   selector: 'app-auction-cards',

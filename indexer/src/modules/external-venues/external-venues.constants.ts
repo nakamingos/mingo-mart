@@ -513,3 +513,16 @@ export const etherPhunksMarketL1 = parseAbi([
   'event PhunkOfferedByOwner(address indexed seller, bytes32 indexed phunkId, uint256 minValue, address indexed toAddress)',
   'event PhunkNoLongerForSaleByOwner(address indexed seller, bytes32 indexed phunkId)',
 ]);
+
+// MemeScribeMarket, verified source and ABI:
+// https://sourcify.dev/server/v2/contract/1/0x0e720b468737664ec57bb545f798f71bc57605c1?fields=abi,sources
+export const MEMESCRIBE_MARKET_ADDRESS_L1 = '0x0e720b468737664ec57bb545f798f71bc57605c1' as const;
+export const memescribeMarketL1 = parseAbi([
+  'event EthscriptionListed(bytes32 indexed ethscriptionId, uint256 price, address indexed seller)',
+  'event EthscriptionDelisted(bytes32 indexed ethscriptionId, address indexed seller)',
+  'event EthscriptionPurchased(bytes32 indexed ethscriptionId, uint256 price, address indexed seller, address indexed buyer)',
+  'event PotentialEthscriptionWithdrawn(address indexed owner, bytes32 indexed potentialEthscriptionId)',
+]);
+export const SUPPORTED_MEMESCRIBE_MARKET_EVENTS = new Set([
+  'EthscriptionListed', 'EthscriptionDelisted', 'EthscriptionPurchased', 'PotentialEthscriptionWithdrawn',
+]);

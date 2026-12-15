@@ -1,3 +1,4 @@
+import { staticImageUrl } from '@/utils/static-image-url';
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
@@ -39,6 +40,7 @@ export class DataService {
 
   public suffix: string = environment.chainId === 1 ? '' : '_sepolia';
   staticUrl = environment.staticUrl;
+  imageUrl(sha: string): string { return staticImageUrl(this.staticUrl, sha); }
   escrowAddress = environment.marketAddress;
 
   private channelCount = 0;

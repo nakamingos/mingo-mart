@@ -7,7 +7,8 @@
         <a class="sale" [routerLink]="['/', 'details', sale.hashId]">
           <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground(sale)" [style.--sale-base-background]="imageBackgroundColor(sale)">
             <img
-              [lazyLoad]="dataSvc.staticUrl + '/static/images/' + sale.sha"
+              [appArtworkContrast]="hasTransparentBackground(sale) ? dataSvc.imageUrl(sale.sha) : null"
+              [lazyLoad]="dataSvc.imageUrl(sale.sha)"
               [defaultImage]="'/loadingmingo.gif'"
               width="120"
               height="120"

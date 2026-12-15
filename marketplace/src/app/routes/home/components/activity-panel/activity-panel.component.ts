@@ -133,6 +133,6 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
   }
 
   imageUrl(sha: string): string {
-    return `${this.dataSvc.staticUrl}/static/images/${sha}`;
+    return this.dataSvc.imageUrl(sha);
   }
 }

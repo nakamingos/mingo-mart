@@ -42,7 +42,8 @@
             <a [routerLink]="['/', 'details', item.hashId]" class="item">
               <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground(event.slug)" [style.--event-base-background]="imageBackgroundColor(event.slug)">
                 <img
-                  [lazyLoad]="dataSvc.staticUrl + '/static/images/' + item.sha"
+                  [appArtworkContrast]="hasTransparentBackground(event.slug) ? dataSvc.imageUrl(item.sha) : null"
+                  [lazyLoad]="dataSvc.imageUrl(item.sha)"
                   [defaultImage]="'/loadingmingo.gif'"
                   width="120"
                   height="120"
@@ -53,8 +54,8 @@
                 <!-- A collection group's items: their ethscription numbers -->
                 <span>#{{ item.groupNumber ?? item.tokenId }}</span>
                 <!-- Only for events on other markets. Mingo Mart has no logo, so its events are empty. -->
-                @if (last && event.venue && event.venue !== 'native-ethscriptions') {
-                  <app-venue-logo [venue]="event.venue" />
+                @if (last && activityVenue(event) && activityVenue(event) !== 'native-ethscriptions') {
+                  <app-venue-logo [venue]="activityVenue(event)" />
                 }
               </div>
             </a>
@@ -92,6 +93,7 @@
               event.value !== '0' &&
               event.type !== 'transfer' &&
               event.type !== 'created' &&
+              event.type !== 'AuctionCreated' &&
               event.type !== 'bridgeIn' &&
               event.type !== 'bridgeOut'
             ) {

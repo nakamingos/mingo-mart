@@ -1,3 +1,4 @@
+import { staticImageUrl } from '@/utils/static-image-url';
 import { Component, input, effect, model, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 import { LazyImageModule } from '@/modules/lazy-image.module';
@@ -42,7 +43,7 @@ export class AvatarComponent {
 
       avatar = await this.dataSvc.getUserAvatar(address);
       if (avatar) {
-        untracked(() => this.src.set(`${environment.staticUrl}/static/images/${avatar}`));
+        untracked(() => this.src.set(staticImageUrl(environment.staticUrl, avatar)));
         return;
       }
     });

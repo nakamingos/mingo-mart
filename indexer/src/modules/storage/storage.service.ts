@@ -915,6 +915,36 @@ export class StorageService {
     return keys;
   }
 
+  /** Last verified owner and sender before a transaction, optionally including its transfers. */
+  async getNativeOwnershipAt(hashId: string, txn: { blockNumber: bigint | number; transactionIndex: number }, includeTransaction = false): Promise<Pick<db.Event, 'from' | 'to'> | null> {
+    const block = Number(txn.blockNumber);
+    const comparison = includeTransaction ? 'lte' : 'lt';
+    const { data, error } = await this.supabase
+      .from('events' + this.suffix)
+      .select('from,to')
+      .eq('hashId', hashId.toLowerCase())
+      .eq('venue', 'native-ethscriptions')
+      .in('type', ['created', 'transfer'])
+      .or(`blockNumber.lt.${block},and(blockNumber.eq.${block},txIndex.${comparison}.${txn.transactionIndex})`)
+      .order('blockNumber', { ascending: false })
+      .order('txIndex', { ascending: false })
+      .order('txId', { ascending: false })
+      .limit(1).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  /** The protocol processor saves accepted transfers before external market events are parsed. */
+  async hasNativeTransfer(hashId: string, txHash: string, from: string, to: string): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('events' + this.suffix).select('txId')
+      .eq('hashId', hashId.toLowerCase()).eq('txHash', txHash.toLowerCase())
+      .eq('type', 'transfer').eq('venue', 'native-ethscriptions')
+      .eq('from', from.toLowerCase()).eq('to', to.toLowerCase()).limit(1);
+    if (error) throw error;
+    return !!data?.length;
+  }
+
   /**
    * Checks if an event from a later transaction is already saved for an item. If so, an old block
    * is being processed again, and it mustn't change the item's current owner, listing or wrapper.

@@ -65,6 +65,7 @@ interface CollectionItem {
 interface CollectionMetadata {
   name: string;
   slug: string;
+  hidden?: boolean;
   description: string;
   total_supply: number;
   logo_image?: string;
@@ -595,6 +596,7 @@ async function ensureCollection(supabase: any, metadata: CollectionMetadata, tab
     .from(`collections${tableSuffix}`)
     .insert({
       slug: metadata.slug,
+      hidden: metadata.hidden ?? false,
       name: metadata.name,
       singleName: metadata.name,
       description: metadata.description,

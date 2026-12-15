@@ -10,6 +10,8 @@ import { getLogEventId } from '@/utils/event-id';
 import { getWrapperSales, WrapperOrder } from '@/modules/external-venues/wrapper-sales';
 
 import {
+  MEMESCRIBE_MARKET_ADDRESS_L1,
+  memescribeMarketL1,
   EMBLEM_VAULT_METADATA_BASE_URL,
   EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
   ETHERPHUNKS_MARKET_ADDRESS_L1,
@@ -111,6 +113,7 @@ export class ExternalVenuesService {
       ...await this.processEthscriptionsMarketEvents(transaction, receipt, createdAt),
       ...await this.processEtchMarketEvents(transaction, receipt, createdAt),
       ...await this.processOrdexMarketEvents(transaction, receipt, createdAt),
+      ...await this.processMemeScribeMarketEvents(transaction, receipt, createdAt),
       ...emblemVaultEvents.events,
       ...this.getWrapperSaleEvents(transaction, receipt, createdAt, emblemVaultEvents.transfers),
     ];
@@ -675,6 +678,56 @@ export class ExternalVenuesService {
       }
     }
 
+    return events;
+  }
+
+  private async processMemeScribeMarketEvents(transaction: Transaction, receipt: TransactionReceipt, createdAt: Date): Promise<Event[]> {
+    if (receipt.status !== 'success') return [];
+    const events: Event[] = [];
+    const logs = receipt.logs as Log<bigint, number, false, ExtractAbiEvent<typeof memescribeMarketL1, ContractEventName<typeof memescribeMarketL1>>>[];
+    for (const log of [...logs].sort((a, b) => Number(a.logIndex) - Number(b.logIndex))) {
+      if (log.address.toLowerCase() !== MEMESCRIBE_MARKET_ADDRESS_L1) continue;
+      let decoded: DecodeEventLogReturnType<typeof memescribeMarketL1>;
+      try {
+        decoded = decodeEventLog({ abi: memescribeMarketL1, data: log.data, topics: log.topics });
+      } catch { continue; }
+      const withdrawn = decoded.eventName === 'PotentialEthscriptionWithdrawn';
+      const hashId = (decoded.eventName === 'PotentialEthscriptionWithdrawn' ? decoded.args.potentialEthscriptionId : decoded.args.ethscriptionId).toLowerCase();
+      if (!await this.storageSvc.checkEthscriptionExistsByHashId(hashId)) continue;
+      const historical = await this.storageSvc.hasLaterEvent(hashId, transaction, ['native-ethscriptions', 'memescribe-market']);
+      const ownership = await this.storageSvc.getNativeOwnershipAt(hashId, transaction, decoded.eventName === 'EthscriptionListed');
+      const seller = (decoded.eventName === 'PotentialEthscriptionWithdrawn' ? decoded.args.owner : decoded.args.seller).toLowerCase();
+      // The contract records potential deposits, including fake ones. Verify the actual depositor.
+      const validSeller = ownership?.to?.toLowerCase() === MEMESCRIBE_MARKET_ADDRESS_L1 && ownership.from?.toLowerCase() === seller;
+      if (!validSeller) {
+        // Even a fake lister can overwrite this contract's single offer, invalidating a real one.
+        if (!historical && !withdrawn) await this.storageSvc.removeListing(hashId, 'memescribe-market');
+        continue;
+      }
+      if (decoded.eventName === 'PotentialEthscriptionWithdrawn') {
+        if (!historical && await this.storageSvc.hasNativeTransfer(hashId, transaction.hash, MEMESCRIBE_MARKET_ADDRESS_L1, seller)) {
+          await this.storageSvc.removeListing(hashId, 'memescribe-market');
+        }
+        continue; // The native transfer is the withdrawal event; do not duplicate it.
+      }
+      const base = {
+        txId: getLogEventId(transaction, log.logIndex, hashId), venue: 'memescribe-market' as const,
+        hashId, from: seller, blockHash: transaction.blockHash, txHash: transaction.hash,
+        txIndex: transaction.transactionIndex, blockNumber: Number(transaction.blockNumber), blockTimestamp: createdAt,
+      };
+      if (decoded.eventName === 'EthscriptionListed') {
+        if (!historical) await this.storageSvc.createListing(transaction, createdAt, hashId, zeroAddress, decoded.args.price, 'memescribe-market', false, seller);
+        events.push({ ...base, type: 'HashOffered', to: zeroAddress, value: decoded.args.price.toString() });
+      } else if (decoded.eventName === 'EthscriptionPurchased') {
+        const buyer = decoded.args.buyer.toLowerCase();
+        if (!await this.storageSvc.hasNativeTransfer(hashId, transaction.hash, MEMESCRIBE_MARKET_ADDRESS_L1, buyer)) continue;
+        events.push({ ...base, type: 'HashBought', to: buyer, value: decoded.args.price.toString() });
+        if (!historical) await this.storageSvc.removeListing(hashId, 'memescribe-market');
+      } else {
+        events.push({ ...base, type: 'HashNoLongerForSale', to: zeroAddress, value: '0' });
+        if (!historical) await this.storageSvc.removeListing(hashId, 'memescribe-market');
+      }
+    }
     return events;
   }
 

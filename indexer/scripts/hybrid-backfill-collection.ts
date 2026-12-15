@@ -45,6 +45,9 @@ import { auctionHouseL1 } from '../src/abi/auction-house-L1.abi';
 import { esip2 } from '../src/abi/ethscriptions.abi';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import {
+  MEMESCRIBE_MARKET_ADDRESS_L1,
+  memescribeMarketL1,
+  SUPPORTED_MEMESCRIBE_MARKET_EVENTS,
   EMBLEM_VAULT_METADATA_BASE_URL,
   EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
   ETHERPHUNKS_MARKET_ADDRESS_L1,
@@ -125,6 +128,7 @@ interface CollectionItem {
 interface CollectionMetadata {
   name: string;
   slug: string;
+  hidden?: boolean;
   description: string;
   total_supply: number;
   logo_image?: string;
@@ -758,6 +762,7 @@ async function ensureCollection(
     description: metadata.description,
     supply: metadata.total_supply,
     active: true,
+    ...(metadata.hidden !== undefined ? { hidden: metadata.hidden } : {}),
     website: metadata.website_url,
     twitter: metadata.twitter_url?.replace('https://x.com/', ''),
     discord: metadata.discord_url,
@@ -1395,6 +1400,14 @@ async function collectTransactionsForRange(params: {
     })
     : [];
 
+  const memeScribeMarketTransactions = params.network === 'mainnet'
+    ? await fetchCollectionScopedContractTransactions({
+      label: 'memescribe-market-log', client: params.client, address: MEMESCRIBE_MARKET_ADDRESS_L1,
+      abi: [...memescribeMarketL1, ...esip2] as Abi, fromBlock: params.fromBlock, toBlock: params.toBlock,
+      chunkSize: params.logChunkSize, supportedEvents: SUPPORTED_MEMESCRIBE_MARKET_EVENTS,
+      collectionHashIds: params.collectionHashIds,
+    }) : [];
+
   const flooredMarketTransactions = params.network === 'mainnet'
     ? await fetchCollectionScopedContractTransactions({
       label: 'floored-market-log',
@@ -1485,6 +1498,7 @@ async function collectTransactionsForRange(params: {
     { name: 'market', transactions: marketTransactions },
     { name: 'etherphunks-market', transactions: etherPhunksMarketTransactions },
     { name: 'floored-market', transactions: flooredMarketTransactions },
+    { name: 'memescribe-market', transactions: memeScribeMarketTransactions },
     { name: 'auction', transactions: auctionTransactions },
     { name: 'ethscriptions-market', transactions: ethscriptionsMarketTransactions },
     { name: 'etch-market', transactions: etchMarketTransactions },
@@ -1499,6 +1513,7 @@ async function collectTransactionsForRange(params: {
     marketTransactions,
     etherPhunksMarketTransactions,
     flooredMarketTransactions,
+    memeScribeMarketTransactions,
     auctionTransactions,
     ethscriptionsMarketTransactions,
     etchMarketTransactions,
@@ -1899,6 +1914,7 @@ async function main() {
       marketTransactions,
       etherPhunksMarketTransactions,
       flooredMarketTransactions,
+      memeScribeMarketTransactions,
       auctionTransactions,
       ethscriptionsMarketTransactions,
       etchMarketTransactions,
@@ -1934,6 +1950,7 @@ async function main() {
     console.log(`  Marketplace log txs: ${marketTransactions.length}`);
     console.log(`  EtherPhunks market log txs: ${etherPhunksMarketTransactions.length}`);
     console.log(`  Floored market log txs: ${flooredMarketTransactions.length}`);
+    console.log(`  MemeScribe market log txs: ${memeScribeMarketTransactions.length}`);
     console.log(`  Auction log txs: ${auctionTransactions.length}`);
     console.log(`  Ethscriptions market log txs: ${ethscriptionsMarketTransactions.length}`);
     console.log(`  EtchMarket sale log txs: ${etchMarketTransactions.length}`);
@@ -1990,6 +2007,7 @@ async function main() {
           marketTransactions: catchUpMarketTransactions,
           etherPhunksMarketTransactions: catchUpEtherPhunksMarketTransactions,
           flooredMarketTransactions: catchUpFlooredMarketTransactions,
+          memeScribeMarketTransactions: catchUpMemeScribeMarketTransactions,
           auctionTransactions: catchUpAuctionTransactions,
           ethscriptionsMarketTransactions: catchUpEthscriptionsMarketTransactions,
           etchMarketTransactions: catchUpEtchMarketTransactions,
@@ -2025,6 +2043,7 @@ async function main() {
         console.log(`  Marketplace log txs: ${catchUpMarketTransactions.length}`);
         console.log(`  EtherPhunks market log txs: ${catchUpEtherPhunksMarketTransactions.length}`);
         console.log(`  Floored market log txs: ${catchUpFlooredMarketTransactions.length}`);
+        console.log(`  MemeScribe market log txs: ${catchUpMemeScribeMarketTransactions.length}`);
         console.log(`  Auction log txs: ${catchUpAuctionTransactions.length}`);
         console.log(`  Ethscriptions market log txs: ${catchUpEthscriptionsMarketTransactions.length}`);
         console.log(`  EtchMarket sale log txs: ${catchUpEtchMarketTransactions.length}`);

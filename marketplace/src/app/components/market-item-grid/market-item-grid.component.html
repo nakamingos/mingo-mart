@@ -99,6 +99,7 @@
 
         <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground(marketItem)">
           <img
+            [appArtworkContrast]="hasTransparentBackground(marketItem) ? (marketItem | imageUrlPipe) : null"
             [lazyLoad]="marketItem | imageUrlPipe"
             [defaultImage]="'/loadingmingo.gif'"
             [style.--item-base-background]="baseImageBackgroundColor(marketItem)"

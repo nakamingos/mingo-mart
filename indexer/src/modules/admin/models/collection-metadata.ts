@@ -18,6 +18,7 @@ export interface CollectionMetadata {
   banner_image: string | null;
   total_supply: number;
   slug: string;
+  hidden?: boolean;
   description: string;
   website_url: string | null;
   twitter_url: string | null;

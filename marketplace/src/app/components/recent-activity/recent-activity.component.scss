@@ -181,7 +181,7 @@ section {
       }
 
       #{$selectors} {
-        .image-wrapper {
+        .image-wrapper:not(.transparent-background) {
           background-color: #{$color};
         }
 

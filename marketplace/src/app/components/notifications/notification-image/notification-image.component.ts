@@ -1,3 +1,4 @@
+import { staticImageUrl } from '@/utils/static-image-url';
 import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 
 
@@ -47,7 +48,7 @@ export class NotificationImageComponent {
    */
   async getItemImageByHashId(hashId: string): Promise<string> {
     const sha = await this.dataSvc.fetchShaFromHashId(hashId);
-    if (sha) return environment.staticUrl + '/static/images/' + sha;
+    if (sha) return staticImageUrl(environment.staticUrl, sha);
 
     const tx = await this.web3Svc.getTransactionL1(hashId);
     return hexToString(tx.input || tx.data);

@@ -10,6 +10,7 @@ import { LazyImageModule } from '@/modules/lazy-image.module';
 import { Collection, TopSale } from '@/models/data.state';
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { ArtworkContrastDirective } from '@/directives/artwork-contrast.directive';
 import { GlobalState } from '@/models/global-state';
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
 
@@ -25,7 +26,7 @@ const COUNT = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   selector: 'app-top-sales',
-  imports: [DatePipe, RouterModule, LazyImageModule],
+  imports: [DatePipe, RouterModule, LazyImageModule, ArtworkContrastDirective],
   templateUrl: './top-sales.component.html',
   styleUrls: ['./top-sales.component.scss']
 })
@@ -56,7 +57,7 @@ export class TopSalesComponent {
   }
 
   hasTransparentBackground(sale: TopSale): boolean {
-    return this.backgroundOf(sale) === null;
+    return normalizeDefaultBackground(this.backgroundOf(sale)) === 'transparent';
   }
 
   imageBackgroundColor(sale: TopSale): string | null {

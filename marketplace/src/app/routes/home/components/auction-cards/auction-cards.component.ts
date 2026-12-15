@@ -45,7 +45,7 @@ export class AuctionCardsComponent {
   }
 
   imageUrl(sha: string): string {
-    return `${this.dataSvc.staticUrl}/static/images/${sha}`;
+    return this.dataSvc.imageUrl(sha);
   }
 
   /** "Current bid", or "Reserve" before the first bid */

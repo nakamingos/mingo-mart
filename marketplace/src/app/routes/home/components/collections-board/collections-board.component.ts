@@ -118,7 +118,7 @@ export class CollectionsBoardComponent implements AfterViewInit, OnDestroy {
   }
 
   imageUrl(sha: string): string {
-    return `${this.dataSvc.staticUrl}/static/images/${sha}`;
+    return this.dataSvc.imageUrl(sha);
   }
 
   /** Shows a tile's numbers centered above the pointer (below it if there isn't room) */

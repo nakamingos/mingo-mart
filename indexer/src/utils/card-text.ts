@@ -12,17 +12,20 @@ import type { CanvasRenderingContext2D } from 'canvas';
 export const CARD_TEXT_BACKGROUND = '#FF008C';
 export const CARD_TEXT_COLOR = '#00FF73';
 
-/** A word split into pieces that each fit the width (text without spaces, like JSON) */
+/** Keep short words whole; long words may wrap after at least 14 Unicode characters. */
 export function breakWord(ctx: CanvasRenderingContext2D, word: string, width: number): string[] {
   if (ctx.measureText(word).width <= width) return [word];
   const pieces: string[] = [];
   let piece = '';
+  let characters = 0;
   for (const char of word) {
-    if (piece && ctx.measureText(piece + char).width > width) {
+    if (characters >= 14 && ctx.measureText(piece + char).width > width) {
       pieces.push(piece);
       piece = '';
+      characters = 0;
     }
     piece += char;
+    characters++;
   }
   if (piece) pieces.push(piece);
   return pieces;
@@ -40,7 +43,10 @@ export function drawCardText(ctx: CanvasRenderingContext2D, text: string, x: num
     ctx.font = `400 ${size}px Pizzascript`;
     const lineHeight = Math.round(size * 1.1);
     const wrapped: string[] = [];
-    for (const word of words.flatMap((w) => breakWord(ctx, w, width))) {
+    const pieces = words.flatMap((w) => breakWord(ctx, w, width));
+    // Shrink the font instead of breaking a word before its fourteenth character.
+    if (pieces.some((word) => ctx.measureText(word).width > width)) continue;
+    for (const word of pieces) {
       const current = wrapped[wrapped.length - 1];
       if (current !== undefined && ctx.measureText(`${current} ${word}`).width <= width) {
         wrapped[wrapped.length - 1] = `${current} ${word}`;

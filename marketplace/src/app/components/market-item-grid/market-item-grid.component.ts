@@ -14,6 +14,7 @@ import { MarketItem } from '@/models/db';
 
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { ArtworkContrastDirective } from '@/directives/artwork-contrast.directive';
 
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 
@@ -37,6 +38,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     CommonModule,
     RouterModule,
     LazyImageModule,
+    ArtworkContrastDirective,
     NgxPaginationModule,
     WaIntersectionObserver,
 
@@ -434,7 +436,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   hasTransparentBackground(marketItem?: MarketItem): boolean {
-    return this.getDefaultBackground(marketItem) === null;
+    return normalizeDefaultBackground(this.getDefaultBackground(marketItem)) === 'transparent';
   }
 }
 

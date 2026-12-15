@@ -9,7 +9,8 @@
 set -euo pipefail
 
 PROJECT="${PAGES_PROJECT:-mingomart}"
-BRANCH=main
+# Match this project's Cloudflare Pages production branch (and the indexer deployment branch).
+BRANCH="${PAGES_PRODUCTION_BRANCH:-development}"
 [[ "${1:-}" == "preview" ]] && BRANCH=preview
 
 cd "$(dirname "$0")/.."

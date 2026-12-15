@@ -1,0 +1,42 @@
+[
+  {
+    "address": "0x0e720b468737664ec57bb545f798f71bc57605c1",
+    "data": "0x000000000000000000000000000000000000000000000000016345785d8a0000",
+    "topics": [
+      "0xe3f89e533982f732fc486dee2bc0e466acc85c387ae7f40a9e3233a2948c9aa7",
+      "0xe3d265dc7f2202e30688e6f443c720c9a4b569094a2648401a6763512ee55dfd",
+      "0x00000000000000000000000094aa50fe3c1ad32b0419004eee4f278ca3908876"
+    ],
+    "logIndex": "0xdc",
+    "transactionHash": "0x9271dc9e626bd5d2239326bab0d7c3516f99186d5a8185bbf5341b1f35610652",
+    "blockNumber": "0x1219e71",
+    "eventName": "EthscriptionListed"
+  },
+  {
+    "address": "0x0e720b468737664ec57bb545f798f71bc57605c1",
+    "data": "0x",
+    "topics": [
+      "0xfbe304b5920fbd69012a7c05a0ebc9a10c224363ac30d77cc2f0fd7c87c329ef",
+      "0x3327b332b41c3da4c412eb0d3803107ee400d8c1b4c5043a143dafccdd1051f3",
+      "0x00000000000000000000000067c87c11250a3dd2c459d896d862b0c599db4248"
+    ],
+    "logIndex": "0xbe",
+    "transactionHash": "0x8053763c96538ca6b57c5f2ed04a49132a03aa2292c7eaf4d6da22cf2236d98f",
+    "blockNumber": "0x122308a",
+    "eventName": "EthscriptionDelisted"
+  },
+  {
+    "address": "0x0e720b468737664ec57bb545f798f71bc57605c1",
+    "data": "0x000000000000000000000000000000000000000000000000016345785d8a0000",
+    "topics": [
+      "0xf85d0c07d27fabeb455264c591cac3a67f6958aaa9f46fba618eed45c283b499",
+      "0xe3d265dc7f2202e30688e6f443c720c9a4b569094a2648401a6763512ee55dfd",
+      "0x00000000000000000000000094aa50fe3c1ad32b0419004eee4f278ca3908876",
+      "0x00000000000000000000000011c869fde5e0e51caab0d688e3c6a657b00f7564"
+    ],
+    "logIndex": "0x13d",
+    "transactionHash": "0x9eaddb2f9f218f7084b32089573bb170e7d13ace475f2f456449c7e1669f8b31",
+    "blockNumber": "0x1219ff0",
+    "eventName": "EthscriptionPurchased"
+  }
+]

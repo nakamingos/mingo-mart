@@ -131,7 +131,7 @@
     }
 
     &.in-escrow {
-      .image-wrapper {
+      .image-wrapper:not(.transparent-background) {
         img {
           background-color: rgba(var(--escrow-color), 1);
         }
@@ -139,7 +139,7 @@
     }
 
     &.wrapped {
-      .image-wrapper {
+      .image-wrapper:not(.transparent-background) {
         img {
           background-color: rgba(var(--wrapped-color), 1);
         }
@@ -147,7 +147,7 @@
     }
 
     &.listing {
-      .image-wrapper {
+      .image-wrapper:not(.transparent-background) {
         img {
           background-color: rgba(var(--listed-color), 1);
         }
@@ -155,7 +155,7 @@
     }
 
     &.auction {
-      .image-wrapper {
+      .image-wrapper:not(.transparent-background) {
         img {
           background-color: rgba(var(--auction-color), 1);
         }
@@ -163,7 +163,7 @@
     }
 
     &.bridged {
-      .image-wrapper {
+      .image-wrapper:not(.transparent-background) {
         img {
           background-color: rgba(var(--magma), 1);
         }
@@ -269,7 +269,7 @@
     .item {
       .image-wrapper {
         img {
-          background: none;
+          background-color: transparent;
         }
       }
     }

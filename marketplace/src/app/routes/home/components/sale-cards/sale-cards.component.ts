@@ -47,7 +47,7 @@ export class SaleCardsComponent {
   }
 
   imageUrl(sha: string): string {
-    return `${this.dataSvc.staticUrl}/static/images/${sha}`;
+    return this.dataSvc.imageUrl(sha);
   }
 
   viewMore(): void {

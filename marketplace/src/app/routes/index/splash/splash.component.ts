@@ -19,6 +19,7 @@ import { ImageFetchError } from '@/utils/image-retry';
 import { selectIsMobile } from '@/state/app/app-state.selectors';
 import { selectCollections } from '@/state/data/data-state.selectors';
 import { CollectionInfoComponent } from '@/components/collection-info/collection-info.component';
+import { bannerSlots, placeBannerImage, uniqueBannerPreviews } from './banner-images';
 
 @Component({
   selector: 'app-splash',
@@ -98,18 +99,16 @@ export class SplashComponent {
       const current = collection?.slug === this.banner.slug ? this.banner.images : [];
       this.banner = { slug: collection?.slug, images: current };
 
-      const previews = collection?.previews?.filter((preview) => !!preview.sha);
+      const previews = uniqueBannerPreviews(collection?.previews ?? []);
       if (!collection || !previews?.length) return of(this.defaultImages);
 
       return this.loadBanner(collection, previews, current).pipe(
         tap((images) => this.banner.images = images)
       );
     }),
-    tap((images) => this.currentImages.set(images)),
     shareReplay({ bufferSize: 1, refCount: true }) // Cache the result so it doesn't recompute unnecessarily
   );
 
-  private currentImages = signal<SplashImage[]>([...this.defaultImages]);
   imageArray$ = combineLatest([
     this.collection$,
     this.baseImages$,
@@ -129,13 +128,11 @@ export class SplashComponent {
           if (this.centerImage()) {
             return from(this.handleCenterImage(
               this.centerImage()!,
-              this.currentImages(),
+              baseImages,
               collection?.slug,
               this.centerIndex(),
               showMint ? undefined : (auctionHashId ?? undefined),
-            )).pipe(
-              tap((updatedImages) => this.currentImages.set(updatedImages))
-            );
+            ));
           }
           return of(baseImages);
         })
@@ -212,13 +209,11 @@ export class SplashComponent {
     const imagesWrapper = this.imagesWrapper()?.nativeElement;
     if (!imagesWrapper) return [...images];
 
-    let newImages = [...images];
-    // Place new image at center
-    newImages[centerIndex] = {
+    const newImages = placeBannerImage(images, centerIndex, {
       src: image,
       type: 'mint' as const,
       hashId,
-    };
+    }, this.defaultImage as SplashImage);
 
     // Process any blob images that might need conversion
     await this.processArrayBlobImages(newImages, slug, centerIndex);
@@ -244,7 +239,7 @@ export class SplashComponent {
 
       // A collection with fewer previews than the limit gets a shorter row, centered by the wrapper
       const slotCount = Math.min(this.IMAGE_LIMIT, previews.length);
-      let images = Array.from({ length: slotCount }, (_, slot) => current[slot] ?? this.defaultImage as SplashImage);
+      let images = bannerSlots(current, slotCount, this.defaultImage as SplashImage);
       subscriber.next(images);
 
       let nextSlot = 0;
@@ -259,7 +254,7 @@ export class SplashComponent {
             if (signal.aborted) return;
             if (!image) continue;
 
-            images = images.map((existing, index) => index === slot ? image : existing);
+            images = placeBannerImage(images, slot, image, this.defaultImage as SplashImage);
             subscriber.next(images);
             break;
           }
@@ -366,6 +361,7 @@ export class SplashComponent {
           const svg = this.pixelArtSvc.convertToSvg(pixelArtImage);
           const newImage = this.pixelArtSvc.stripColors(svg, slug);
           images[i] = {
+            ...images[i],
             src: this.pixelArtSvc.convertToBase64(newImage),
             type: 'gray' as const
           };

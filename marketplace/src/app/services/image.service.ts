@@ -1,3 +1,4 @@
+import { staticImageUrl } from '@/utils/static-image-url';
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -44,7 +45,7 @@ export class ImageService {
       let error: ImageFetchError;
 
       try {
-        const imageResponse = await fetch(environment.staticUrl + '/static/images/' + sha, {
+        const imageResponse = await fetch(staticImageUrl(environment.staticUrl, sha), {
           cache: 'force-cache',
           headers: {
             'Cache-Control': 'max-age=31536000' // 1 year

@@ -8,3 +8,12 @@ img {
     padding: 25% 0;
   }
 }
+
+// A light sheet behind dark transparent artwork, confined to its object-fit: contain bounds.
+// The image remains untouched; switching themes immediately removes the backing.
+body[data-theme='dark'] img.artwork-needs-backing {
+  background-image: linear-gradient(white, white);
+  background-size: var(--artwork-backing-size);
+  background-position: center;
+  background-repeat: no-repeat;
+}

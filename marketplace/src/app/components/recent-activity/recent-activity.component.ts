@@ -29,6 +29,9 @@ import { combineLatest, firstValueFrom, map } from 'rxjs';
 
 import { ActivityGroup, visibleActivity } from './activity-groups';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { Event } from '@/models/db';
+import { getExternalEscrow } from '@/constants/escrow-venues';
+import { ArtworkContrastDirective } from '@/directives/artwork-contrast.directive';
 import { isCreatedForSomeoneElse } from '@/constants/created-for';
 
 @Component({
@@ -37,6 +40,7 @@ import { isCreatedForSomeoneElse } from '@/constants/created-for';
     CommonModule,
     RouterModule,
     LazyImageModule,
+    ArtworkContrastDirective,
     TimeagoModule,
     NgSelectModule,
     ReactiveFormsModule,
@@ -91,7 +95,7 @@ export class RecentActivityComponent {
     created: 'Created by',
     bridgeOut: 'Bridged (Locked) by',
     bridgeIn: 'Bridged (Unlocked) by',
-    AuctionCreated: 'Auction Created by',
+    AuctionCreated: 'Auction by',
     AuctionBid: 'Auction Bid',
     AuctionSettled: 'Auction Settled',
     wrapped: 'Wrapped by',
@@ -151,6 +155,10 @@ export class RecentActivityComponent {
     return (group.items.length > 1 && this.bundleLabels[type]) || this.labels[type];
   }
 
+  activityVenue(event: Event) {
+    return event.type === 'transfer' ? (getExternalEscrow(event.from)?.venue ?? event.venue) : event.venue;
+  }
+
   private collectionsBySlug = toSignal(this.store.select(dataStateSelectors.selectCollections).pipe(
     map((collections) => new Map(collections.map((collection) => [collection.slug, collection]))),
   ), { initialValue: new Map<string, Collection>() });
@@ -162,7 +170,7 @@ export class RecentActivityComponent {
   }
 
   hasTransparentBackground(slug?: string): boolean {
-    return this.backgroundOf(slug) === null;
+    return normalizeDefaultBackground(this.backgroundOf(slug)) === 'transparent';
   }
 
   imageBackgroundColor(slug?: string): string | null {

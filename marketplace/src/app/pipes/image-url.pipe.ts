@@ -1,3 +1,4 @@
+import { staticImageUrl } from '@/utils/static-image-url';
 import { MarketItem } from '@/models/db';
 import { Pipe, PipeTransform } from '@angular/core';
 
@@ -11,6 +12,6 @@ export class ImageUrlPipe implements PipeTransform {
 
   transform(item: MarketItem): string {
     if (!item) return '';
-    return environment.staticUrl + '/static/images/' + item.sha;
+    return staticImageUrl(environment.staticUrl, item.sha);
   }
 }

@@ -6,7 +6,7 @@
 } @else if (item().escrowVenue) {
   <!-- Held by another market for its depositor -->
   @if (item().prevOwner; as owner) {
-    <p i18n>This {{ item().collection?.singleName }} is held in {{ venueLabel(item().escrowVenue) }}'s escrow for <ng-container *ngTemplateOutlet="addressLink; context: { $implicit: owner }" /><app-address-venue-logo [address]="owner" />.</p>
+    <p i18n>This {{ item().collection?.singleName }} is held in {{ possessive(venueLabel(item().escrowVenue)) }} escrow for <ng-container *ngTemplateOutlet="addressLink; context: { $implicit: owner }" /><app-address-venue-logo [address]="owner" />.</p>
   }
   @if (venueEscrow(item().escrowVenue)?.note; as note) {
     <p>{{ note }}</p>

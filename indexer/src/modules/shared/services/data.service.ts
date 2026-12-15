@@ -110,6 +110,22 @@ export class DataService {
     ]);
   }
 
+  /**
+   * An item's inscription hash by its number in a collection Floored indexes (e.g. an Ethereum
+   * Phunk), or null if Floored doesn't have it, there's no key, or it didn't answer.
+   */
+  async getFlooredCollectionItemHash(slug: string, index: number, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<string | null> {
+    if (!this.flooredKey || this.configSvc.chain.chainIdL1 !== 1) return null;
+    try {
+      const body = await this.getJson(`${FLOORED}/collections/${encodeURIComponent(slug)}/items/${index}`, timeoutMs, true);
+      const hash = body?.data?.transactionHash;
+      return typeof hash === 'string' && /^0x[0-9a-f]{64}$/i.test(hash) ? hash.toLowerCase() : null;
+    } catch (error) {
+      Logger.warn(error instanceof Error ? error.message : String(error), 'Floored collection item');
+      return null;
+    }
+  }
+
   private get flooredKey(): string | null {
     return this.configSvc.floored?.apiKey || null;
   }

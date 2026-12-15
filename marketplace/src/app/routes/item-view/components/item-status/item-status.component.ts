@@ -44,6 +44,12 @@ export class ItemStatusComponent {
   item = input.required<MarketItem>();
 
   venueLabel = getEventVenueLabel;
+
+  /** "Floored's", but "EtherPhunks'" (a name ending in s takes just the apostrophe) */
+  possessive(name: string | null): string {
+    if (!name) return '';
+    return /s$/i.test(name) ? `${name}'` : `${name}'s`;
+  }
   openSeaItemUrl = getOpenSeaItemUrl;
   venueEscrow = getExternalEscrowByVenue;
 

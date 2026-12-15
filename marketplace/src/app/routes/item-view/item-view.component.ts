@@ -5,7 +5,7 @@ import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { Store } from '@ngrx/store';
 import { LazyImageModule } from '@/modules/lazy-image.module';
-import { combineLatest, distinctUntilChanged, filter, fromEvent, map, shareReplay, switchMap, tap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, filter, from, fromEvent, map, of, shareReplay, switchMap, tap } from 'rxjs';
 
 import { MarketItemBillboardComponent } from '@/components/market-item-billboard/market-item-billboard.component';
 import { TxHistoryComponent } from '@/components/tx-history/tx-history.component';
@@ -92,6 +92,21 @@ export class ItemViewComponent {
 
   featuredTrait$ = combineLatest([this.singleMarketItem$, this.collection$]).pipe(
     switchMap(([marketItem, collection]: [MarketItem, Collection]) => this.getFeaturedTrait(marketItem, collection)),
+  );
+
+  /**
+   * An Ethereum Punk's matching Ethereum Phunk (the same number, facing left) on EtherPhunks. The
+   * relay looks up its inscription hash by number (from Floored's API); null if it can't.
+   */
+  phunkUrl$ = this.singleMarketItem$.pipe(
+    map((marketItem: MarketItem) => marketItem.slug === 'ethereum-punks' ? Number(marketItem.tokenId) : null),
+    distinctUntilChanged(),
+    switchMap((tokenId) => tokenId === null || !Number.isInteger(tokenId) || tokenId < 0 || tokenId > 9999 ? of(null) : from(
+      fetch(`${environment.relayUrl}/phunk/${tokenId}`)
+        .then((response) => response.ok ? response.json() : null)
+        .then((body: { hashId?: string } | null) => body?.hashId ? `https://etherphunks.eth.limo/details/${body.hashId}` : null)
+        .catch(() => null)
+    )),
   );
 
   name$ = this.singleMarketItem$.pipe(

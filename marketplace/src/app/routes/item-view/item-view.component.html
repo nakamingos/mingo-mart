@@ -76,6 +76,20 @@
                 {{ item.collection?.name }}.
               </h2>
             }
+
+            <!-- Ethereum Punks: the same number in the left-facing and tiny punk collections -->
+            @if (item.slug === 'ethereum-punks') {
+              @if (phunkUrl$ | async; as phunkUrl) {
+                <p class="twin" i18n>Find its matching
+                  <a class="highlight" [href]="phunkUrl" target="_blank" rel="noopener noreferrer">Ethereum Phunk</a>
+                  on EtherPhunks.
+                </p>
+              }
+              <p class="twin" i18n>Find its matching
+                <a class="highlight" [href]="'https://ittybits.xyz/' + item.tokenId" target="_blank" rel="noopener noreferrer">ittybit</a>
+                on ittybits.
+              </p>
+            }
           </div>
 
           <div class="split">

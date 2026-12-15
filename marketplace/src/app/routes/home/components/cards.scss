@@ -90,19 +90,22 @@
   font-size: 1rem;
   color: rgba(var(--black), 1);
 
+  // Like the auction card: its light purple, white text, and its pulsing aqua-green square
   &.live {
-    background-color: rgba(var(--transferred-color), 1);
+    color: rgba(var(--white), 1);
+    background-color: rgba(var(--bid-color), 1);
 
     .indicator {
-      width: .8rem;
-      height: .8rem;
-      background-color: rgba(var(--black), 1);
+      width: 1rem;
+      height: 1rem;
+      background-color: rgba(var(--transferred-color), 1);
       animation: pulse 2s infinite;
     }
   }
 
+  // Our pink, the colour of sales in Recent Activity
   &.sold {
-    background-color: rgba(var(--sale-color), 1);
+    background-color: rgba(var(--highlight), 1);
   }
 }
 

@@ -6,14 +6,16 @@
     }
   </h3>
 
-  <div class="nav-buttons">
-    <button type="button" class="prev" aria-label="Back" (click)="scroll(-1)">
-      <ng-container *ngTemplateOutlet="arrowIcon" />
-    </button>
-    <button type="button" class="next" aria-label="More" (click)="scroll(1)">
-      <ng-container *ngTemplateOutlet="arrowIcon" />
-    </button>
-  </div>
+  @if (scrollable()) {
+    <div class="nav-buttons">
+      <button type="button" class="prev" aria-label="Back" (click)="scroll(-1)">
+        <ng-container *ngTemplateOutlet="arrowIcon" />
+      </button>
+      <button type="button" class="next" aria-label="More" (click)="scroll(1)">
+        <ng-container *ngTemplateOutlet="arrowIcon" />
+      </button>
+    </div>
+  }
 </div>
 
 <div #cards class="cards" tabindex="0">

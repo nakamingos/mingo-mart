@@ -34,6 +34,8 @@ export class MarketSortsComponent {
   hasRanks = input<boolean>(true);
   /** In place of the market type's usual sorts (the wallet page's) */
   sortOptions = input<SortOption[] | null>(null);
+  /** In place of "Token ID" (a collection group's pages sort by ethscription number) */
+  numberLabel = input<string | null>(null);
 
   sorts = signal<SortOption[]>([]);
   activeSortOption = signal<SortOption | null>(null);

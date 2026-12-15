@@ -4,6 +4,8 @@ import { Event } from '@/models/db';
 export interface ActivityItem {
   hashId: string;
   tokenId?: number | null;
+  /** On a collection group's page: its ethscription number, shown in place of the token ID */
+  groupNumber?: number | null;
   sha: string;
 }
 
@@ -111,7 +113,7 @@ function groupTransaction(events: Event[], start: number, end: number): Activity
 }
 
 function item(event: Event): ActivityItem {
-  return { hashId: event.hashId, tokenId: event.tokenId, sha: event.sha };
+  return { hashId: event.hashId, tokenId: event.tokenId, groupNumber: event.groupNumber, sha: event.sha };
 }
 
 function addItem(group: ActivityGroup, event: Event, index: number) {

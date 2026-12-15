@@ -119,3 +119,9 @@ export const defaultSort: Record<MarketType, SortOption> = {
   activity: SortOption.RECENTLY_LISTED,
   auctions: SortOption.ID,
 };
+
+/**
+ * On a collection group's pages (sub100 …), SortOption.ID is ethscription number order (oldest
+ * first): the All grid's default, and the tie-break for the price sorts
+ */
+export const groupNumberLabel = 'Ethscription Number';

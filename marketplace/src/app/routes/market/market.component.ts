@@ -38,7 +38,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as marketStateSelectors from '@/state/market/market-state.selectors';
 import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
-import { walletSorts } from '@/constants/sorts';
+import { groupNumberLabel, walletSorts } from '@/constants/sorts';
 
 import { environment } from '@environments/environment';
 
@@ -93,6 +93,7 @@ export class MarketComponent {
    */
   isWalletPage = this.route.snapshot.data['walletPage'] === true;
   walletSorts = walletSorts;
+  groupNumberLabel = groupNumberLabel;
 
   filtersVisible: boolean = false;
 

@@ -40,7 +40,7 @@
         <div class="items">
           @for (item of group.items; track item.hashId; let last = $last) {
             <a [routerLink]="['/', 'details', item.hashId]" class="item">
-              <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground()" [style.--event-base-background]="imageBackgroundColor()">
+              <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground(event.slug)" [style.--event-base-background]="imageBackgroundColor(event.slug)">
                 <img
                   [lazyLoad]="dataSvc.staticUrl + '/static/images/' + item.sha"
                   [defaultImage]="'/loadingmingo.gif'"
@@ -50,7 +50,8 @@
               </div>
 
               <div class="token-id">
-                <span>#{{ item.tokenId }}</span>
+                <!-- A collection group's items: their ethscription numbers -->
+                <span>#{{ item.groupNumber ?? item.tokenId }}</span>
                 <!-- Only for events on other markets. Mingo Mart has no logo, so its events are empty. -->
                 @if (last && event.venue && event.venue !== 'native-ethscriptions') {
                   <app-venue-logo [venue]="event.venue" />

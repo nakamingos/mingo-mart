@@ -76,8 +76,11 @@
     </div>
   </section>
 
+  @if (early().length) {
+    <app-early-inscriptions [groups]="early()" />
+  }
+
   @if (showDrafts) {
-    <app-early-inscriptions />
     <app-points-banner />
 
     <app-card-row heading="New Collectors" [draft]="true">

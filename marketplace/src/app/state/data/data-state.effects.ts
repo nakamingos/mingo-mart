@@ -27,6 +27,13 @@ export class DataStateEffects {
     )),
   ));
 
+  /** The collection groups (sub100, sub1k …), fetched with the collections */
+  fetchGroups$ = createEffect(() => this.actions$.pipe(
+    ofType(dataStateActions.fetchCollections),
+    switchMap(() => this.dataSvc.fetchCollectionGroups()),
+    map((groups) => dataStateActions.setGroups({ groups })),
+  ));
+
   fetchDisabledCollections$ = createEffect(() => this.actions$.pipe(
     ofType(appStateActions.setWalletAddress),
     switchMap(({ walletAddress }) => this.store.select(dataStateSelectors.selectCollections).pipe(
@@ -46,16 +53,19 @@ export class DataStateEffects {
     )),
   ));
 
+  // A collection's page, or a collection group's
   setActiveCollection$ = createEffect(() => this.actions$.pipe(
     ofType(
       dataStateActions.setCollections,
+      dataStateActions.setGroups,
       marketStateActions.setMarketSlug,
     ),
     withLatestFrom(
       this.store.select(dataStateSelectors.selectCollections),
+      this.store.select(dataStateSelectors.selectGroups),
       this.store.select(marketStateSelectors.selectMarketSlug),
     ),
-    map(([, collections, slug]) => collections.find((c) => c.slug === slug)),
+    map(([, collections, groups, slug]) => collections.find((c) => c.slug === slug) ?? groups.find((g) => g.slug === slug)),
     filter((activeCollection) => !!activeCollection),
     map((activeCollection) => dataStateActions.setActiveCollection({ activeCollection: { ...activeCollection! } }))
   ));

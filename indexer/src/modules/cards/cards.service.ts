@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { StorageService } from '@/modules/storage/storage.service';
 import { ApiEthscription, DataService } from '@/modules/shared/services/data.service';
 import { CardVariant, ImageService } from './services/image.service';
+import { Collection } from '@/modules/storage/models/db';
 import { rarityData } from '@/modules/notifs/constants/rarity';
 import { siteUrl } from '@/utils/site-url';
 
@@ -167,7 +168,10 @@ export class CardsService {
 
     try {
       const collection = await this.storageSvc.getCollectionBySlug(slug);
-      if (!collection?.active) return this.generateFallbackHtml('collection', { slug });
+      if (!collection?.active) {
+        if (await this.storageSvc.isCollectionGroup(slug)) return this.generateGroupCard(slug, variant, key);
+        return this.generateFallbackHtml('collection', { slug });
+      }
 
       // An animated banner or icon makes the default card a GIF
       const imageUrl = await this.storedCardImageUrl(key, ['png', 'gif'], async () => {
@@ -192,6 +196,27 @@ export class CardsService {
       console.error('Error generating collection card:', error);
       return this.generateFallbackHtml('collection', { slug });
     }
+  }
+
+  /**
+   * Link preview page for a collection group's page (sub100 …: the items numbered under 100 … in
+   * the collections): Darknezz's kind of card, the site's poster above the bar with the group's
+   * badge (the site's /groups/<slug>.png), name and link
+   */
+  private async generateGroupCard(slug: string, variant: CardVariant, key: string): Promise<string> {
+    const group = { slug, name: slug, image: `${siteUrl()}/groups/${slug}.png` } as Collection;
+    const imageUrl = await this.storedCardImageUrl(key, ['png'], () =>
+      this.imgSvc.generateCollectionSocialImage(group, [], variant, null, true));
+
+    const html = this.generateSocialHtml({
+      title: slug,
+      description: 'Mingo Mart 🦩 by NoMoreLabs',
+      image: imageUrl,
+      url: `/${slug}`,
+      siteName: 'Mingo Mart',
+    });
+    this.toCache(this.pages, key, html);
+    return html;
   }
 
   async generateEthscriptionCardImageUrl(hashId: string): Promise<string> {

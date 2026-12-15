@@ -6,7 +6,7 @@ import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, defer, retry, take } from 'rxjs';
+import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, defer, retry, take } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -19,8 +19,10 @@ import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
 import { HomeData } from '@/models/home';
 import { SortOption } from '@/models/sorts.model';
+import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
+import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
 import { upsertNotification } from '@/state/notification/notification.actions';
 
@@ -176,6 +178,20 @@ export class DataService {
     if (!address) return of([]);
     address = address.toLowerCase();
 
+    if (isGroupSlug(slug)) {
+      // A collection group's: its collections' Owned grids, keeping the group's items
+      const groupFetch$ = this.fetchAllRows(
+        'fetch_group_owned_with_listings_and_bids',
+        { address, p_group: slug }
+      ).pipe(
+        map((res: any[]) => res.map((item: any) => this.mapOwnedItem(item, address))),
+        switchMap((items) => this.withItemCollections(items)),
+      );
+      return this.groupMembers(slug).pipe(
+        switchMap((slugs) => this.refetchOnOwnedChanges(groupFetch$, address, slugs)),
+      );
+    }
+
     const fetch$ = this.fetchAllRows(
       'fetch_ethscriptions_owned_with_listings_and_bids' + this.suffix,
       { address, collection_slug: slug }
@@ -185,6 +201,71 @@ export class DataService {
     ) as Observable<MarketItem[]>;
 
     return this.refetchOnOwnedChanges(fetch$, address, [slug]);
+  }
+
+  ////////////////////////////////////////////////////////
+  // COLLECTION GROUPS ///////////////////////////////////
+  ////////////////////////////////////////////////////////
+
+  /** Each collection group's collections (fetch_collection_groups), once fetched */
+  private groupMembers$ = new ReplaySubject<Map<string, string[]>>(1);
+
+  /**
+   * The collection groups (sub100, sub1k …) as Collections, smallest first, with their sizes and
+   * banner previews. None off mainnet (there are no early ethscriptions on Sepolia).
+   */
+  fetchCollectionGroups(): Observable<Collection[]> {
+    if (this.suffix) {
+      this.groupMembers$.next(new Map());
+      return of([]);
+    }
+    return defer(() => from(supabase.rpc('fetch_collection_groups'))).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        const bySlug = new Map<string, any>((res.data ?? []).map((group: any) => [group.slug, group]));
+        return COLLECTION_GROUPS
+          .filter((look) => bySlug.has(look.slug))
+          .map((look, i) => groupCollection(look, bySlug.get(look.slug), -(i + 1)));
+      }),
+      retry({ count: 2, delay: 1000 }),
+      catchError((err) => {
+        console.warn('Failed to fetch collection groups', err);
+        return of([] as Collection[]);
+      }),
+      tap((groups) => this.groupMembers$.next(new Map(groups.map((group) => [group.slug, group.group?.slugs ?? []])))),
+    );
+  }
+
+  /** A collection group's collections, once the groups are fetched */
+  private groupMembers(group: string): Observable<string[]> {
+    return this.groupMembers$.pipe(
+      take(1),
+      map((members) => members.get(group) ?? []),
+    );
+  }
+
+  /** Fires (at most every 3 seconds) when an item in one of a group's collections changes */
+  private watchGroup(group: string): Observable<void> {
+    return this.groupMembers(group).pipe(
+      switchMap((slugs) => merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug)))),
+      debounceTime(3000),
+      map(() => undefined),
+    );
+  }
+
+  /**
+   * A group's items, each with its own collection (for its image background, as on the wallet
+   * page). Attributes aren't loaded: they're per collection.
+   */
+  private withItemCollections(items: MarketItem[]): Observable<MarketItem[]> {
+    return this.store.select(dataStateSelectors.selectCollections).pipe(
+      filter((collections) => collections.length > 0),
+      take(1),
+      map((collections) => {
+        const bySlug = new Map(collections.map((collection) => [collection.slug, collection]));
+        return items.map((item) => ({ ...item, collection: bySlug.get(item.slug) ?? item.collection }));
+      }),
+    );
   }
 
   /**
@@ -293,6 +374,8 @@ export class DataService {
       cost: ethscription.cost ?? null,
       lastSale: ethscription.lastSale ?? null,
       collectionFloor: ethscription.collectionFloor ?? null,
+      position: ethscription.position ?? null,
+      groupNumber: ethscription.ethscriptionNumber ?? null,
       attributes: [],
     };
   }
@@ -338,12 +421,15 @@ export class DataService {
    */
   fetchMarketData(slug: string): Observable<MarketItem[]> {
     if (!slug) return of([]);
+    const group = isGroupSlug(slug);
 
     const rpcFetch$ = from(
-      supabase.rpc(
-        'fetch_ethscriptions_with_listings_and_bids' + this.suffix,
-        { collection_slug: slug }
-      )
+      group
+        ? supabase.rpc('fetch_group_with_listings_and_bids', { p_group: slug })
+        : supabase.rpc(
+          'fetch_ethscriptions_with_listings_and_bids' + this.suffix,
+          { collection_slug: slug }
+        )
     ).pipe(
       map((res: any) => res.data),
       map((res: any[]) => res.map((item: any) => {
@@ -357,9 +443,12 @@ export class DataService {
           lastSale: item.ethscription.lastSale ?? null,
           lastSoldAt: item.ethscription.lastSoldAt ?? null,
           lastTransferredAt: item.ethscription.lastTransferredAt ?? null,
+          // A collection group's items: their place in ethscription number order, and their number
+          position: item.ethscription.position ?? null,
+          groupNumber: item.ethscription.ethscriptionNumber ?? null,
         }
       })),
-      switchMap((res: any) => this.attributesSvc.addAttributes(slug, res)),
+      switchMap((res: any) => group ? this.withItemCollections(res) : this.attributesSvc.addAttributes(slug, res)),
     ) as Observable<any>;
 
     return merge(
@@ -375,6 +464,7 @@ export class DataService {
    * @param slug Collection slug
    */
   private watchEthscriptionsBySlug(slug: string): Observable<void> {
+    if (isGroupSlug(slug)) return this.watchGroup(slug);
     return this.ethscriptionRowChanges(slug).pipe(
       debounceTime(3000),
       map(() => undefined),
@@ -433,16 +523,19 @@ export class DataService {
     type: EventType,
     slug: string,
   ): Observable<Event[]> {
+    const p_type = type && type !== 'All' ? type : null;
     const rpcFetch$ = defer(() => from(
-      supabase.rpc(
-        'fetch_events' + this.suffix,
-        {
-          p_limit: limit,
-          p_type: type && type !== 'All' ? type : null,
-          p_collection_slug: slug,
-          p_offset: offset,
-        }
-      )
+      isGroupSlug(slug)
+        ? supabase.rpc('fetch_group_events', { p_limit: limit, p_type, p_group: slug, p_offset: offset })
+        : supabase.rpc(
+          'fetch_events' + this.suffix,
+          {
+            p_limit: limit,
+            p_type,
+            p_collection_slug: slug,
+            p_offset: offset,
+          }
+        )
     )).pipe(
       map((res: any) => {
         if (res.error) throw res.error;
@@ -453,7 +546,9 @@ export class DataService {
             if (tx.to?.toLowerCase() === environment.bridgeAddress) type = 'bridgeOut';
             if (tx.from?.toLowerCase() === environment.bridgeAddress) type = 'bridgeIn';
           }
-          return { ...tx, type, } as Event;
+          // A collection group's events carry the item's ethscription number
+          const { ethscriptionNumber, ...rest } = tx;
+          return { ...rest, type, groupNumber: ethscriptionNumber ?? null } as Event;
         });
         return result;
       }),
@@ -844,11 +939,16 @@ export class DataService {
 
   /** A collection's biggest sales, biggest first, for the Top Sales row on its page */
   fetchTopSales(slug: string, limit: number): Observable<TopSale[]> {
-    return from(supabase.rpc(`fetch_top_sales${this.suffix}`, { p_slug: slug, p_limit: limit })).pipe(
+    const request = isGroupSlug(slug)
+      ? supabase.rpc('fetch_group_top_sales', { p_group: slug, p_limit: limit })
+      : supabase.rpc(`fetch_top_sales${this.suffix}`, { p_slug: slug, p_limit: limit });
+    return from(request).pipe(
       map((res: any) => (res.error ? [] : (res.data ?? [])).map((sale: any) => ({
         hashId: sale.hashId,
         tokenId: Number(sale.tokenId),
         sha: sale.sha,
+        slug: sale.slug ?? slug,
+        groupNumber: sale.ethscriptionNumber ?? null,
         value: Number(sale.value),
         blockTimestamp: sale.blockTimestamp,
         txHash: sale.txHash,
@@ -1416,7 +1516,10 @@ export class DataService {
    */
   /** A collection's volume (all time, 30 days, 7 days, 24 hours), sales and owners, for its stats bar */
   fetchCollectionStats(slug: string): Observable<CollectionStats | null> {
-    return from(supabase.rpc(`fetch_collection_stats${this.suffix}`, { p_slug: slug })).pipe(
+    const request = isGroupSlug(slug)
+      ? supabase.rpc('fetch_group_stats', { p_group: slug })
+      : supabase.rpc(`fetch_collection_stats${this.suffix}`, { p_slug: slug });
+    return from(request).pipe(
       map((res: any) => {
         if (res.error || !res.data) return null;
         const data = res.data;
@@ -1448,15 +1551,25 @@ export class DataService {
     sortBy?: SortOption,
   ): Observable<MarketState['activeMarketRouteData']> {
 
-    // A failed request (e.g. a statement timeout while the database is cold) is tried twice more
+    const group = isGroupSlug(slug);
+
+    // A failed request (e.g. a statement timeout while the database is cold) is tried twice more.
+    // A collection group's has no trait filters, and sorts by ethscription number unless told otherwise.
     return defer(() => from(
-      supabase.rpc(`fetch_all_with_pagination${this.suffix}`, {
-        p_slug: slug,
-        p_from_num: fromNum,
-        p_to_num: toNum,
-        p_filters: filters,
-        p_sort_by: sortBy,
-      })
+      group
+        ? supabase.rpc('fetch_group_all_with_pagination', {
+          p_group: slug,
+          p_from_num: fromNum,
+          p_to_num: toNum,
+          p_sort_by: sortBy,
+        })
+        : supabase.rpc(`fetch_all_with_pagination${this.suffix}`, {
+          p_slug: slug,
+          p_from_num: fromNum,
+          p_to_num: toNum,
+          p_filters: filters,
+          p_sort_by: sortBy,
+        })
     )).pipe(
       map((res: any) => {
         if (res.error) throw res.error;
@@ -1464,6 +1577,12 @@ export class DataService {
       }),
       retry({ count: 2, delay: 1000 }),
       switchMap((res: any) => {
+        if (group) {
+          const items = (res.data.data as any[]).map(({ ethscriptionNumber, ...item }) => ({ ...item, groupNumber: ethscriptionNumber ?? null }) as MarketItem);
+          return this.withItemCollections(items).pipe(
+            map((data) => ({ data, total: res.data.total_count })),
+          );
+        }
         return this.attributesSvc.getAttributes(slug).pipe(
           map((attributes) => {
             const data = res.data;

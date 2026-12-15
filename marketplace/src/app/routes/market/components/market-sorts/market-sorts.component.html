@@ -12,7 +12,7 @@
       [clearable]="false">
 
       @for (sort of sorts(); track sort) {
-        <ng-option [value]="sort">{{ sortLabels[sort] }}</ng-option>
+        <ng-option [value]="sort">{{ sort === 'id' && numberLabel() ? numberLabel() : sortLabels[sort] }}</ng-option>
       }
     </ng-select>
   </div>

@@ -1,4 +1,5 @@
-import { Component, ElementRef, input, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, computed, input, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -150,11 +151,21 @@ export class RecentActivityComponent {
     return (group.items.length > 1 && this.bundleLabels[type]) || this.labels[type];
   }
 
-  hasTransparentBackground(): boolean {
-    return this.collection()?.defaultBackground === null;
+  private collectionsBySlug = toSignal(this.store.select(dataStateSelectors.selectCollections).pipe(
+    map((collections) => new Map(collections.map((collection) => [collection.slug, collection]))),
+  ), { initialValue: new Map<string, Collection>() });
+
+  /** The collection's background, or on a collection group's page the item's own collection's */
+  private backgroundOf(slug?: string): string | null | undefined {
+    const collection = this.collection();
+    return (collection?.group && slug ? this.collectionsBySlug().get(slug) : collection)?.defaultBackground;
   }
 
-  imageBackgroundColor(): string | null {
-    return normalizeDefaultBackground(this.collection()?.defaultBackground);
+  hasTransparentBackground(slug?: string): boolean {
+    return this.backgroundOf(slug) === null;
+  }
+
+  imageBackgroundColor(slug?: string): string | null {
+    return normalizeDefaultBackground(this.backgroundOf(slug));
   }
 }

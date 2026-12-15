@@ -17,7 +17,8 @@
   <span class="logo" role="img" aria-label="Mingo Mart"></span>
 </div>
 
-<div class="panel-body" (scroll)="closePopup()">
+<!-- Live's rows scroll edge to edge; the other tabs sit inside the panel's margins -->
+<div class="panel-body" [class.edge-to-edge]="tab() === 'live'" (scroll)="closePopup()">
   @switch (tab()) {
     @case ('live') {
       <div class="live">

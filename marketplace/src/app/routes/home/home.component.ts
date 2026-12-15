@@ -125,6 +125,8 @@ export class HomeComponent {
   /** The 21 newest items in the collections, for the Inscriptions tab */
   inscriptions = computed(() => this.data()?.inscriptions ?? []);
   topSales = computed(() => this.data()?.topSales?.[this.range()] ?? []);
+  /** Items numbered under 100, 1,000, 10,000 and 100,000, for Early Inscriptions (mainnet only) */
+  early = computed(() => this.data()?.early ?? []);
 
   /** Checked every 10 seconds, so ended auctions drop off */
   private now = toSignal(timer(0, 10_000).pipe(map(() => Date.now())), { initialValue: Date.now() });

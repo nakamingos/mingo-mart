@@ -8,6 +8,7 @@
     "/banners/*",
     "/collections/*",
     "/fonts/*",
+    "/groups/*",
     "/icons/*",
     "/venues/*",
     "/*.js",

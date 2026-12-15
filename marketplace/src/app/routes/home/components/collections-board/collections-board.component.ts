@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
-import { HomeCollectionRange, HomeRange } from '@/models/home';
+import { HomeCollection, HomeCollectionRange, HomeRange } from '@/models/home';
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { formatCount, formatEth, formatUsd } from '@/utils/format-numbers';
@@ -58,6 +58,21 @@ export class CollectionsBoardComponent implements AfterViewInit, OnDestroy {
 
   eth = formatEth;
   count = formatCount;
+
+  /**
+   * How the floor changed over the range: "+12.5%", "−8%", "0%"; "—" for All, or when there's no
+   * floor now or then
+   */
+  floorChange(stats: HomeCollection, range: HomeRange): string {
+    if (range === 'all') return '—';
+    const then = stats.floorThen?.[range];
+    const now = stats.floor;
+    if (!then || now === null) return '—';
+    const change = (now - then) / then * 100;
+    const rounded = Math.round(Math.abs(change) * 10) / 10;
+    if (!rounded) return '0%';
+    return `${change > 0 ? '+' : '−'}${rounded.toLocaleString('en-US')}%`;
+  }
 
   constructor(
     public dataSvc: DataService,

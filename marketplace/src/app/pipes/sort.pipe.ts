@@ -36,7 +36,7 @@ export class SortPipe implements PipeTransform {
       sorted = sorted.sort((a, b) =>
         marketType === 'owned'
           ? this.ownedComparison(a, b, isLowToHigh)
-          : this.priceComparison(a, b, isLowToHigh)
+          : this.priceComparison(a, b, isLowToHigh) || this.numberComparison(a, b)
       );
     }
 
@@ -78,7 +78,7 @@ export class SortPipe implements PipeTransform {
     }
 
     if (sort === SortOption.ID) {
-      sorted = sorted.sort((a, b) => a.tokenId - b.tokenId);
+      sorted = sorted.sort(this.numberComparison);
     }
 
     if (sort === SortOption.RECENTLY_RECEIVED || sort === SortOption.OLDEST_RECEIVED) {
@@ -118,7 +118,7 @@ export class SortPipe implements PipeTransform {
       const isLowToHigh = sort === SortOption.FLOOR_LOW;
       // By collection: collections without a floor last, a tie by name, then by token ID
       sorted = sorted.sort((a, b) =>
-        this.floorComparison(a, b, isLowToHigh) || a.slug.localeCompare(b.slug) || a.tokenId - b.tokenId
+        this.floorComparison(a, b, isLowToHigh) || a.slug.localeCompare(b.slug) || this.numberComparison(a, b)
       );
     }
 
@@ -147,7 +147,16 @@ export class SortPipe implements PipeTransform {
     if (a.auction && b.auction) {
       return this.dateToNumber(a.auction.endTime ?? undefined) - this.dateToNumber(b.auction.endTime ?? undefined);
     }
-    return this.priceComparison(a, b, isLowToHigh) || a.tokenId - b.tokenId;
+    return this.priceComparison(a, b, isLowToHigh) || this.numberComparison(a, b);
+  };
+
+  /**
+   * By number: ethscription number order on a collection group's page (its items have positions;
+   * token IDs are per collection), token ID otherwise
+   */
+  private numberComparison = (a: MarketItem, b: MarketItem) => {
+    if (a.position != null && b.position != null) return a.position - b.position;
+    return a.tokenId - b.tokenId;
   };
 
   /** Compare two dates; missing ones go last */

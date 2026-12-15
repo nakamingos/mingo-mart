@@ -41,8 +41,8 @@
 
         <span class="number">
           <span class="value">{{ row.stats.floor !== null ? eth(row.stats.floor) : '—' }}</span>
-          <!-- Floor change over the range: not tracked yet -->
-          <span class="sub">—</span>
+          <!-- How the floor changed over the range (not for All) -->
+          <span class="sub">{{ floorChange(row.stats, range_) }}</span>
         </span>
 
         <span class="number wide-only">

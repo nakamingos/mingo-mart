@@ -156,7 +156,8 @@
 // (634px of 1739)
 .board-and-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36.5%;
+  // The Live panel: the template's share, plus the 1.9rem the table's rank column gave up
+  grid-template-columns: minmax(0, 1fr) calc(36.5% + 1.9rem);
   gap: 1.5rem;
   align-items: start;
 

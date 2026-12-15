@@ -34,6 +34,11 @@ export interface HomeCollection {
   listed: number;
   /** Lowest price, bundles left out; null when nothing's for sale */
   floor: number | null;
+  /**
+   * The floor 24 hours, 7 days and 30 days ago (from hourly records; the first month's rebuilt from
+   * listing events), null when nothing was for sale then or it isn't known
+   */
+  floorThen?: Partial<Record<Exclude<HomeRange, 'all'>, number | null>>;
   ranges: Record<HomeRange, HomeCollectionRange>;
   /** Its 12 latest sales, newest first (the faded row in the table) */
   recentSales: { hashId: string; sha: string }[];
@@ -67,6 +72,19 @@ export interface HomeInscription {
   to: string;
 }
 
+/**
+ * The collections' items numbered under `under` (ethscription numbers: 100, 1,000, 10,000,
+ * 100,000): how many are for sale, and the lowest price (in ETH, bundles left out; null when
+ * nothing's for sale)
+ */
+export interface HomeEarlyGroup {
+  /** Its page (/sub100 …) */
+  slug: string;
+  under: number;
+  listed: number;
+  floor: number | null;
+}
+
 /** Everything the home page shows (fetch_home) */
 export interface HomeData {
   collections: HomeCollection[];
@@ -75,4 +93,6 @@ export interface HomeData {
   auctions: HomeAuction[];
   /** The 21 newest, newest first */
   inscriptions: HomeInscription[];
+  /** Under 100, 1,000, 10,000 and 100,000, each including the ones under it (mainnet only) */
+  early?: HomeEarlyGroup[];
 }

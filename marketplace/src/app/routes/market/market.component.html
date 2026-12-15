@@ -16,6 +16,8 @@
       }
 
       @let gridCollection = isWalletPage ? null : (activeCollection$ | async);
+      <!-- A collection group's page (sub100 …): no trait filters, sorted by ethscription number -->
+      @let isGroupPage = !isWalletPage && !!gridCollection?.group;
       <!-- Fits in one row: no large grid, and the mosaic is gallery rows -->
       @let fewItems = !!gridCollection && gridCollection.supply <= oneRowMax;
 
@@ -33,12 +35,14 @@
                   [activeSort]="(activeSort$ | async)!"
                   [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
                   [sortOptions]="isWalletPage ? walletSorts : null"
+                  [numberLabel]="isGroupPage ? groupNumberLabel : null"
                 />
                 <app-grid-display-toggle [fewItems]="fewItems" />
               </div>
 
               <div class="right">
-                @if (!isWalletPage) {
+                <!-- Not for collection groups: they mix collections, each with its own traits -->
+                @if (!isWalletPage && !isGroupPage) {
                   <button
                     class="filters-button"
                     [class.active]="filtersVisible"
@@ -121,7 +125,7 @@
             }
           </div>
 
-          @if (filtersVisible && !isWalletPage) {
+          @if (filtersVisible && !isWalletPage && !isGroupPage) {
             <div class="filter-wrapper">
               <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" />
             </div>
@@ -336,7 +340,7 @@
           </div>
           <div class="value-wrapper">
             <span class="token">
-              #{{ item.value.tokenId }}
+              #{{ item.value.groupNumber ?? item.value.tokenId }}
               @if (item.value.venue) {
                 <app-venue-logo [venue]="item.value.venue" />
               }

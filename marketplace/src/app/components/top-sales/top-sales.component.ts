@@ -3,12 +3,15 @@ import { DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
+import { Store } from '@ngrx/store';
 import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { Collection, TopSale } from '@/models/data.state';
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { GlobalState } from '@/models/global-state';
+import * as dataStateSelectors from '@/state/data/data-state.selectors';
 
 /** The collection's top 10 sales of all time */
 const COUNT = 10;
@@ -42,8 +45,26 @@ export class TopSalesComponent {
     return sales.length >= COUNT ? sales : [];
   });
 
-  hasTransparentBackground = computed(() => this.collection()?.defaultBackground === null);
-  imageBackgroundColor = computed(() => normalizeDefaultBackground(this.collection()?.defaultBackground));
+  private collectionsBySlug = toSignal(this.store.select(dataStateSelectors.selectCollections).pipe(
+    map((collections) => new Map(collections.map((collection) => [collection.slug, collection]))),
+  ), { initialValue: new Map<string, Collection>() });
 
-  constructor(public dataSvc: DataService) {}
+  /** The collection's background, or on a collection group's page the sale's own collection's */
+  private backgroundOf(sale: TopSale): string | null | undefined {
+    const collection = this.collection();
+    return (collection?.group && sale.slug ? this.collectionsBySlug().get(sale.slug) : collection)?.defaultBackground;
+  }
+
+  hasTransparentBackground(sale: TopSale): boolean {
+    return this.backgroundOf(sale) === null;
+  }
+
+  imageBackgroundColor(sale: TopSale): string | null {
+    return normalizeDefaultBackground(this.backgroundOf(sale));
+  }
+
+  constructor(
+    public dataSvc: DataService,
+    private store: Store<GlobalState>,
+  ) {}
 }

@@ -1,8 +1,7 @@
 @use '@scss/abstracts/variables' as *;
 
 // The auction card's look: its colour and shadow, pixel font, a header over a divider, the pulsing
-// live indicator. Rows from the template (170%): 44px tall, 28px images. Its text is a size
-// smaller than the auction card's.
+// live indicator. Rows from the template (170%): 44px tall, 28px images.
 
 :host {
   display: flex;
@@ -11,7 +10,8 @@
   // As tall as the table beside it (its own rows scroll inside)
   align-self: stretch;
   contain: size;
-  padding: 2rem 1.5rem;
+  // None at the bottom: Live's rows scroll right down to the panel's edge (see .panel-body)
+  padding: 2rem 1.5rem 0;
 
   font-family: var(--secondary-font-stack);
   text-transform: uppercase;
@@ -49,8 +49,8 @@
   justify-content: space-between;
   gap: 1rem;
 
+  // Live's rows scroll up to just under its line
   padding-bottom: 1rem;
-  margin-bottom: 1rem;
   border-bottom: 2px solid rgba(var(--white), .1);
 
   // The Mingo Mart text logo, in true black (the site's --black is a very dark grey)
@@ -82,7 +82,7 @@
 
     font-family: var(--secondary-font-stack);
     text-transform: uppercase;
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: 400;
     color: rgba(var(--white), .5);
     cursor: pointer;
@@ -124,12 +124,36 @@
   &::-webkit-scrollbar-thumb {
     background-color: rgba(var(--green), 1);
   }
+
+  // Top Sales and Inscriptions: a gap under the line and above the panel's bottom
+  &:not(.edge-to-edge) {
+    padding: 1rem 0 2rem;
+  }
+
+  // Live: from just under the line to the panel's bottom, with the scrollbar tucked into the
+  // panel's right side, as the page's is in the window's: as much purple right of the thumb as
+  // under its bottom arrow (Chrome's thumb sits 3px in, its arrow 7px up). Its rows have half the
+  // panel's side margins: .75rem on the left, .8rem between the prices and the scrollbar (.live's
+  // and .sale's).
+  &.edge-to-edge {
+    margin: 0 -1.1rem 0 -.75rem;
+
+    .live {
+      padding-right: .3rem;
+    }
+  }
 }
 
-// time, image, item and collection, wallets, price
+// time, image, item and collection, wallets, price. The time column: the rows' .75rem margin, then
+// the widest time ("now", "59m": 2.4rem), from where the line above starts; times are centred in it.
 .sale {
+  // The newest: a little more room above it under the line (1.2rem above its picture, not .8rem)
+  &:first-child {
+    margin-top: .4rem;
+  }
+
   display: grid;
-  grid-template-columns: 3.2rem 2.8rem minmax(0, 1fr) auto 8rem;
+  grid-template-columns: 3.15rem 2.8rem minmax(0, 1fr) auto 8rem;
   align-items: center;
   column-gap: 1rem;
   height: 4.4rem;
@@ -141,9 +165,10 @@
   }
 
   .time {
-    font-size: .8rem;
+    padding-left: .75rem;
+    text-align: center;
+    font-size: 1rem;
     color: rgba(var(--white), .5);
-    text-align: right;
   }
 
   .image {
@@ -174,11 +199,11 @@
   }
 
   .item {
-    font-size: 1rem;
+    font-size: 1.2rem;
   }
 
   .collection {
-    font-size: .8rem;
+    font-size: 1rem;
     color: rgba(var(--white), .5);
   }
 
@@ -186,7 +211,7 @@
     display: flex;
     align-items: center;
     gap: .5rem;
-    font-size: .8rem;
+    font-size: 1rem;
     text-transform: lowercase;
     color: rgba(var(--white), .5);
 
@@ -196,13 +221,13 @@
   }
 
   .price {
-    font-size: 1rem;
+    font-size: 1.2rem;
     text-align: right;
   }
 
   // Phones: no wallets
   @media (max-width: $mobile) {
-    grid-template-columns: 3.2rem 2.8rem minmax(0, 1fr) auto;
+    grid-template-columns: 3.15rem 2.8rem minmax(0, 1fr) auto;
 
     .wallets {
       display: none;
@@ -295,7 +320,7 @@
 .empty {
   margin: 0;
   padding: 3rem 0;
-  font-size: 1rem;
+  font-size: 1.2rem;
   text-align: center;
   color: rgba(var(--white), .6);
 }

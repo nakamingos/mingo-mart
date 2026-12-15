@@ -32,6 +32,8 @@ import * as appStateActions from '@/state/app/app-state.actions';
 export class CollectionsDropdownComponent {
 
   collections$ = this.store.select(dataStateSelectors.selectCollections);
+  /** The collection groups (sub100 …), in their own section */
+  groups$ = this.store.select(dataStateSelectors.selectGroups);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   dropdownActive$ = this.store.select(appStateSelectors.selectCollectionsMenuActive);
   /** The wallet page (/<address or ENS>) and the home page have every collection: the button says Mingo Mart */

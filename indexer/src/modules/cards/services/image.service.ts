@@ -507,11 +507,13 @@ export class ImageService implements OnModuleInit {
     previewItems: Ethscription[] = [],
     variant: CardVariant = 'default',
     banner: Buffer | null = null,
+    /** The site's poster above the bar regardless (a collection group's card) */
+    posterBanner = false,
   ): Promise<{ buffer: Buffer; extension: 'png' | 'gif' }> {
     const layout = CARD_LAYOUTS[variant];
     const bannerFrames = banner ? await loadFrames(banner) : null;
     // A placeholder banner (Darknezz's is one pixel): the site's poster fills the card above the bar
-    const placeholder = !!bannerFrames && (bannerFrames.width < TINY_BANNER || bannerFrames.height < TINY_BANNER);
+    const placeholder = posterBanner || (!!bannerFrames && (bannerFrames.width < TINY_BANNER || bannerFrames.height < TINY_BANNER));
     const hasBanner = !!bannerFrames && !placeholder;
     let poster: Image | null = null;
     if (placeholder) {

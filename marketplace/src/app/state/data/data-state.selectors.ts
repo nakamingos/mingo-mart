@@ -39,6 +39,11 @@ export const selectCollections = createSelector(
   (appState: DataState) => appState.collections
 );
 
+export const selectGroups = createSelector(
+  selectDataState,
+  (appState: DataState) => appState.groups
+);
+
 export const selectActiveCollection = createSelector(
   selectDataState,
   (appState: DataState) => appState.activeCollection

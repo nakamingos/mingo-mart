@@ -12,6 +12,7 @@ export const initialState: DataState = {
   txHistory: null,
   leaderboard: null,
   collections: [],
+  groups: [],
   activeCollection: null
 }
 
@@ -55,6 +56,7 @@ export const dataStateReducer: ActionReducer<DataState, Action> = createReducer(
     };
     return setCollections
   }),
+  on(actions.setGroups, (state, { groups }) => ({ ...state, groups })),
   on(actions.setActiveCollection, (state, { activeCollection }) => {
     const setActiveCollection = {
       ...state,

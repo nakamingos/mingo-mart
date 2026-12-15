@@ -123,7 +123,7 @@
   }
 }
 
-// The collection page's token number: bold, in the sale (pink) or auction (purple) colour
+// The item's name: bold; a sale's in lime (pink in the light theme), an auction's in purple
 .title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,7 +131,7 @@
   font-size: 1.4rem;
   font-weight: 700;
 
-  .sale & { color: rgba(var(--base-color), 1); }
+  .sale & { color: rgba(var(--highlight-text), 1); }
   .auction & { color: rgba(var(--bid-color), 1); }
 }
 

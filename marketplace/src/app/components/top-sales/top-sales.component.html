@@ -5,7 +5,7 @@
     <div class="sales">
       @for (sale of shown(); track sale.txHash + sale.hashId) {
         <a class="sale" [routerLink]="['/', 'details', sale.hashId]">
-          <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground()" [style.--sale-base-background]="imageBackgroundColor()">
+          <div class="image-wrapper" [class.transparent-background]="hasTransparentBackground(sale)" [style.--sale-base-background]="imageBackgroundColor(sale)">
             <img
               [lazyLoad]="dataSvc.staticUrl + '/static/images/' + sale.sha"
               [defaultImage]="'/loadingmingo.gif'"
@@ -14,7 +14,8 @@
             />
           </div>
 
-          <div class="token-id">#{{ sale.tokenId }}</div>
+          <!-- A collection group's items: their ethscription numbers -->
+          <div class="token-id">#{{ sale.groupNumber ?? sale.tokenId }}</div>
           <div class="price">Ξ{{ sale.value }}</div>
           <div class="date">{{ sale.blockTimestamp | date: 'MMM y' }}</div>
         </a>

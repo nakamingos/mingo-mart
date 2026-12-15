@@ -4,8 +4,8 @@ import { Router } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { LazyImageModule } from '@/modules/lazy-image.module';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatest, distinctUntilChanged, from, Observable, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { combineLatest, distinctUntilChanged, from, map, Observable, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 
 import { Collection } from '@/models/data.state';
 import { SplashImage } from '@/models/image.model';
@@ -17,6 +17,7 @@ import { ImageService } from '@/services/image.service';
 import { ImageFetchError } from '@/utils/image-retry';
 
 import { selectIsMobile } from '@/state/app/app-state.selectors';
+import { selectCollections } from '@/state/data/data-state.selectors';
 import { CollectionInfoComponent } from '@/components/collection-info/collection-info.component';
 
 @Component({
@@ -74,6 +75,11 @@ export class SplashComponent {
   centerImage = signal<string | null | undefined>(null);
   /** Whether the center image is the auctioned item (it scrolls with the auction card) */
   centerIsAuction = signal(false);
+
+  /** Every collection by slug: a collection group's previews are from several */
+  private collectionsBySlug = toSignal(this.store.select(selectCollections).pipe(
+    map((collections) => new Map(collections.map((collection) => [collection.slug, collection]))),
+  ), { initialValue: new Map<string, Collection>() });
 
   /** The collection's own images and whose they are, without any mint or auction image. */
   private banner: { slug?: string; images: SplashImage[] } = { images: [] };
@@ -280,6 +286,8 @@ export class SplashComponent {
     collection: Collection,
     signal: AbortSignal
   ): Promise<SplashImage | null> {
+    // A collection group's preview is processed as its own collection's
+    if (collection.group) collection = this.collectionsBySlug().get(preview.slug) ?? collection;
     try {
       const image = await this.fetchPreviewImage(preview.sha, collection, signal);
 

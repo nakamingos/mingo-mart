@@ -39,6 +39,13 @@ export interface MarketItem {
   lastTransferredAt?: string | null;
   /** Its collection's floor in wei (the wallet page's Lowest/Highest Floor sorts) */
   collectionFloor?: string | null;
+  /**
+   * On a collection group's page: its place in ethscription number order (in place of the token
+   * ID, which is per collection)
+   */
+  position?: number | null;
+  /** On a collection group's page: its ethscription number, shown in place of the token ID */
+  groupNumber?: number | null;
 
   attributes?: Attribute[]
   listing?: Listing | null
@@ -103,6 +110,8 @@ export interface Event {
 
   slug?: string
   tokenId?: number | null
+  /** On a collection group's page: the item's ethscription number, shown in place of the token ID */
+  groupNumber?: number | null
   /**
    * Wrapper tokens that have held this item ("contract:tokenId"), to recognize a bundle's events in
    * Recent Activity. Only set on events that share their transaction with others.

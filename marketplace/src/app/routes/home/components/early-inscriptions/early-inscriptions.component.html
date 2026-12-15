@@ -1,23 +1,27 @@
-<h3>Early Inscriptions <span class="draft">Draft</span></h3>
+<h3>Early Inscriptions</h3>
 
-<div class="groups">
-  @for (group of groups; track group.name; let first = $first) {
-    <div class="group" [style.width.%]="group.width">
-      <span class="badge" [class.first]="first">{{ group.badge }}</span>
+<div class="bars">
+  @for (bar of bars(); track bar.under) {
+    <a class="bar" [class]="'under-' + bar.under" [style.--width]="bar.width" [routerLink]="['/', bar.slug]">
+      <span class="badge">{{ bar.badge }}</span>
       <span class="names">
-        <span class="name">{{ group.name }}</span>
-        <span class="count">— / {{ group.size }}</span>
+        <span class="name">{{ bar.name }}</span>
+        <!-- How many are for sale, out of the group's size -->
+        <span class="count">{{ count(bar.listed) }} / {{ count(bar.under) }}</span>
       </span>
-      <span class="floor">
-        <span class="label">Floor</span>
-        <span class="value">—</span>
-      </span>
-    </div>
+      @if (bar.listed) {
+        <span class="stat">
+          <span class="label">Floor</span>
+          <span class="value">{{ bar.floor !== null ? eth(bar.floor) : '—' }}</span>
+        </span>
+      }
+    </a>
   }
 </div>
 
-<div class="axis">
-  @for (mark of axis; track mark) {
-    <span>{{ mark }}</span>
+<!-- Each group's number, under its bar's end -->
+<div class="axis" aria-hidden="true">
+  @for (bar of bars(); track bar.under) {
+    <span class="mark" [style.--width]="bar.width">{{ count(bar.under) }}</span>
   }
 </div>

@@ -994,6 +994,17 @@ export class StorageService {
     return null;
   }
 
+  /** Whether a slug is a collection group's (sub100 …: see collection_groups). Mainnet only. */
+  async isCollectionGroup(slug: string): Promise<boolean> {
+    if (this.suffix) return false;
+    const { data, error } = await this.supabase
+      .from('collection_groups')
+      .select('slug')
+      .eq('slug', slug);
+    if (error) throw error;
+    return !!data?.length;
+  }
+
   async getWrappedEthscriptionByWrapper(
     wrapperVenue: db.EventVenue,
     wrapperContract: string,

@@ -44,6 +44,26 @@
         <span>{{ collection.name }}</span>
       </button>
     }
+
+    <!-- The collection groups, after the collections -->
+    @if ((groups$ | async); as groups) {
+      @if (groups.length) {
+        <div class="section-label">Early Inscriptions</div>
+
+        @for (group of groups; track group.slug) {
+          <button
+            (click)="buildCollectionRoute(group.slug)"
+            [class.active]="activeCollection?.slug === group.slug">
+
+            <div class="image-wrapper">
+              <img [src]="group.image" alt="" />
+            </div>
+
+            <span>{{ group.name }}</span>
+          </button>
+        }
+      }
+    }
   </div>
 </div>
 

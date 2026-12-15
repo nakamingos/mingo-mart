@@ -122,7 +122,8 @@
 
           <div class="labels-wrapper">
             <div class="label">
-              <span>#{{ marketItem.tokenId }}</span>
+              <!-- A collection group's items: their ethscription numbers -->
+              <span>#{{ marketItem.groupNumber ?? marketItem.tokenId }}</span>
               <!-- The other market its price is from; on Owned, otherwise the market holding it in
                    escrow for this owner, or the wrapper it's in (e.g. Emblem Vault) -->
               @let otherVenue = marketItem.listing ? null : (

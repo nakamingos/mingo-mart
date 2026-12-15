@@ -53,6 +53,12 @@ export const setCollections = createAction(
   props<{ collections: GlobalState['dataState']['collections'] }>()
 );
 
+/** The collection groups (sub100, sub1k …), as Collections */
+export const setGroups = createAction(
+  '[Data State] Set Groups',
+  props<{ groups: Collection[] }>()
+);
+
 export const setActiveCollection = createAction(
   '[Data State] Set Active Collection',
   props<{ activeCollection: Collection }>()

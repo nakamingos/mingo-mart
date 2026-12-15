@@ -1,0 +1,41 @@
+@let collection_ = collection();
+@let stats_ = stats();
+@let owners_ = owners();
+
+<div class="popup" role="tooltip">
+  <div class="head">
+    @if (banner(); as banner) {
+      <img class="banner" [src]="banner" alt="" (load)="fitBanner($event)" />
+    }
+
+    <span class="avatar" [style.--image-background]="avatarBackground()">
+      @if (collection_.image; as image) {
+        <img [src]="image" alt="" />
+      }
+    </span>
+
+    <span class="title">
+      <span class="name">{{ collection_.name }}</span>
+      <span class="chip">{{ count(collection_.supply) }} Items</span>
+    </span>
+  </div>
+
+  <dl class="stats">
+    <div>
+      <dt>Floor</dt>
+      <dd>{{ stats_?.floor != null ? eth(stats_!.floor!) : '—' }}</dd>
+    </div>
+    <div>
+      <dt>Listed</dt>
+      <dd>{{ stats_ ? count(stats_.listed) : '—' }}</dd>
+    </div>
+    <div>
+      <dt>24H Vol</dt>
+      <dd>{{ stats_?.ranges?.['24h']?.volume ? eth(stats_!.ranges['24h'].volume) : '—' }}</dd>
+    </div>
+    <div>
+      <dt>Owners</dt>
+      <dd>{{ owners_ === undefined ? '…' : owners_ === null ? '—' : count(owners_) }}</dd>
+    </div>
+  </dl>
+</div>

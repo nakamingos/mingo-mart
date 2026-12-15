@@ -1,0 +1,123 @@
+@use '@scss/abstracts/variables' as *;
+
+// Rows 53.5px tall in the template (170%)
+
+:host {
+  display: block;
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 2rem;
+  font-size: 2.4rem;
+
+  .draft {
+    padding: .3rem .6rem;
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    font-size: 1rem;
+    font-weight: 400;
+    color: rgba(var(--text-color), .6);
+    background-color: rgba(var(--text-color), .1);
+  }
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  min-width: 26rem;
+  height: 5.4rem;
+  padding: 0 1.2rem;
+  background-color: rgba(var(--text-color), .05);
+
+  @media (max-width: $mobile) {
+    min-width: 0;
+    width: 100% !important;
+  }
+}
+
+.badge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: rgba(var(--text-color), 1);
+  border: 2px solid rgba(var(--highlight), 1);
+
+  &.first {
+    color: rgba(var(--white), 1);
+    background-color: rgba(var(--highlight), 1);
+  }
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  flex: 1;
+
+  .name {
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  .count {
+    font-size: 1.2rem;
+    color: rgba(var(--text-color), .5);
+  }
+}
+
+.floor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .3rem;
+
+  .label {
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    font-size: 1rem;
+    color: rgba(var(--text-color), .5);
+  }
+
+  .value {
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+}
+
+// 100 … 100,000 under the bars' ends
+.axis {
+  display: grid;
+  grid-template-columns: 14% 28% 29% 29%;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(var(--text-color), .1);
+  margin-top: 1.5rem;
+
+  span {
+    text-align: right;
+    font-family: var(--secondary-font-stack);
+    font-size: 1rem;
+    color: rgba(var(--text-color), .5);
+  }
+
+  @media (max-width: $mobile) {
+    display: none;
+  }
+}

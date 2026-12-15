@@ -1,0 +1,72 @@
+@use '@scss/abstracts/variables' as *;
+@use '../inset-background' as *;
+
+// The template's pop-up (170%): 230px wide, the picture 204px square. In the pop-ups' look (black,
+// no shadow, pixel font), with the Recent Sales cards' Sold tag.
+
+:host {
+  display: contents;
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  width: 23rem;
+  padding: 1.2rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  color: rgba(var(--white), 1);
+  background-color: rgba(var(--black), 1);
+}
+
+.image {
+  @include inset-background;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+.item {
+  padding-top: 1.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.4rem;
+}
+
+.collection {
+  padding-top: .5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  color: rgba(var(--white), .5);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1.2rem;
+}
+
+.tag {
+  padding: .3rem .6rem;
+  font-size: 1rem;
+  color: rgba(var(--black), 1);
+  background-color: rgba(var(--sale-color), 1);
+}
+
+.price {
+  font-size: 1.4rem;
+}

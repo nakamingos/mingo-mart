@@ -17,6 +17,7 @@ import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
+import { HomeData } from '@/models/home';
 import { SortOption } from '@/models/sorts.model';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
@@ -853,6 +854,25 @@ export class DataService {
         txHash: sale.txHash,
       }))),
       catchError(() => of([])),
+    );
+  }
+
+  ////////////////////////////////////////////////////////
+  // HOME ////////////////////////////////////////////////
+  ////////////////////////////////////////////////////////
+
+  /** Everything the home page shows (fetch_home), or null if it couldn't be fetched */
+  fetchHome(): Observable<HomeData | null> {
+    return defer(() => from(supabase.rpc(`fetch_home${this.suffix}`))).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        return res.data as HomeData;
+      }),
+      retry({ count: 2, delay: (_err, retryCount) => timer(retryCount * 500) }),
+      catchError((err) => {
+        console.warn('Failed to fetch the home page', err);
+        return of(null);
+      }),
     );
   }
 

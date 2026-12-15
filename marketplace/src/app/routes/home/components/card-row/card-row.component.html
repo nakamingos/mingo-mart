@@ -1,0 +1,25 @@
+<div class="row-header">
+  <h3>
+    {{ heading() }}
+    @if (draft()) {
+      <span class="draft">Draft</span>
+    }
+  </h3>
+
+  <div class="nav-buttons">
+    <button type="button" class="prev" aria-label="Back" (click)="scroll(-1)">
+      <ng-container *ngTemplateOutlet="arrowIcon" />
+    </button>
+    <button type="button" class="next" aria-label="More" (click)="scroll(1)">
+      <ng-container *ngTemplateOutlet="arrowIcon" />
+    </button>
+  </div>
+</div>
+
+<div #cards class="cards" tabindex="0">
+  <ng-content />
+</div>
+
+<ng-template #arrowIcon>
+  <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
+</ng-template>

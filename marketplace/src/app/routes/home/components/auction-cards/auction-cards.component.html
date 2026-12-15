@@ -1,0 +1,32 @@
+@for (auction of auctions(); track auction.auctionId + auction.hashId) {
+  @let itemCollection = collection(auction);
+  <a class="card auction" [routerLink]="['/', 'details', auction.hashId]">
+    <span class="image" [style.background-color]="imageBackgroundColor(auction)">
+      <img [src]="imageUrl(auction.sha)" alt="" loading="lazy" />
+    </span>
+
+    <span class="body">
+      <span class="heading">
+        <span class="title">{{ itemCollection?.singleName }} #{{ auction.tokenId }}</span>
+        <span class="tag live"><span class="indicator"></span>Live</span>
+      </span>
+      <span class="subtitle" [appCollectionPopup]="auction.slug">{{ itemCollection?.name }}</span>
+
+      <span class="pair">
+        <span>
+          <span class="label">{{ bidLabel(auction) }}</span>
+          <span class="value">{{ bidValue(auction) }}</span>
+        </span>
+        <span class="right">
+          <span class="label">Ends</span>
+          <span class="value">{{ timeLeft(auction) }}</span>
+        </span>
+      </span>
+
+      <span class="foot">
+        <span>{{ bidsLabel(auction.bids) }}</span>
+        <span>Min {{ minimumBid(auction) }}</span>
+      </span>
+    </span>
+  </a>
+}

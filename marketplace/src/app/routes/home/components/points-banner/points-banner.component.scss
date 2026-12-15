@@ -1,0 +1,159 @@
+@use '@scss/abstracts/variables' as *;
+
+:host {
+  display: block;
+}
+
+// The side panel's Points Leaderboard button: pink, a green shadow, pixel font, black text
+.banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding: 3rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  color: rgba(var(--black), 1);
+
+  background-color: rgba(var(--highlight), 1);
+  box-shadow: -.3rem .3rem 0 0 rgba(var(--green), 1);
+
+  @media (max-width: $mobile) {
+    padding: 2rem;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+// The header's logo, at the header's size, with its hover
+.logo {
+  position: relative;
+  display: block;
+  width: 20rem;
+  height: 4.05rem;
+  overflow: hidden;
+
+  .logo-layer {
+    position: absolute;
+    inset: 0;
+    background: rgba(var(--black), 1);
+    mask-position: left center;
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+    -webkit-mask-position: left center;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+  }
+
+  .logo-main {
+    mask-image: url('/mingomart-logo.svg');
+    -webkit-mask-image: url('/mingomart-logo.svg');
+  }
+
+  .logo-hover {
+    opacity: 0;
+    transition: opacity .6s ease;
+    mask-image: url('/mingomart-logo-hover.svg');
+    -webkit-mask-image: url('/mingomart-logo-hover.svg');
+  }
+
+  &:hover .logo-hover {
+    opacity: 1;
+  }
+}
+
+.points {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem .8rem;
+  font-size: 1.2rem;
+  color: rgba(var(--green), 1);
+  background-color: rgba(var(--black), 1);
+
+  svg {
+    width: 1.4rem;
+    height: 1.4rem;
+
+    path {
+      fill: rgba(var(--green), 1);
+    }
+  }
+}
+
+.draft {
+  padding: .3rem .6rem;
+  font-size: 1rem;
+  background-color: rgba(var(--black), .15);
+}
+
+// The leaderboard button's title colour
+h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.6rem;
+  font-weight: normal;
+  color: rgba(var(--green), 1);
+}
+
+p {
+  max-width: 64rem;
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+// "0.001Ξ fee = 50 buyer + 50 seller"
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .8rem;
+  font-size: 1.2rem;
+
+  .chip {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    padding: .5rem .8rem;
+    font-size: 1rem;
+    background-color: rgba(var(--black), .12);
+
+    strong {
+      font-size: 1.4rem;
+      font-weight: normal;
+    }
+  }
+}
+
+// Styled like the header's buttons
+button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  margin: 0;
+  border: none;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: rgba(var(--green), 1);
+  background-color: rgba(var(--black), 1);
+  cursor: pointer;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+
+    path {
+      fill: rgba(var(--green), 1);
+    }
+  }
+}

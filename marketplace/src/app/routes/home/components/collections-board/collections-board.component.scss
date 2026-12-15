@@ -1,0 +1,355 @@
+@use '@scss/abstracts/variables' as *;
+@use '../inset-background' as *;
+
+// Sizes from the template (170%): rows 57.6px, avatars 39px, sale images 32px, the top sale's
+// image 35px. Gaps a quarter smaller than the template's, to give names more room.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// Columns: rank, collection, floor, volume, top sale
+.head,
+.row {
+  display: grid;
+  grid-template-columns: 3.8rem minmax(0, 1fr) 11rem 11rem 15rem;
+  align-items: center;
+  column-gap: 1.125rem;
+  border-bottom: 1px solid rgba(var(--text-color), .1);
+}
+
+.head {
+  height: 4.9rem;
+
+  span {
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    font-size: 1rem;
+    color: rgba(var(--text-color), .6);
+  }
+}
+
+// On hover, the collection's name turns pink and its faded sales brighten
+.row {
+  height: 5.8rem;
+  color: rgba(var(--text-color), 1);
+  text-decoration: none;
+
+  &:hover {
+    .name {
+      color: rgba(var(--highlight), 1);
+    }
+
+    .latest {
+      opacity: 1;
+    }
+  }
+}
+
+.rank {
+  padding-left: .3rem;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: rgba(var(--text-color), .6);
+}
+
+.collection {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+}
+
+.avatar {
+  flex: none;
+  width: 3.9rem;
+  height: 3.9rem;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+// The name, over the collection's latest sales
+.title {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.name {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+// The latest sales, all starting where the name does: fading in from there, so their left edge
+// isn't jagged by the names' lengths, and out toward the numbers
+.latest {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  container-type: inline-size; // its width, for how far the track creeps
+  mask-image: linear-gradient(to right, transparent, rgba(0, 0, 0, .35) 45%, rgba(0, 0, 0, .2) 75%, transparent);
+  // A little fainter until the row's hovered
+  opacity: .6;
+  transition: opacity .2s ease;
+}
+
+// The sales in a row. While the row's hovered it creeps left, slowly, until its last sale is at
+// three quarters of the way across (where the fade still shows it), so the ones cut off on the
+// right come into view; a row whose sales all fit doesn't move. It slides back quickly after.
+.track {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  transition: transform .6s ease;
+
+  .row:hover & {
+    transform: translateX(min(0px, 75cqw - 100%));
+    transition: transform 48s linear .3s;
+
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
+  }
+}
+
+.thumb {
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+.number {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .3rem;
+  text-align: right;
+  white-space: nowrap;
+
+  .value {
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+
+  .sub {
+    font-size: 1.2rem;
+    color: rgba(var(--text-color), .5);
+  }
+
+  .muted {
+    color: rgba(var(--text-color), .4);
+  }
+}
+
+.head .number {
+  display: block;
+}
+
+.top-sale {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+
+  .amounts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: .3rem;
+  }
+
+  .thumb {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+}
+
+// Phones: rank, collection and floor, as in the template's phone layout
+@media (max-width: $mobile) {
+  .head {
+    display: none;
+  }
+
+  .head,
+  .row {
+    grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+    column-gap: .75rem;
+  }
+
+  .row {
+    height: 6.4rem;
+  }
+
+  .wide-only {
+    display: none !important;
+  }
+}
+
+// A tile per collection, sized by its volume in the range: as tall as ten rows of the table
+.heatmap {
+  position: relative;
+  height: 62.5rem;
+  overflow: hidden;
+
+  @media (max-width: $mobile) {
+    height: 44rem;
+  }
+}
+
+.tile {
+  position: absolute;
+  text-decoration: none;
+
+  // Inset rather than padded, so a sliver of a tile can't be wider than its share
+  .face {
+    position: absolute;
+    inset: .3rem;
+    overflow: hidden;
+  }
+
+  img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none; // the site's 100% cap would stop the zoom's width
+    object-fit: cover;
+    image-rendering: pixelated;
+    // The hover zoom draws the picture 5% bigger (cropped by the tile) instead of scaling it: a
+    // scaled picture's edges blur on the graphics card and the tile's background showed through
+    transition: top .3s ease, left .3s ease, width .3s ease, height .3s ease;
+  }
+
+  .label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: .8rem;
+    padding: 2rem 1rem .8rem;
+    background: linear-gradient(to bottom, rgba(var(--black), 0), rgba(var(--black), .7));
+  }
+
+  .name {
+    min-width: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: rgba(var(--white), 1);
+  }
+
+  .change {
+    flex: none;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: rgba(var(--white), .8);
+  }
+
+  // The banner strip's hover: a small zoom, the same on every tile (the label stays put)
+  &:hover img {
+    top: -2.5%;
+    left: -2.5%;
+    width: 105%;
+    height: 105%;
+
+    @media (prefers-reduced-motion: reduce) {
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+  }
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1.2rem;
+  color: rgba(var(--text-color), .6);
+}
+
+// A tile's numbers, in the pop-ups' look (black, no shadow, pixel font); floated above the
+// pointer by app-floating
+.tooltip {
+  width: 22rem;
+  padding: 1.5rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  color: rgba(var(--white), 1);
+  background-color: rgba(var(--black), 1);
+
+  .tooltip-head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid rgba(var(--white), .1);
+  }
+
+  .avatar {
+    @include inset-background;
+    width: 3.2rem;
+    height: 3.2rem;
+  }
+
+  .name {
+    font-size: 1.2rem;
+    font-weight: 400;
+    white-space: normal;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: .8rem 1rem;
+    margin: 0;
+  }
+
+  dt {
+    font-size: 1rem;
+    color: rgba(var(--white), .5);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.2rem;
+    text-align: right;
+  }
+}

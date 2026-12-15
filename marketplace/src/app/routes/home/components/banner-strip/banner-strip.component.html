@@ -1,0 +1,35 @@
+<div
+  #strip
+  class="strip"
+  tabindex="0"
+  aria-label="Collections"
+  (mouseenter)="setHovered(true)"
+  (mouseleave)="setHovered(false)"
+  (focusin)="setFocused(true)"
+  (focusout)="setFocused(false)"
+  (wheel)="interacted()"
+  (keydown)="interacted()"
+  (touchstart)="interacted()">
+
+  @for (row of rows(); track row.collection.slug) {
+    @let collection = row.collection;
+    <a class="tile" [routerLink]="['/', collection.slug]">
+      @if (backdrop(collection); as image) {
+        <span class="backdrop-box">
+          <img class="backdrop" [src]="image" alt="" (load)="fitBackdrop($event)" />
+        </span>
+      }
+
+      <span class="avatar" [style.background-color]="imageBackgroundColor(collection.defaultBackground)">
+        @if (collection.image; as image) {
+          <img [src]="image" alt="" />
+        }
+      </span>
+
+      <span class="text">
+        <span class="name">{{ collection.name }}</span>
+        <span class="floor">{{ row.stats.floor !== null ? eth(row.stats.floor) : '—' }}</span>
+      </span>
+    </a>
+  }
+</div>

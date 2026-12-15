@@ -34,9 +34,9 @@ export class CollectionsDropdownComponent {
   collections$ = this.store.select(dataStateSelectors.selectCollections);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   dropdownActive$ = this.store.select(appStateSelectors.selectCollectionsMenuActive);
-  /** The wallet page (/<address or ENS>) has every collection: the button says Mingo Mart */
+  /** The wallet page (/<address or ENS>) and the home page have every collection: the button says Mingo Mart */
   isWalletPage$ = this.store.select(getRouterSelectors().selectRouteData).pipe(
-    map((data) => data?.['walletPage'] === true),
+    map((data) => data?.['walletPage'] === true || data?.['allCollections'] === true),
   );
 
   imageBackgroundColor(defaultBackground?: string | null): string | null {

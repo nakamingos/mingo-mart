@@ -1,16 +1,16 @@
 import { Routes } from '@angular/router';
 
-import { InitialCollectionGuard } from '@/guards/initial-collection.guard';
-
 function isAddressOrEns(path: string): boolean {
   return /^0x[0-9a-fA-F]{40}$/.test(path) || /^[^/]+\.eth$/i.test(path);
 }
 
 export const routes: Routes = [
   {
+    // The home page: every collection (so the collection picker says Mingo Mart)
     path: '',
-    canActivate: [InitialCollectionGuard],
-    component: InitialCollectionGuard
+    pathMatch: 'full',
+    data: { allCollections: true },
+    loadComponent: () => import('@/routes/home/home.component').then(mod => mod.HomeComponent)
   },
   {
     path: 'admin',

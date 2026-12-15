@@ -1,0 +1,112 @@
+<div class="panel-header">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [class.active]="tab() === 'live'" [attr.aria-selected]="tab() === 'live'" (click)="selectTab('live')">
+      <span class="indicator"></span>
+      Live
+    </button>
+
+    <button type="button" role="tab" [class.active]="tab() === 'top'" [attr.aria-selected]="tab() === 'top'" (click)="selectTab('top')">
+      Top Sales
+    </button>
+
+    <button type="button" role="tab" [class.active]="tab() === 'inscriptions'" [attr.aria-selected]="tab() === 'inscriptions'" (click)="selectTab('inscriptions')">
+      Inscriptions
+    </button>
+  </div>
+
+  <span class="logo" role="img" aria-label="Mingo Mart"></span>
+</div>
+
+<div class="panel-body" (scroll)="closePopup()">
+  @switch (tab()) {
+    @case ('live') {
+      <div class="live">
+        @for (sale of recentSales(); track sale.txHash + sale.hashId) {
+          <div class="sale">
+            <span class="time">{{ ago(sale.blockTimestamp) }}</span>
+
+            <a
+              class="image"
+              [routerLink]="['/', 'details', sale.hashId]"
+              [style.background-color]="imageBackgroundColor(sale)"
+              (mousemove)="followPointer(sale, $event)"
+              (mouseleave)="closePopup()">
+              <img [src]="imageUrl(sale.sha)" alt="" loading="lazy" />
+            </a>
+
+            <!-- The item's line brings up the sale's pop-up, the collection's line the collection's -->
+            <a class="names" [routerLink]="['/', 'details', sale.hashId]">
+              <span class="item" (mousemove)="followPointer(sale, $event)" (mouseleave)="closePopup()">{{ itemName(sale) }}</span>
+              <span class="collection" [appCollectionPopup]="sale.slug">{{ collectionName(sale) }}</span>
+            </a>
+
+            <span class="wallets">
+              @if (sale.from) {
+                <a [routerLink]="['/', sale.from]" [title]="sale.from">{{ wallet(sale.from) }}</a>
+              }
+              <span class="arrow">»</span>
+              @if (sale.to) {
+                <a [routerLink]="['/', sale.to]" [title]="sale.to">{{ wallet(sale.to) }}</a>
+              }
+            </span>
+
+            <span class="price">{{ eth(sale.value) }}</span>
+          </div>
+        } @empty {
+          <p class="empty">No sales yet.</p>
+        }
+      </div>
+    }
+
+    @case ('top') {
+      <div class="mosaic" (mouseleave)="closePopup()">
+        @for (tile of tiles(); track tile.item.txHash + tile.item.hashId) {
+          @let sale = tile.item;
+          <a
+            class="tile"
+            [routerLink]="['/', 'details', sale.hashId]"
+            (mousemove)="followPointer(sale, $event)"
+            [style.left.%]="tile.x"
+            [style.top.%]="tile.y"
+            [style.width.%]="tile.width"
+            [style.height.%]="tile.height">
+            <span class="face" [style.background-color]="imageBackgroundColor(sale)">
+              <img [src]="imageUrl(sale.sha)" alt="" loading="lazy" />
+            </span>
+          </a>
+        } @empty {
+          <p class="empty">No sales in this range.</p>
+        }
+      </div>
+    }
+
+    @case ('inscriptions') {
+      <!-- The newest first, 3 × 7, pictures only (the name and when on hover) -->
+      <div class="inscriptions">
+        @for (item of inscriptionTiles(); track item.txHash + item.hashId) {
+          <a
+            class="inscription"
+            [routerLink]="['/', 'details', item.hashId]"
+            [title]="itemName(item) + ' · ' + ago(item.blockTimestamp)"
+            [style.background-color]="imageBackgroundColor(item)">
+            <img [src]="imageUrl(item.sha)" alt="" loading="lazy" />
+          </a>
+        } @empty {
+          <p class="empty">No inscriptions yet.</p>
+        }
+      </div>
+    }
+  }
+</div>
+
+@if (popup(); as open) {
+  <app-floating [anchor]="open.anchor" [gap]="16">
+    <app-sale-popup
+      [imageUrl]="imageUrl(open.sale.sha)"
+      [imageBackground]="imageBackgroundColor(open.sale)"
+      [itemName]="itemName(open.sale)"
+      [collectionName]="collectionName(open.sale)"
+      [value]="open.sale.value"
+    />
+  </app-floating>
+}

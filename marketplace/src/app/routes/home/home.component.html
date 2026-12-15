@@ -1,0 +1,118 @@
+<div class="home">
+
+  <!-- Every collection, scrolling by on its own -->
+  <app-banner-strip [rows]="stripRows()" />
+
+  <section class="market">
+    <div class="toolbar">
+      <div class="title">
+        <!-- The table's views. Favourites (needs collector profiles) and bids (needs bids) are drafts. -->
+        <div class="views" role="group" aria-label="View">
+          <button
+            type="button"
+            [class.active]="view() === 'list'"
+            [attr.aria-pressed]="view() === 'list'"
+            title="Collections"
+            aria-label="Collections"
+            (click)="view.set('list')">
+            <i class="icon" style="--icon: url(/buttons/table_7px.bmp)"></i>
+          </button>
+
+          @if (showDrafts) {
+            <button type="button" class="draft" title="Favourite collections (draft)" aria-label="Favourite collections">
+              <i class="icon" style="--icon: url(/buttons/heart_7px.svg)"></i>
+            </button>
+          }
+
+          <button
+            type="button"
+            [class.active]="view() === 'heatmap'"
+            [attr.aria-pressed]="view() === 'heatmap'"
+            title="Heatmap"
+            aria-label="Heatmap"
+            (click)="view.set('heatmap')">
+            <i class="icon" style="--icon: url(/buttons/mosaic_7px.bmp)"></i>
+          </button>
+
+          @if (showDrafts) {
+            <button type="button" class="draft" title="Bids (draft)" aria-label="Bids">
+              <i class="icon" style="--icon: url(/buttons/gavel_7px.svg)"></i>
+            </button>
+          }
+        </div>
+
+        <h2>Collections</h2>
+      </div>
+
+      <div class="ranges" role="group" aria-label="Time range">
+        @for (option of ranges; track option.key) {
+          <button
+            type="button"
+            [class.active]="range() === option.key"
+            [attr.aria-pressed]="range() === option.key"
+            (click)="range.set(option.key)">
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="board-and-panel">
+      <app-collections-board
+        [rows]="rows()"
+        [range]="range()"
+        [rangeLabel]="rangeLabel()"
+        [view]="view()"
+        [usd]="usd() ?? 0"
+      />
+
+      <app-activity-panel
+        [recentSales]="recentSales()"
+        [topSales]="topSales()"
+        [inscriptions]="inscriptions()"
+        [collections]="collectionsBySlug()"
+        [rangeLabel]="rangeLabel()"
+      />
+    </div>
+  </section>
+
+  @if (showDrafts) {
+    <app-early-inscriptions />
+    <app-points-banner />
+
+    <app-card-row heading="New Collectors" [draft]="true">
+      <app-collector-cards />
+    </app-card-row>
+  }
+
+  @if (liveAuctions().length) {
+    <app-card-row heading="Auctions">
+      <app-auction-cards [auctions]="liveAuctions()" [collections]="collectionsBySlug()" />
+    </app-card-row>
+  }
+
+  @if (showDrafts) {
+    <app-card-row heading="Recently Verified" [draft]="true">
+      <app-verified-cards />
+    </app-card-row>
+  }
+
+  @if (recentSaleCards().length) {
+    <app-card-row heading="Recent Sales">
+      <app-sale-cards [sales]="recentSaleCards()" [collections]="collectionsBySlug()" />
+    </app-card-row>
+  }
+</div>
+
+<!-- The collection pop-up, opened from collection names (Live, Auctions, Recent Sales) -->
+@if (popupSvc.open(); as open) {
+  @if (collectionsBySlug().get(open.slug); as popupCollection) {
+    <app-floating [anchor]="open.anchor" [gap]="16">
+      <app-collection-popup
+        [collection]="popupCollection"
+        [stats]="statsBySlug().get(open.slug)"
+        [owners]="popupSvc.owners().get(open.slug)"
+      />
+    </app-floating>
+  }
+}

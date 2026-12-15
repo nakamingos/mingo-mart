@@ -1,0 +1,92 @@
+@use '@scss/abstracts/variables' as *;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+
+// The collection page's section headings
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  font-size: 2.4rem;
+
+  .draft {
+    padding: .3rem .6rem;
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    font-size: 1rem;
+    font-weight: 400;
+    color: rgba(var(--text-color), .6);
+    background-color: rgba(var(--text-color), .1);
+  }
+}
+
+// The auction card's ‹ › buttons, in either theme, with the hard shadow they first had
+.nav-buttons {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: .5rem;
+    margin: 0;
+    border: none;
+    background-color: rgba(var(--header-text), 1);
+    box-shadow: .3rem .3rem 0 rgba(var(--bid-color), 1);
+    cursor: pointer;
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+
+      path {
+        fill: rgba(var(--header-highlight), 1);
+      }
+    }
+  }
+
+  button.prev svg {
+    transform: rotate(180deg);
+  }
+
+  // Phones scroll by touch
+  @media (max-width: $mobile) {
+    display: none;
+  }
+}
+
+// The cards: 1.5rem apart, scrolling sideways with a hidden scrollbar; on phones out to the
+// screen's edges while scrolling, as in Recent Activity
+.cards {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  outline: none;
+
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (max-width: $mobile) {
+    margin: 0 -2rem;
+    padding: 0 2rem;
+  }
+}

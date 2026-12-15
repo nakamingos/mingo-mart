@@ -125,3 +125,18 @@ a pending domain, which does nothing and should expire by itself. Either:
   `marketplace/*`). The old project keeps serving the old address, and the redirect in the code
   sends it on. Builds run twice per push; previews there aren't behind Access.
 - If Reown limits which domains can connect wallets, add mingomart.net there.
+
+## Floor change on the home page
+
+The home page's collections table has a second line under each floor, and its heatmap a
+percentage on each tile, for how the floor moved over the range (24H, 7D, 30D, ALL), as in the
+template. Both show "—" for now: we don't keep past floors, so there's nothing to compare with.
+
+**Idea:** save each collection's floor once a day (a small table, written by a daily indexer job,
+like the rarity job), and compare today's floor with the one from the start of the range. The
+heatmap's tiles could then turn green or red with it, as in the template.
+
+**Things to handle:**
+- The floor is worked out like the For Sale grid's (fetch_home already does this in SQL), so the
+  job can reuse that.
+- Nothing to show until the table has a range's worth of days.

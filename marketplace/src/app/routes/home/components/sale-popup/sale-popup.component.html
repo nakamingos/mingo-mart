@@ -1,0 +1,13 @@
+<div class="popup" role="tooltip">
+  <span class="image" [style.--image-background]="imageBackground()">
+    <img [src]="imageUrl()" alt="" />
+  </span>
+
+  <span class="item">{{ itemName() }}</span>
+  <span class="collection">{{ collectionName() }}</span>
+
+  <span class="foot">
+    <span class="tag">Sold</span>
+    <span class="price">{{ eth(value()) }}</span>
+  </span>
+</div>

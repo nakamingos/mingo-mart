@@ -1,0 +1,18 @@
+@for (sale of sales(); track sale.txHash + sale.hashId) {
+  @let itemCollection = collection(sale);
+  <a class="card sale" [routerLink]="['/', 'details', sale.hashId]">
+    <span class="image" [style.background-color]="imageBackgroundColor(sale)">
+      <img [src]="imageUrl(sale.sha)" alt="" loading="lazy" />
+    </span>
+
+    <span class="body">
+      <!-- The collection's whole line (with the Sold tag) brings up its pop-up -->
+      <span class="heading" [appCollectionPopup]="sale.slug">
+        <span class="subtitle">{{ itemCollection?.name }}</span>
+        <span class="tag sold">Sold</span>
+      </span>
+      <span class="title">{{ itemCollection?.singleName }} #{{ sale.tokenId }}</span>
+      <span class="price">{{ eth(sale.value) }}</span>
+    </span>
+  </a>
+}

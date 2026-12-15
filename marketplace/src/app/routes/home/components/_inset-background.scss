@@ -1,0 +1,18 @@
+// A picture's background colour (set as --image-background), drawn 1px inside the picture's edges.
+// At fractional screen scales (170%) a pixel-art picture can fall short of its box by a sliver,
+// and a background on the box shows there as a thin coloured line (pink, for Call Data Comrades);
+// inset, it's always covered by the picture, and a transparent picture still has it behind it.
+@mixin inset-background {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    background-color: var(--image-background, transparent);
+  }
+
+  img {
+    position: relative;
+  }
+}

@@ -1,0 +1,216 @@
+@use '@scss/abstracts/variables' as *;
+
+// The home page's card rows (Auctions, Recent Sales, and the drafts). Widths from the template
+// (170%): auctions 217px, recent sales 198px, collectors 239px, recently verified 259px. Styled
+// like the collection page's Top Sales and Recent Activity cards: the text straight on the page
+// under the picture, the name bold in the event's colour.
+
+// The cards sit straight in the card row's scrolling flex row
+:host {
+  display: contents;
+}
+
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: .5; }
+  100% { opacity: 1; }
+}
+
+.card {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  color: rgba(var(--text-color), 1);
+  text-decoration: none;
+
+  &.auction { width: 21.7rem; }
+  &.sale { width: 19.8rem; }
+  &.collector { width: 23.9rem; }
+  &.verified { width: 25.9rem; }
+}
+
+.image {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+// A wide picture across the top (collector and collection cards), with a square image over its
+// bottom-left corner
+.banner {
+  position: relative;
+  display: block;
+  width: 100%;
+  background-color: rgba(var(--text-color), .12);
+
+  .collector & { height: 11.3rem; }
+  .verified & { height: 10.6rem; }
+
+  .avatar {
+    position: absolute;
+    left: 1.2rem;
+    bottom: -2rem;
+    width: 4.4rem;
+    height: 4.4rem;
+    background-color: rgba(var(--text-color), .25);
+    box-shadow: 0 0 0 .3rem rgba(var(--background), 1);
+  }
+}
+
+// A card's first line: the item's name (auctions) or collection (sales), with its tag on the right
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  min-width: 0;
+}
+
+.tag {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .3rem .6rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: rgba(var(--black), 1);
+
+  &.live {
+    background-color: rgba(var(--transferred-color), 1);
+
+    .indicator {
+      width: .8rem;
+      height: .8rem;
+      background-color: rgba(var(--black), 1);
+      animation: pulse 2s infinite;
+    }
+  }
+
+  &.sold {
+    background-color: rgba(var(--sale-color), 1);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding-top: 1rem;
+  min-width: 0;
+
+  .collector &,
+  .verified & {
+    padding-top: 2.8rem;
+  }
+}
+
+// The collection page's token number: bold, in the sale (pink) or auction (purple) colour
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.4rem;
+  font-weight: 700;
+
+  .sale & { color: rgba(var(--base-color), 1); }
+  .auction & { color: rgba(var(--bid-color), 1); }
+}
+
+// The collection page's date line
+.subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: rgba(var(--text-color), .65);
+}
+
+// The collection page's price
+.price {
+  font-size: 1.4rem;
+  font-weight: 500;
+  color: rgba(var(--text-color), .9);
+}
+
+// Two (or three) numbers side by side, each a label over a value
+.pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: .5rem;
+
+  > span {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+  }
+
+  .right {
+    align-items: flex-end;
+    text-align: right;
+  }
+}
+
+.label {
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: rgba(var(--text-color), .5);
+}
+
+.value {
+  font-size: 1.4rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: rgba(var(--text-color), .9);
+}
+
+// Bids and the smallest next bid, just under the numbers
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1rem;
+  color: rgba(var(--text-color), .6);
+}
+
+// Drafts' stand-in text and pictures
+.placeholder {
+  display: block;
+  height: 1.2rem;
+  background-color: rgba(var(--text-color), .1);
+
+  &.short { width: 40%; }
+  &.medium { width: 65%; }
+}
+
+.badges {
+  display: flex;
+  gap: .6rem;
+  padding-top: .8rem;
+
+  span {
+    width: 2rem;
+    height: 2rem;
+    background-color: rgba(var(--text-color), .15);
+  }
+}

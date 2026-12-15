@@ -1,0 +1,41 @@
+<div class="banner">
+  <div class="heading">
+    <span class="logo" aria-label="Mingo Mart">
+      <span class="logo-layer logo-main" aria-hidden="true"></span>
+      <span class="logo-layer logo-hover" aria-hidden="true"></span>
+    </span>
+    <span class="points">
+      <ng-template [ngTemplateOutlet]="pointsIcon" />
+      Points
+    </span>
+    <span class="draft">Draft</span>
+  </div>
+
+  <h3>Trade. Earn points. Climb the leaderboard.</h3>
+  <p>
+    Every sale on Mingo Mart earns points, split between the buyer and the seller: one for every
+    0.00001Ξ of the marketplace fee. Points rank the leaderboard and count toward future rewards
+    &amp; airdrops.
+  </p>
+
+  <div class="sum">
+    <span class="chip"><strong>0.001Ξ</strong> Fee</span>
+    <span>=</span>
+    <span class="chip"><strong>50</strong> Buyer</span>
+    <span>+</span>
+    <span class="chip"><strong>50</strong> Seller</span>
+  </div>
+
+  <button type="button" (click)="openLeaderboard()">
+    Points Leaderboard
+    <ng-template [ngTemplateOutlet]="arrowIcon" />
+  </button>
+</div>
+
+<ng-template #pointsIcon>
+  <svg height="119" viewBox="0 0 119 119" width="119" xmlns="http://www.w3.org/2000/svg"><path d="m17 17v17h-17v-17zm17-17v17h-17v-17zm0 17v-17h34v17zm-34 17h17v34h-17zm68 17v-17h34v34h-17v-17zm51-17h-17v17h17zm-85 17v-17h34v17zm0 17h-17v17h17zm0 17v-17h34v17zm34-68v-17h34v34h-17v-17zm0 68v-17h34v17zm17 0h17v34h-17z"/></svg>
+</ng-template>
+
+<ng-template #arrowIcon>
+  <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
+</ng-template>

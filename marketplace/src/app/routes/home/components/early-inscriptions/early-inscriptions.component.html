@@ -1,0 +1,23 @@
+<h3>Early Inscriptions <span class="draft">Draft</span></h3>
+
+<div class="groups">
+  @for (group of groups; track group.name; let first = $first) {
+    <div class="group" [style.width.%]="group.width">
+      <span class="badge" [class.first]="first">{{ group.badge }}</span>
+      <span class="names">
+        <span class="name">{{ group.name }}</span>
+        <span class="count">— / {{ group.size }}</span>
+      </span>
+      <span class="floor">
+        <span class="label">Floor</span>
+        <span class="value">—</span>
+      </span>
+    </div>
+  }
+</div>
+
+<div class="axis">
+  @for (mark of axis; track mark) {
+    <span>{{ mark }}</span>
+  }
+</div>

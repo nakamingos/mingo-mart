@@ -1,0 +1,142 @@
+@let range_ = range();
+
+@if (view() === 'list') {
+  <div class="table" role="table" aria-label="Collections">
+    <div class="head" role="row">
+      <span role="columnheader">#</span>
+      <span role="columnheader">Collection</span>
+      <span role="columnheader" class="number">Floor</span>
+      <span role="columnheader" class="number wide-only">{{ rangeLabel() }} Volume</span>
+      <span role="columnheader" class="number wide-only">{{ rangeLabel() }} Top Sale</span>
+    </div>
+
+    @for (row of rows(); track row.collection.slug; let i = $index) {
+      @let collection = row.collection;
+      @let stats = row.stats.ranges[range_];
+      @let background = imageBackgroundColor(collection.defaultBackground);
+
+      <a class="row" role="row" [routerLink]="['/', collection.slug]">
+        <span class="rank">{{ i + 1 }}</span>
+
+        <span class="collection">
+          <span class="avatar" [style.background-color]="background">
+            @if (collection.image; as image) {
+              <img [src]="image" alt="" />
+            }
+          </span>
+          <span class="title">
+            <!-- Its latest sales, faded in behind its name (not links: the row is) -->
+            <span class="latest" aria-hidden="true">
+              <span class="track">
+                @for (sale of row.stats.recentSales; track sale.hashId + $index) {
+                  <span class="thumb" [style.background-color]="background">
+                    <img [src]="imageUrl(sale.sha)" alt="" loading="lazy" />
+                  </span>
+                }
+              </span>
+            </span>
+            <span class="name">{{ collection.name }}</span>
+          </span>
+        </span>
+
+        <span class="number">
+          <span class="value">{{ row.stats.floor !== null ? eth(row.stats.floor) : '—' }}</span>
+          <!-- Floor change over the range: not tracked yet -->
+          <span class="sub">—</span>
+        </span>
+
+        <span class="number wide-only">
+          @if (stats?.sales) {
+            <span class="value">{{ eth(stats.volume) }}</span>
+            <span class="sub">{{ salesLabel(stats.sales) }}</span>
+          } @else {
+            <span class="value muted">—</span>
+          }
+        </span>
+
+        <span class="number top-sale wide-only" (mousemove)="showTopSale(row, $event)" (mouseleave)="leave()">
+          @if (stats?.topSale; as top) {
+            <span class="amounts">
+              <span class="value">{{ eth(top.value) }}</span>
+              <span class="sub">{{ usdOf(top.value) }}</span>
+            </span>
+            <span class="thumb" [style.background-color]="background">
+              <img [src]="imageUrl(top.sha)" alt="" loading="lazy" />
+            </span>
+          } @else {
+            <span class="value muted">—</span>
+          }
+        </span>
+      </a>
+    }
+  </div>
+} @else {
+  <div class="heatmap" (mouseleave)="leave()">
+    @for (tile of tiles(); track tile.item.collection.slug) {
+      @let collection = tile.item.collection;
+      <a
+        class="tile"
+        [routerLink]="['/', collection.slug]"
+        [style.left.%]="tile.x"
+        [style.top.%]="tile.y"
+        [style.width.%]="tile.width"
+        [style.height.%]="tile.height"
+        (mousemove)="hover(tile.item, $event)">
+
+        <span class="face" [style.background-color]="imageBackgroundColor(collection.defaultBackground)">
+          @if (collection.image; as image) {
+            <img [src]="image" alt="" />
+          }
+          <span class="label">
+            <span class="name">{{ collection.name }}</span>
+            <!-- Floor change over the range: not tracked yet -->
+            <span class="change">—</span>
+          </span>
+        </span>
+      </a>
+    } @empty {
+      <p class="empty">No sales {{ range_ === 'all' ? 'yet' : 'in the last ' + (range_ === '24h' ? '24 hours' : range_ === '7d' ? '7 days' : '30 days') }}.</p>
+    }
+
+    @if (hovered(); as hover) {
+      @let collection = hover.row.collection;
+      @let stats = hover.row.stats;
+      <app-floating [anchor]="hover.anchor" [gap]="16">
+      <div class="tooltip">
+        <div class="tooltip-head">
+          <span class="avatar" [style.--image-background]="imageBackgroundColor(collection.defaultBackground)">
+            @if (collection.image; as image) {
+              <img [src]="image" alt="" />
+            }
+          </span>
+          <span class="name">{{ collection.name }}</span>
+        </div>
+        <dl>
+          <dt>Floor</dt>
+          <dd>{{ stats.floor !== null ? eth(stats.floor) : '—' }}</dd>
+          <dt>{{ rangeLabel() }} Vol</dt>
+          <dd>{{ eth(stats.ranges[range_].volume) }}</dd>
+          <dt>{{ rangeLabel() }}</dt>
+          <dd>—</dd>
+          <dt>Listed</dt>
+          <dd>{{ count(stats.listed) }} / {{ count(collection.supply) }}</dd>
+        </dl>
+      </div>
+      </app-floating>
+    }
+  </div>
+}
+
+<!-- A row's top sale, above the pointer -->
+@if (topSalePopup(); as open) {
+  @let popupCollection = open.row.collection;
+  <app-floating [anchor]="open.anchor" [gap]="16">
+    <app-sale-popup
+      [imageUrl]="imageUrl(open.sale.sha)"
+      [imageBackground]="imageBackgroundColor(popupCollection.defaultBackground)"
+      [itemName]="popupCollection.singleName + ' #' + open.sale.tokenId"
+      [collectionName]="popupCollection.name"
+      [value]="open.sale.value"
+    />
+  </app-floating>
+}

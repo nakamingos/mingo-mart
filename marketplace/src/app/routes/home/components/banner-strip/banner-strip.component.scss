@@ -1,0 +1,133 @@
+@use '@scss/abstracts/variables' as *;
+
+:host {
+  display: block;
+}
+
+// Hidden scrollbar, as in Recent Activity; scrolled by the sideways wheel, arrow keys or touch
+.strip {
+  position: relative; // tiles' offsetLeft is from here
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  outline: none;
+
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// A tile: 222 × 65 in the template, a little wider here so the longest name (NML Death
+// Certificates) fits. The collection's banner shows whole, faded, against the right edge (as tall
+// as the tile, or as wide for a banner wider than it), its left edge fading into the tile; the
+// collection's picture is on the left, over the space the banner leaves, and its name and floor
+// on the right. On hover the banner brightens and zooms in a little, the same
+// on every tile.
+.tile {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  width: 24rem;
+  height: 6.5rem;
+  padding: 0 1.2rem;
+  overflow: hidden;
+
+  background-color: rgba(var(--black), 1);
+  text-decoration: none;
+
+  .backdrop-box {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  // Sized to its own shape (--ratio, set once it loads), so nothing is cropped
+  .backdrop {
+    display: block;
+    width: min(100%, calc(6.5rem * var(--ratio, 3)));
+    aspect-ratio: var(--ratio, 3);
+    image-rendering: pixelated;
+    opacity: .55;
+    mask-image: linear-gradient(to right, transparent, #000 5rem);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 5rem);
+    transition: opacity .2s ease, transform .3s ease;
+
+    // A placeholder of a pixel or so (Darknezz's) is stretched over the whole tile instead
+    &.stretch {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
+  }
+
+  // Keeps the name and floor readable over any image
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, rgba(var(--black), 0) 30%, rgba(var(--black), .75));
+  }
+
+  &:hover .backdrop {
+    opacity: .8;
+    transform: scale(1.05);
+
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
+  }
+
+  .avatar {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 4.4rem;
+    height: 4.4rem;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+  }
+
+  .text {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: .4rem;
+    min-width: 0;
+    text-align: right;
+  }
+
+  .name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: rgba(var(--white), 1);
+  }
+
+  .floor {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: rgba(var(--white), .85);
+  }
+}

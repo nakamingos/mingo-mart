@@ -1,0 +1,127 @@
+@use '@scss/abstracts/variables' as *;
+@use '../inset-background' as *;
+
+// The template's pop-up (170%): 316px wide, a 290 × 95 header (about 3:1, a banner's shape), a
+// 38px picture, and the numbers in four columns under it. In the pop-ups' look (black, no shadow,
+// pixel font), like the heatmap's tooltip.
+
+:host {
+  display: contents;
+}
+
+.popup {
+  width: 31.6rem;
+  padding: 1.2rem;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  color: rgba(var(--white), 1);
+  background-color: rgba(var(--black), 1);
+}
+
+// The banner, blurred as in the template (many banners have the collection's name in them) and
+// faded, with the picture, name and size over its bottom
+.head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  height: 9.5rem;
+  padding: 1.2rem 1.3rem;
+  overflow: hidden;
+  background-color: rgba(var(--black), 1);
+
+  .banner {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    opacity: .55;
+    filter: blur(.6rem);
+    transform: scale(1.15); // keeps the blur's soft edges outside the header
+
+    &.stretch {
+      object-fit: fill;
+    }
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(var(--black), 0) 30%, rgba(var(--black), .75));
+  }
+}
+
+.avatar {
+  @include inset-background;
+  z-index: 1;
+  flex: none;
+  width: 3.8rem;
+  height: 3.8rem;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+}
+
+.title {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.4rem;
+}
+
+.chip {
+  padding: .2rem .5rem;
+  font-size: 1rem;
+  color: rgba(var(--white), .75);
+  background-color: rgba(var(--white), .12);
+}
+
+// Four columns, label over number
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .6rem;
+    padding: 1.2rem .4rem 0;
+    min-width: 0;
+  }
+
+  dt {
+    font-size: 1rem;
+    color: rgba(var(--white), .5);
+  }
+
+  dd {
+    margin: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.2rem;
+  }
+}

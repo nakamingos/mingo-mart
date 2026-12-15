@@ -1,0 +1,167 @@
+@use '@scss/abstracts/variables' as *;
+@use '@scss/abstracts/mixins' as *;
+
+// Sizes measured from the template (a 170% screenshot) are noted as such; the rest are Mingo Mart's.
+
+:host {
+  display: block;
+  padding-top: calc(var(--header-height) + 4rem);
+}
+
+.home {
+  @include max-width();
+
+  display: flex;
+  flex-direction: column;
+  // Between sections, as under the collection page's Top Sales
+  gap: 5rem;
+  padding-bottom: 5rem;
+
+  @media (max-width: $mobile) {
+    padding-top: 0;
+    gap: 4rem;
+  }
+}
+
+.market {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+// The view buttons and "Collections" on the left, the ranges on the right
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    font-size: 2.4rem;
+  }
+
+  // Phones: "Collections" first, the buttons on the right, the ranges as a bar underneath
+  @media (max-width: $mobile) {
+    flex-direction: column;
+    align-items: stretch;
+
+    .title {
+      flex-direction: row-reverse;
+      justify-content: space-between;
+    }
+  }
+}
+
+// Styled like the market toolbar's layout buttons
+.views {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.6rem;
+    height: 3.6rem;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    color: rgba(var(--text-color), .5);
+    cursor: pointer;
+
+    &:hover {
+      color: rgba(var(--text-color), 1);
+    }
+
+    &.active {
+      background-color: rgba(var(--text-color), .12);
+      color: rgba(var(--highlight-text), 1);
+
+      :host-context(body[data-theme="light"]) & {
+        color: rgba(var(--highlight), 1);
+      }
+    }
+
+    // Not built yet
+    &.draft {
+      cursor: default;
+      opacity: .35;
+    }
+  }
+
+  .icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    mask: var(--icon) 0 0 / 100% 100% no-repeat;
+    image-rendering: pixelated;
+  }
+}
+
+.ranges {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+
+  button {
+    min-width: 4.4rem;
+    height: 3.6rem;
+    padding: 0 1rem;
+    margin: 0;
+    border: none;
+    background: none;
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    font-size: 1.2rem;
+    font-weight: 400;
+    color: rgba(var(--text-color), .5);
+    cursor: pointer;
+
+    &:hover {
+      color: rgba(var(--text-color), 1);
+    }
+
+    &.active {
+      background-color: rgba(var(--text-color), .12);
+      color: rgba(var(--highlight-text), 1);
+
+      :host-context(body[data-theme="light"]) & {
+        color: rgba(var(--highlight), 1);
+      }
+    }
+  }
+
+  // Phones: an even bar across the screen
+  @media (max-width: $mobile) {
+    background-color: rgba(var(--text-color), .05);
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+// The table (or heatmap) and the activity panel side by side; the panel's width as in the template
+// (634px of 1739)
+.board-and-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36.5%;
+  gap: 1.5rem;
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4rem;
+  }
+}

@@ -120,10 +120,8 @@ export class HomeComponent {
       );
   });
 
-  /** The latest 50 sales, for the Live tab */
+  /** The latest 50 sales, for the Live tab and the Recent Sales row */
   recentSales = computed(() => this.data()?.recentSales ?? []);
-  /** The latest 30, for the Recent Sales row */
-  recentSaleCards = computed(() => this.recentSales().slice(0, 30));
   /** The 21 newest items in the collections, for the Inscriptions tab */
   inscriptions = computed(() => this.data()?.inscriptions ?? []);
   topSales = computed(() => this.data()?.topSales?.[this.range()] ?? []);

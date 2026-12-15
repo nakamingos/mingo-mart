@@ -97,9 +97,9 @@
     </app-card-row>
   }
 
-  @if (recentSaleCards().length) {
+  @if (recentSales().length) {
     <app-card-row heading="Recent Sales">
-      <app-sale-cards [sales]="recentSaleCards()" [collections]="collectionsBySlug()" />
+      <app-sale-cards [sales]="recentSales()" [collections]="collectionsBySlug()" />
     </app-card-row>
   }
 </div>

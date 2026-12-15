@@ -197,6 +197,31 @@
   color: rgba(var(--text-color), .6);
 }
 
+// Recent Activity's View More: a square outlined in the theme's highlight, as big as the cards'
+// pictures
+.view-more {
+  flex: none;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 19.8rem;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  border: none;
+  cursor: pointer;
+
+  background: none;
+  box-shadow: inset 0 0 0 .3rem rgba(var(--highlight-text), 1);
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1.4rem;
+  font-weight: 400;
+  color: rgba(var(--highlight-text), 1);
+  text-align: center;
+}
+
 // Drafts' stand-in text and pictures
 .placeholder {
   display: block;

@@ -1,4 +1,4 @@
-@for (sale of sales(); track sale.txHash + sale.hashId) {
+@for (sale of shown(); track sale.txHash + sale.hashId) {
   @let itemCollection = collection(sale);
   <a class="card sale" [routerLink]="['/', 'details', sale.hashId]">
     <span class="image" [style.background-color]="imageBackgroundColor(sale)">
@@ -15,4 +15,8 @@
       <span class="price">{{ eth(sale.value) }}</span>
     </span>
   </a>
+}
+
+@if (hasMore()) {
+  <button type="button" class="view-more" (click)="viewMore()">View<br />More</button>
 }

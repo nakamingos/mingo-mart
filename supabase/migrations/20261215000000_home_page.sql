@@ -3,7 +3,7 @@
 --   collections  every active collection: what's for sale (listed, and the floor, which leaves out
 --                bundles), its volume, sales and top sale in each range (24h, 7d, 30d, all), and
 --                its 12 latest sales (the faded row in the collections table)
---   recentSales  the 50 latest sales across all collections (the Live tab; Recent Sales shows 30)
+--   recentSales  the 50 latest sales across all collections (the Live tab; Recent Sales, 24 at a time)
 --   topSales     the 16 biggest sales across all collections in each range (the Top Sales tab)
 --   auctions     unsettled auctions, with how many bids each has (the page shows the live ones)
 --   inscriptions the 21 newest items across all collections, by when they were inscribed (their

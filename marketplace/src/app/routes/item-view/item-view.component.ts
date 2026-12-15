@@ -95,7 +95,7 @@ export class ItemViewComponent {
   );
 
   /**
-   * An Ethereum Punk's matching Ethereum Phunk (the same number, facing left) on EtherPhunks. The
+   * An Ethereum Punk's matching Ethereum Phunk (the same number, facing left) on EtherPhunks' site. The
    * relay looks up its inscription hash by number (from Floored's API); null if it can't.
    */
   phunkUrl$ = this.singleMarketItem$.pipe(
@@ -104,7 +104,7 @@ export class ItemViewComponent {
     switchMap((tokenId) => tokenId === null || !Number.isInteger(tokenId) || tokenId < 0 || tokenId > 9999 ? of(null) : from(
       fetch(`${environment.relayUrl}/phunk/${tokenId}`)
         .then((response) => response.ok ? response.json() : null)
-        .then((body: { hashId?: string } | null) => body?.hashId ? `https://etherphunks.eth.limo/details/${body.hashId}` : null)
+        .then((body: { hashId?: string } | null) => body?.hashId ? `https://ethereumphunks.com/details/${body.hashId}` : null)
         .catch(() => null)
     )),
   );

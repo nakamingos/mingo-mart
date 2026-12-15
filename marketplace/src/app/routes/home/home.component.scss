@@ -29,7 +29,8 @@
   gap: 1.5rem;
 }
 
-// The view buttons and "Collections" on the left, the ranges on the right
+// "Collections" on the left (lined up with the other sections' headings), the view buttons after
+// it, the ranges on the right
 .toolbar {
   display: flex;
   align-items: center;
@@ -54,7 +55,6 @@
     align-items: stretch;
 
     .title {
-      flex-direction: row-reverse;
       justify-content: space-between;
     }
   }

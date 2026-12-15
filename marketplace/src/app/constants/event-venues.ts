@@ -1,3 +1,5 @@
+import memescribeLogo from '../../assets/venues/memescribe.svg?url';
+
 import { EventVenue } from '@/models/global-state';
 
 export const eventVenueLabels: Record<EventVenue, string> = {
@@ -22,7 +24,7 @@ const eventVenueLogos: Partial<Record<EventVenue, string>> = {
   'ethscriptions-market': '/venues/ethscriptions.svg',
   'etch-market': '/venues/etch.svg',
   'ordex-market': '/venues/ordex.svg',
-  'memescribe-market': '/venues/memescribe.svg',
+  'memescribe-market': memescribeLogo,
   'emblem-vault': '/venues/emblem.svg',
   opensea: '/venues/opensea.svg',
   blur: '/venues/blur.svg',

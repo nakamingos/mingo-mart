@@ -32,6 +32,8 @@ export interface Collection {
   attributesUpdatedAt?: string | null;
   /** Where item ranks come from; 'none' means the collection has no ranks */
   rarity?: 'none' | 'openrarity' | 'metadata';
+  /** Unlisted: its page works at /<slug>, but it isn't in the collection lists or on the home page */
+  hidden?: boolean;
   /**
    * Set on a collection group (sub100, sub1k …): the items numbered under `under` (ethscription
    * numbers) in the collections, which are `slugs`. A page like a collection's, mixing them.

@@ -9,6 +9,7 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import { siteHost } from '@/utils/site-url';
+import { drawCardText } from '@/utils/card-text';
 
 const PUBLIC_SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 
@@ -182,54 +183,6 @@ function formatName(mimetype: string): string {
   if (subtype.startsWith('svg')) return 'SVG';
   if (type === 'text' && (subtype === 'plain' || !subtype)) return 'TEXT';
   return (subtype || type).split('+')[0].toUpperCase().slice(0, 10);
-}
-
-/** A word split into pieces that each fit the width (text without spaces, like JSON) */
-function breakWord(ctx: CanvasRenderingContext2D, word: string, width: number): string[] {
-  if (ctx.measureText(word).width <= width) return [word];
-  const pieces: string[] = [];
-  let piece = '';
-  for (const char of Array.from(word)) {
-    if (piece && ctx.measureText(piece + char).width > width) {
-      pieces.push(piece);
-      piece = '';
-    }
-    piece += char;
-  }
-  if (piece) pieces.push(piece);
-  return pieces;
-}
-
-/**
- * Writes short text as large as fits in the box, centred, in the card's green (for text
- * ethscriptions, in place of art). Text too long to fit at a readable size is left out (false).
- */
-function drawCardText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, height: number): boolean {
-  const words = text.replace(/\s+/g, ' ').split(' ').filter(Boolean);
-  if (!words.length) return false;
-
-  for (const size of [160, 128, 96, 80, 64, 48, 40, 32]) {
-    ctx.font = `400 ${size}px Pizzascript`;
-    const lineHeight = Math.round(size * 1.1);
-    const wrapped: string[] = [];
-    for (const word of words.flatMap((w) => breakWord(ctx, w, width))) {
-      const current = wrapped[wrapped.length - 1];
-      if (current !== undefined && ctx.measureText(`${current} ${word}`).width <= width) {
-        wrapped[wrapped.length - 1] = `${current} ${word}`;
-      } else {
-        wrapped.push(word);
-      }
-    }
-    if (wrapped.length * lineHeight > height) continue;
-
-    ctx.fillStyle = CARD_COLORS.green;
-    const top = y + (height - wrapped.length * lineHeight) / 2;
-    wrapped.forEach((line, i) => {
-      ctx.fillText(line, x + (width - ctx.measureText(line).width) / 2, top + (i + 0.8) * lineHeight);
-    });
-    return true;
-  }
-  return false;
 }
 
 /**

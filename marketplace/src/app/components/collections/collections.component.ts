@@ -11,7 +11,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 
 import { MarketItemGridComponent } from '../market-item-grid/market-item-grid.component';
 import { selectCollections } from '@/state/data/data-state.selectors';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -29,8 +29,10 @@ import { filter } from 'rxjs';
 })
 export class CollectionsComponent {
 
+  // Hidden collections are only found by their URL
   collections$ = this.store.select(selectCollections).pipe(
-    filter(collections => !!collections)
+    filter(collections => !!collections),
+    map((collections) => collections.filter((collection) => !collection.hidden)),
   );
 
   SortOption = SortOption;

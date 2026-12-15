@@ -29,20 +29,27 @@
   </button>
 
   <div class="curated-dropdown">
-    @for (collection of (collections$ | async); track collection.slug) {
-      <button
-        (click)="buildCollectionRoute(collection.slug)"
-        [class.active]="activeCollection?.slug === collection.slug"
-        [class.admin]="!collection.active">
+    <!-- NoMoreLabs' own collections, then the curated ones -->
+    @for (section of (sections$ | async); track section.label) {
+      @if (section.collections.length) {
+        <div class="section-label">{{ section.label }}</div>
 
-        <div
-          class="image-wrapper"
-          [style.background-color]="imageBackgroundColor(collection.defaultBackground)">
-          <img [src]="collection.image" />
-        </div>
+        @for (collection of section.collections; track collection.slug) {
+          <button
+            (click)="buildCollectionRoute(collection.slug)"
+            [class.active]="activeCollection?.slug === collection.slug"
+            [class.admin]="!collection.active">
 
-        <span>{{ collection.name }}</span>
-      </button>
+            <div
+              class="image-wrapper"
+              [style.background-color]="imageBackgroundColor(collection.defaultBackground)">
+              <img [src]="collection.image" />
+            </div>
+
+            <span>{{ collection.name }}</span>
+          </button>
+        }
+      }
     }
 
     <!-- The collection groups, after the collections -->

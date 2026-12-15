@@ -56,7 +56,8 @@ export class EthscriptionsService {
     const cleanedString = stringData.replace(/\x00/g, '');
 
     // Check if possible ethscription creation (any supported content type)
-    const supportedDataUri = /^data:(image\/(?:svg\+xml|png|gif|jpe?g|webp|avif)|video\/webm|text\/html|application\/json|application\/pdf)(?:[;,])/;
+    // Plain text too: "data:,…" (no type means text/plain) or "data:text/plain…"
+    const supportedDataUri = /^data:(image\/(?:svg\+xml|png|gif|jpe?g|webp|avif)|video\/webm|text\/html|text\/plain|application\/json|application\/pdf)?(?:[;,])/;
     const possibleEthscription = supportedDataUri.test(cleanedString);
 
     if (possibleEthscription) {

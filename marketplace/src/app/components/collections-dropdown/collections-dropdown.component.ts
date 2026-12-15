@@ -17,6 +17,17 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
 
+/** NoMoreLabs' own collections, first in the dropdown */
+const NOMORELABS_SLUGS = new Set([
+  'nakamingos',
+  'misprint-mingos',
+  'call-data-comrades',
+  'comrades-of-the-dead',
+  'nml-death-certificates',
+  '24px',
+  'letterpunks',
+]);
+
 @Component({
   standalone: true,
   imports: [
@@ -32,6 +43,17 @@ import * as appStateActions from '@/state/app/app-state.actions';
 export class CollectionsDropdownComponent {
 
   collections$ = this.store.select(dataStateSelectors.selectCollections);
+  /**
+   * The collections in sections: NoMoreLabs' own, then the curated ones (everything else). Hidden
+   * collections are only found by their URL.
+   */
+  sections$ = this.collections$.pipe(
+    map((all) => all.filter((collection) => !collection.hidden)),
+    map((collections) => [
+      { label: 'NoMoreLabs', collections: collections.filter((c) => NOMORELABS_SLUGS.has(c.slug)) },
+      { label: 'Curated', collections: collections.filter((c) => !NOMORELABS_SLUGS.has(c.slug)) },
+    ]),
+  );
   /** The collection groups (sub100 …), in their own section */
   groups$ = this.store.select(dataStateSelectors.selectGroups);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);

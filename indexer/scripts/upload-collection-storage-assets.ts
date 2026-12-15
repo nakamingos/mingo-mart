@@ -10,6 +10,7 @@ import { createPublicClient, hexToString, http } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '../src/utils/png-optimize';
+import { renderTextArt } from '../src/utils/card-text';
 
 type AttributeValue = string | number | boolean | Array<string | number | boolean>;
 
@@ -616,7 +617,12 @@ async function uploadImages(
     }
 
     const parsed = parseDataUri(dataUri);
-    const { body, contentType } = await prepareImage(parsed.buffer, parsed.contentType, options);
+    // A text ethscription ("data:,…" or text/plain): a picture of its text, as the share cards draw it
+    const isText = /^data:(?:text\/plain)?[;,]/i.test(dataUri);
+    const source = isText
+      ? { buffer: renderTextArt(parsed.buffer.toString('utf8').trim()), contentType: 'image/png' }
+      : parsed;
+    const { body, contentType } = await prepareImage(source.buffer, source.contentType, options);
     await uploadObject({
       supabase,
       bucket: 'static',

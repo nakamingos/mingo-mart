@@ -1,0 +1,33 @@
+// A text ethscription in an item's place (TextItemDirective; the item page's billboard too): its
+// text as written, as ethscriptions.com shows it, in our dark grey and white. Not selectable in
+// grids (the card's link takes clicks); selectable on the item page (.selectable).
+pre.text-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 8%;
+  box-sizing: border-box;
+  overflow: hidden;
+
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: clamp(.7rem, 7cqi, 1.8rem);
+  line-height: 1.35;
+  text-align: center;
+  text-transform: none;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: rgba(255, 255, 255, 1);
+  background-color: rgba(19, 19, 19, 1);
+
+  user-select: none;
+  pointer-events: none;
+
+  &.selectable {
+    user-select: text;
+    pointer-events: auto;
+    font-size: 1.6rem;
+  }
+}

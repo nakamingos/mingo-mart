@@ -32,7 +32,7 @@ export const resetAppState = createAction(
 
 export const setEventTypeFilter = createAction(
   '[Data State] Set Event Type',
-  props<{ eventTypeFilter: EventType }>()
+  props<{ eventTypeFilter: EventType[] }>()
 );
 
 export const setEventPage = createAction(

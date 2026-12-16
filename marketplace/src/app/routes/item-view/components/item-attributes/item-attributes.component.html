@@ -1,4 +1,4 @@
-<h2 i18n>Attributes</h2>
+<!-- Its heading is the item page's (beside the title) -->
 <div class="accessories">
   @if (item(); as item) {
     @for (attribute of attributes(); track attribute; let i = $index) {
@@ -6,31 +6,28 @@
         <!-- {{ attribute | json }} -->
         <div class="accessory">
           @if (attribute.v | isNumber) {
-            <span class="value">{{ attribute.k }}</span>
-
-            <span class="trait-count">
-              <span>{{ (attribute.v) }}</span>
-            </span>
+            <!-- A number (Rank): on its name's line -->
+            <span class="trait-key">{{ attribute.k }} <span class="value">{{ attribute.v }}</span></span>
           } @else {
-            <!-- <span class="trait-name">{{ attribute.k }}</span> -->
-            <a
-              class="value"
-              [routerLink]="['/', 'curated', item.slug, 'market', 'all']"
-              [queryParams]="attribute | queryParams">
+            <!-- The trait's name above its value -->
+            <span class="trait-key">{{ attribute.k }}</span>
 
-              <span>{{ attribute.v }}</span>
-              @if ((attribute.v | traitRarity : item.slug) | async; as rarity) {
-                <span class="percent">
-                  ({{ (+(rarity) / (item.collection?.supply || 0)) | percent : '1.1-1' }})
-                </span>
-              }
-            </a>
+            <!-- A value per line (a multi-value trait has several), each with its count and filter -->
+            @for (value of values(attribute.v); track value) {
+              <a
+                class="value"
+                [routerLink]="['/', 'curated', item.slug, 'market', 'all']"
+                [queryParams]="{ k: attribute.k, v: value } | queryParams">
 
-            <span class="trait-count">
-              @if ((attribute.v | traitRarity : item.slug) | async; as rarity) {
-                <span>{{ (rarity) + ' ' + item.collection?.name + ' have this.' }}</span>
-              }
-            </span>
+                <span>{{ value }}</span>
+                <!-- How many have it, and their share of the collection -->
+                @if ((value | traitRarity : item.slug) | async; as rarity) {
+                  <span class="percent">
+                    {{ rarity }} ({{ (+(rarity) / (item.collection?.supply || 0)) | percent : '1.1-1' }})
+                  </span>
+                }
+              </a>
+            }
           }
         </div>
       }

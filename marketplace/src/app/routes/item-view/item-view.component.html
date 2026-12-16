@@ -60,40 +60,41 @@
                 }
               </div>
             }
-
-            @if (featuredTrait$ | async; as featuredTrait) {
-              <h2 i18n>One of {{ featuredTrait.rarity || '----' }}
-                @if (featuredTrait.filterable) {
-                  <a
-                    class="highlight"
-                    [routerLink]="['/', 'curated', item.slug, 'market', 'all']"
-                    [queryParams]="featuredTrait.attribute | queryParams">
-                    {{ featuredTrait.value }}
-                  </a>
-                } @else {
-                  <span class="highlight">{{ featuredTrait.value }}</span>
-                }
-                {{ item.collection?.name }}.
-              </h2>
-            }
-
-            <!-- Ethereum Punks: the same number in the left-facing and tiny punk collections -->
-            @if (item.slug === 'ethereum-punks') {
-              @if (phunkUrl$ | async; as phunkUrl) {
-                <p class="twin" i18n>Find its matching
-                  <a class="highlight" [href]="phunkUrl" target="_blank" rel="noopener noreferrer">Ethereum Phunk</a>
-                  on ethereumphunks.com.
-                </p>
-              }
-              <p class="twin" i18n>Find its matching
-                <a class="highlight" [href]="'https://ittybits.xyz/' + item.tokenId" target="_blank" rel="noopener noreferrer">ittybit</a>
-                on ittybits.xyz.
-              </p>
-            }
           </div>
 
           <div class="split">
             <div class="left">
+              <div class="title-wrapper featured">
+                @if (featuredTrait$ | async; as featuredTrait) {
+                  <h2 i18n>One of {{ featuredTrait.rarity || '----' }}
+                    @if (featuredTrait.filterable) {
+                      <a
+                        class="highlight"
+                        [routerLink]="['/', 'curated', item.slug, 'market', 'all']"
+                        [queryParams]="featuredTrait.attribute | queryParams">
+                        {{ featuredTrait.value }}
+                      </a>
+                    } @else {
+                      <span class="highlight">{{ featuredTrait.value }}</span>
+                    }
+                    {{ item.collection?.name }}.
+                  </h2>
+                }
+
+                <!-- Ethereum Punks: the same number in the left-facing and tiny punk collections -->
+                @if (item.slug === 'ethereum-punks') {
+                  @if (phunkUrl$ | async; as phunkUrl) {
+                    <p class="twin" i18n>Find its matching
+                      <a class="highlight" [href]="phunkUrl" target="_blank" rel="noopener noreferrer">Ethereum Phunk</a>
+                      on ethereumphunks.com.
+                    </p>
+                  }
+                  <p class="twin" i18n>Find its matching
+                    <a class="highlight" [href]="'https://ittybits.xyz/' + item.tokenId" target="_blank" rel="noopener noreferrer">ittybit</a>
+                    on ittybits.xyz.
+                  </p>
+                }
+              </div>
 
               <!-- Status -->
               <div class="market-status">
@@ -115,9 +116,11 @@
               }
             </div>
 
+            <!-- Beside the title and everything under it, starting on the name's line -->
             <div class="right">
               <div class="accessories-wrapper">
                 @if (item.attributes?.length) {
+                  <h2 class="attributes-heading" i18n>Attributes</h2>
                   <app-item-attributes
                     [item]="item"
                     [collection]="(collection$ | async)"

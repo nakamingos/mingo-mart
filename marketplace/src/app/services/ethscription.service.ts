@@ -75,9 +75,13 @@ export class EthscriptionService {
   async fetchHostedImage(item: MarketItem | null, transparentVersion: boolean): Promise<string | null> {
     const image = await this.imageSvc.fetchSupportedImageBySha((`${item?.sha}${transparentVersion ? '_transparent' : ''}`) as string);
 
+    // A text ethscription's file is its text (not a picture of it): shown as text
+    const text = this.detectImageFormat(image) ? null : this.asText(image);
+    if (text !== null) return `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`;
+
     // Convert ArrayBuffer to base64 string
     const uint8Array = new Uint8Array(image);
-    const mimeType = this.detectImageFormat(image);
+    const mimeType = this.detectImageFormat(image) ?? 'image/png';
     const binaryString = uint8Array.reduce((str, byte) => str + String.fromCharCode(byte), '');
     const base64String = btoa(binaryString);
 
@@ -164,7 +168,7 @@ export class EthscriptionService {
     }
   }
 
-  private detectImageFormat(buffer: ArrayBuffer): string {
+  private detectImageFormat(buffer: ArrayBuffer): string | null {
     const uint8Array = new Uint8Array(buffer);
 
     // PNG: 89 50 4E 47
@@ -194,7 +198,17 @@ export class EthscriptionService {
       }
     }
 
-    // Default fallback
-    return 'image/png';
+    // Not one of these (SVG, or a text ethscription's text)
+    return null;
+  }
+
+  /** A file's contents as text, if it's UTF-8 and not markup (SVG or HTML start with "<") */
+  private asText(buffer: ArrayBuffer): string | null {
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      return /^\s*</.test(text) ? null : text;
+    } catch {
+      return null;
+    }
   }
 }

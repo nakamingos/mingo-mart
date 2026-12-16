@@ -21,28 +21,22 @@ h2 {
     gap: 1rem;
     font-size: 1.8rem;
 
-    .trait-name {
-      font-size: 1.6rem;
-      font-weight: 700;
-      text-decoration: underline;
-      opacity: 1;
-    }
-
     .value {
       font-weight: 700;
       color: rgba(var(--highlight-text), 1);
       text-decoration: none;
 
+      // How many have it and their share, kept on one line
       .percent {
         font-size: 1.4rem;
         opacity: .5;
+        white-space: nowrap;
       }
     }
 
-    .trait-count {
-      span {
-        font-weight: 700;
-      }
+    // The trait's name, above its value
+    .trait-key {
+      font-weight: 700;
     }
   }
 

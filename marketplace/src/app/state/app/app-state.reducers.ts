@@ -23,7 +23,7 @@ export const initialState: AppState = {
 
   scrollPositions: {},
 
-  eventTypeFilter: 'All',
+  eventTypeFilter: [],
   eventPage: 0,
 
   currentBlock: 0,

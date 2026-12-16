@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, model, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 
@@ -16,7 +16,7 @@ import { CollectionPopupDirective } from '../collection-popup/collection-popup.d
 import { FloatingComponent } from '../floating/floating.component';
 import { SalePopupComponent } from '../sale-popup/sale-popup.component';
 
-type Tab = 'live' | 'top' | 'inscriptions';
+export type ActivityTab = 'live' | 'top' | 'inscriptions';
 
 
 /**
@@ -42,7 +42,8 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
   collections = input<Map<string, Collection>>(new Map());
   rangeLabel = input('');
 
-  tab = signal<Tab>('live');
+  /** The open tab (the page shows the Live filter beside its range buttons) */
+  tab = model<ActivityTab>('live');
 
   /** The open sale pop-up, above the pointer: on a Live row's picture or name, or a Top Sales tile */
   popup = signal<{ sale: HomeSale; anchor: PopupAnchor } | null>(null);
@@ -95,7 +96,7 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
     this.popup.set(null);
   }
 
-  selectTab(tab: Tab): void {
+  selectTab(tab: ActivityTab): void {
     this.closePopup();
     this.tab.set(tab);
   }
@@ -106,6 +107,25 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
     const height = box?.clientHeight ?? 0;
     const current = this.size();
     if (current.width !== width || current.height !== height) this.size.set({ width, height });
+  }
+
+  /**
+   * A Live row's word before its wallet, for activity that isn't a sale or transfer (those show
+   * "from » to", auction wins too: auctioneer » winner): "Listed", "Auction", "Bid", "Ended"
+   */
+  activityWord(sale: HomeSale): string | null {
+    switch (sale.type) {
+      case 'HashOffered': return 'Listed';
+      case 'AuctionCreated': return 'Auction';
+      case 'AuctionBid': return 'Bid';
+      case 'AuctionSettled': return 'Ended';
+      default: return null;
+    }
+  }
+
+  /** The wallet after that word: who did it */
+  activityWallet(sale: HomeSale): string | undefined {
+    return sale.from;
   }
 
   /** "now", "4m", "2h", "3d", "5w" */

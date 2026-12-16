@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, afterNextRender, effect, inject, input, signal, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpParams } from '@angular/common/http';
 import { CommonModule, Location, TitleCasePipe } from '@angular/common';
@@ -47,6 +47,10 @@ export class MarketFiltersComponent implements OnDestroy {
   objectKeys = Object.keys;
 
   activeTraitFilters: TraitFilter = {};
+
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private fitObserver?: ResizeObserver;
+  private fitWidth = 0;
   rangeFilters: { [key: string]: { min: number; max: number; selectedMin: number; selectedMax: number } } = {};
 
   // Toggle state for individual numeric filter dropdowns
@@ -74,6 +78,21 @@ export class MarketFiltersComponent implements OnDestroy {
     private route: ActivatedRoute,
     private actions$: Actions,
   ) {
+    // Wider dropdowns when a trait's name wouldn't fit (fitColumns)
+    effect(() => {
+      this.filterData();
+      requestAnimationFrame(() => this.fitColumns());
+    });
+    afterNextRender(() => {
+      this.fitObserver = new ResizeObserver(() => {
+        const width = this.host.nativeElement.clientWidth;
+        if (width === this.fitWidth) return;
+        this.fitWidth = width;
+        this.fitColumns();
+      });
+      this.fitObserver.observe(this.host.nativeElement);
+    });
+
     // Set up debounced range change handling
     this.rangeChangeSubscription = this.rangeChangeSubject.pipe(
       debounceTime(300),
@@ -127,7 +146,54 @@ export class MarketFiltersComponent implements OnDestroy {
     });
   }
 
+  /**
+   * The dropdowns are as many columns as fit at 22rem or wider (the stylesheet). If a trait's value
+   * would be cut off in its open dropdown (or its name run into the arrow) at that width, one column
+   * fewer, so they're wider; if it still doesn't fit, so be it. Checked again when the panel's width
+   * or the traits change.
+   */
+  private fitColumns(): void {
+    const grid = this.host.nativeElement.querySelector<HTMLElement>('.filters-section');
+    if (!grid) return;
+    grid.style.gridTemplateColumns = '';
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    if (columns > 1 && (this.valuesOverflow(grid) || this.labelsOverflow(grid))) {
+      grid.style.gridTemplateColumns = `repeat(${columns - 1}, minmax(0, 1fr))`;
+    }
+  }
+
+  /**
+   * Whether any trait value is wider than an open dropdown's option has room for: the dropdown's
+   * width less the option's padding, checkbox, gap, the menu's borders and scrollbar (the option
+   * text: the site's font, 1.4rem, semibold; see _ng-select.scss)
+   */
+  private valuesOverflow(grid: HTMLElement): boolean {
+    const select = grid.querySelector<HTMLElement>('.ng-select');
+    if (!select) return false;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
+    const room = select.getBoundingClientRect().width - (20 + .95 * rem + .8 * rem + 4 + 15);
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return false;
+    context.font = `600 ${1.4 * rem}px ${getComputedStyle(select).fontFamily}`;
+    return Object.entries(this.filterData())
+      .filter(([key]) => !this.isNumericFilter(key))
+      .some(([, values]) => (values as (string | number)[]).some((value) => context.measureText(String(value)).width > room));
+  }
+
+  /** Whether any dropdown's label runs into its arrow */
+  private labelsOverflow(grid: HTMLElement): boolean {
+    const range = document.createRange();
+    return [...grid.querySelectorAll('.ng-select')].some((select) => {
+      const label = select.querySelector('.ng-placeholder, .ng-value-label');
+      const arrow = select.querySelector('.ng-arrow-wrapper');
+      if (!label || !arrow || !label.textContent?.trim()) return false;
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().right > arrow.getBoundingClientRect().left;
+    });
+  }
+
   ngOnDestroy(): void {
+    this.fitObserver?.disconnect();
     // Clean up subscriptions to prevent memory leaks
     this.rangeChangeSubscription?.unsubscribe();
     this.rangeChangeSubject.complete();

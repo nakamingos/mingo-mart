@@ -4,7 +4,9 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 
 import { DataService } from '@/services/data.service';
+import { upscaleGif } from '@/utils/gif-upscale';
 import { EthscriptionService } from '@/services/ethscription.service';
+import { ImageService } from '@/services/image.service';
 
 import { MarketItem } from '@/models/db';
 
@@ -29,8 +31,8 @@ export class BreadcrumbsComponent {
   @ViewChild('pfp') pfp!: ElementRef;
 
   ctx!: CanvasRenderingContext2D | null;
-  width: number = 480;
-  height: number = 480;
+  width: number = 400;
+  height: number = 400;
   scale: number = 2;
   transparentCheck = new FormControl(false);
 
@@ -48,6 +50,7 @@ export class BreadcrumbsComponent {
 
   constructor(
     private ethscriptionSvc: EthscriptionService,
+    private imageSvc: ImageService,
     public location: Location,
     public dataSvc: DataService
   ) {
@@ -56,6 +59,7 @@ export class BreadcrumbsComponent {
       const item = this.item()!;
 
       untracked(() => {
+        this.checkTransparent(item);
         this.paintCanvas(item);
       });
     });
@@ -80,48 +84,60 @@ export class BreadcrumbsComponent {
     try {
       const transparent = this.transparentCheck.value;
       const canvas = this.pfp.nativeElement as HTMLCanvasElement;
+      const hasBackgrounds = item?.collection?.hasBackgrounds;
 
-      // Set physical canvas dimensions
-      canvas.width = this.width;
-      canvas.height = this.height;
+      // The item image
+      const decoded = await this.ethscriptionSvc.fetchImage(item, !!(transparent && hasBackgrounds));
+      const dataUrl = decoded?.data;
+      const image = await this.createImage(dataUrl);
 
-      // Set display dimensions
-      canvas.style.width = this.width / this.scale + 'px';
-      canvas.style.height = this.height / this.scale + 'px';
+      // A newer paint (the transparent toggle, or another item) has started
+      if (!image || paintId !== this.paintId) return;
+
+      // Every PFP downloads at 400×400, the size X shows them at. A picture that isn't square is
+      // fitted in, centred, and the rest of the square is left clear.
+      const width = this.width;
+      const height = this.height;
+      const fit = this.fitIn(image.naturalWidth, image.naturalHeight);
+      canvas.width = width;
+      canvas.height = height;
+      canvas.style.width = width / this.scale + 'px';
+      canvas.style.height = height / this.scale + 'px';
 
       // Get fresh context
       this.ctx = canvas.getContext('2d');
       if (!this.ctx) return;
 
       // Clear canvas and set rendering options
-      this.ctx.clearRect(0, 0, this.width, this.height);
+      this.ctx.clearRect(0, 0, width, height);
       this.ctx.imageSmoothingEnabled = false;
 
-      // Apply scaling
-      this.ctx.scale(this.scale, this.scale);
-
-      // If not transparent, fill with background color first
-      if (!transparent && item.isSupported) {
+      // If not transparent, fill with background color first (square pictures only: one that
+      // isn't square is always on clear pixels)
+      const square = image.naturalWidth === image.naturalHeight;
+      if (!transparent && item.isSupported && square) {
         this.ctx.fillStyle = '#FF008C';
-        this.ctx.fillRect(0, 0, this.width / this.scale, this.height / this.scale);
+        this.ctx.fillRect(fit.left, fit.top, fit.width, fit.height);
       }
 
-      const hasBackgrounds = item?.collection?.hasBackgrounds;
+      this.ctx.drawImage(image, fit.left, fit.top, fit.width, fit.height);
 
-      // Draw the item image
-      const dataUrl = await this.getItemImage(item, !!(transparent && hasBackgrounds));
-      const image = await this.createImage(dataUrl);
-
-      // A newer paint (the transparent toggle, or another item) has started
-      if (!image || paintId !== this.paintId) return;
-
-      this.ctx.drawImage(
-        image,
-        0,
-        0,
-        this.width / this.scale,
-        this.height / this.scale
-      );
+      // A GIF downloads as a GIF (animated; its _transparent version when Transparent is checked),
+      // resized and fitted like the PNG, with the same pixels; the canvas is only its preview. A GIF
+      // the resizer can't read downloads as it is.
+      if (decoded?.mimeType === 'image/gif' && dataUrl) {
+        const original = new Uint8Array(await (await fetch(dataUrl)).arrayBuffer());
+        if (paintId !== this.paintId) return;
+        let gif: Uint8Array<ArrayBuffer> = original;
+        try {
+          gif = upscaleGif(original, fit.width, fit.height, { width, height, left: fit.left, top: fit.top }) as Uint8Array<ArrayBuffer>;
+        } catch (error) {
+          console.warn('Could not resize the GIF; downloading it as it is', error);
+        }
+        this.pfpFile = new File([gif], this.fileName(item, 'gif'), { type: 'image/gif' });
+        this.downloadEnabled.set(true);
+        return;
+      }
 
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob || paintId !== this.paintId) return;
@@ -136,12 +152,50 @@ export class BreadcrumbsComponent {
     }
   }
 
-  async getItemImage(item: MarketItem, transparentVersion: boolean): Promise<string | undefined> {
-    const decodedData = await this.ethscriptionSvc.fetchImage(item, transparentVersion);
-    if (decodedData?.mimeType === 'image/gif') {
-      this.customizeEnabled.set(false);
+  /**
+   * Transparent can only be ticked when there's something to take away: the pink background of
+   * our collections' square pictures, or, in collections whose images have their own backgrounds, a _transparent
+   * version uploaded beside the image. Off until that's known.
+   */
+  private async checkTransparent(item: MarketItem): Promise<void> {
+    // Every item starts unticked
+    this.transparentCheck.setValue(false, { emitEvent: false });
+    this.customizeEnabled.set(false);
+    this.transparentCheck.disable({ emitEvent: false });
+
+    let available = false;
+    if (item.isSupported && !item.collection?.hasBackgrounds && item.sha) {
+      // Only square pictures: a picture that isn't square is always downloaded on clear pixels
+      try {
+        const bitmap = await createImageBitmap(new Blob([await this.imageSvc.fetchSupportedImageBySha(item.sha)]));
+        available = bitmap.width === bitmap.height;
+        bitmap.close();
+      } catch {
+        available = false;
+      }
+    } else if (item.isSupported && item.sha) {
+      try {
+        // Kept in the browser's cache, so ticking Transparent paints it straight away
+        await this.imageSvc.fetchSupportedImageBySha(`${item.sha}_transparent`);
+        available = true;
+      } catch {
+        available = false;
+      }
     }
-    return decodedData?.data;
+
+    // Another item has loaded since
+    if (this.item()?.hashId !== item.hashId) return;
+
+    this.customizeEnabled.set(available);
+    if (available) this.transparentCheck.enable({ emitEvent: false });
+  }
+
+  /** Where a picture goes in the download: as big as fits, centred, in whole pixels */
+  private fitIn(sourceWidth: number, sourceHeight: number): { left: number; top: number; width: number; height: number } {
+    const scale = Math.min(this.width / sourceWidth, this.height / sourceHeight);
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    return { left: Math.floor((this.width - width) / 2), top: Math.floor((this.height - height) / 2), width, height };
   }
 
   async createImage(dataUrl: string | undefined): Promise<HTMLImageElement | undefined> {
@@ -158,9 +212,9 @@ export class BreadcrumbsComponent {
     });
   }
 
-  private fileName(item: MarketItem): string {
+  private fileName(item: MarketItem, extension = 'png'): string {
     const name = (item.collection?.singleName || item.collection?.name || 'item').trim().replace(/\s+/g, '-');
-    return `${name}#${item.tokenId}${this.transparentCheck.value ? '_transparent' : ''}.png`;
+    return `${name}#${item.tokenId}${this.transparentCheck.value ? '_transparent' : ''}.${extension}`;
   }
 
   /**

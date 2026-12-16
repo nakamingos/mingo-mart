@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, input, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, computed, effect, input, untracked, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -66,15 +66,14 @@ export class RecentActivityComponent {
 
   collection = input.required<Collection | null>();
 
+  /** Several can be picked; none picked shows everything */
   txFilters: TxFilterItem[] = [
-    { label: 'All', value: 'All' },
     { label: 'Offered', value: 'HashOffered' },
     { label: 'Sold', value: 'HashBought' },
     { label: 'Transferred', value: 'transfer' },
     { label: 'Created', value: 'created' },
-    { label: 'Auction Created', value: 'AuctionCreated' },
-    { label: 'Auction Bid', value: 'AuctionBid' },
-    { label: 'Auction Settled', value: 'AuctionSettled' },
+    // Started, bid on, and won (or ended without bids)
+    { label: 'Auctions', value: 'AuctionCreated', types: ['AuctionCreated', 'AuctionBid', 'AuctionSettled'] },
     { label: 'Wrapped', value: 'wrapped' },
     { label: 'Unwrapped', value: 'unwrapped' },
     // { label: 'Bid Entered', value: 'HashBidEntered' },
@@ -86,7 +85,10 @@ export class RecentActivityComponent {
     // { label: 'Offer Withdrawn', value: 'HashOfferWithdrawn' },
   ];
 
-  _activeTxFilter: EventType = this.txFilters[0].value;
+  activeTxFilters: EventType[] = [];
+
+  /** Changes only when the collection does, not when its data refreshes */
+  private slug = computed(() => this.collection()?.slug);
 
   labels: any = {
     HashOffered: 'Offered',
@@ -129,11 +131,18 @@ export class RecentActivityComponent {
     private store: Store<GlobalState>,
     public dataSvc: DataService
   ) {
-    this.store.dispatch(appStateActions.setEventTypeFilter({ eventTypeFilter: this._activeTxFilter }));
+    // The picks aren't kept: every collection starts on All (the page is reused between them)
+    effect(() => {
+      this.slug();
+      untracked(() => {
+        this.activeTxFilters = [];
+        this.store.dispatch(appStateActions.setEventTypeFilter({ eventTypeFilter: [] }));
+      });
+    });
   }
 
-  setActiveTxFilter(filter: TxFilterItem): void {
-    this.store.dispatch(appStateActions.setEventTypeFilter({ eventTypeFilter: filter.value }));
+  setActiveTxFilters(filters: TxFilterItem[]): void {
+    this.store.dispatch(appStateActions.setEventTypeFilter({ eventTypeFilter: filters.flatMap((filter) => filter.types ?? [filter.value]) }));
     this.scroller?.nativeElement?.scrollTo({ left: 0, top: 0 });
   }
 
@@ -152,6 +161,8 @@ export class RecentActivityComponent {
   label(group: ActivityGroup): string {
     const type = group.event.type!;
     if (type === 'created' && isCreatedForSomeoneElse(group.event)) return 'Created for';
+    // An auction settled with a winner is recorded as a sale on our auction house
+    if (type === 'HashBought' && group.event.venue === 'mingomart-auction') return 'Auction Won';
     return (group.items.length > 1 && this.bundleLabels[type]) || this.labels[type];
   }
 

@@ -22,7 +22,7 @@
   @switch (tab()) {
     @case ('live') {
       <div class="live">
-        @for (sale of recentSales(); track sale.txHash + sale.hashId) {
+        @for (sale of recentSales(); track sale.txHash + sale.hashId + sale.type) {
           <div class="sale">
             <span class="time">{{ ago(sale.blockTimestamp) }}</span>
 
@@ -41,20 +41,29 @@
               <span class="collection" [appCollectionPopup]="sale.slug">{{ collectionName(sale) }}</span>
             </a>
 
+            <!-- Sales and transfers: from » to. Listings and auctions: what happened, and who. -->
             <span class="wallets">
-              @if (sale.from) {
-                <a [routerLink]="['/', sale.from]" [title]="sale.from">{{ wallet(sale.from) }}</a>
-              }
-              <span class="arrow">»</span>
-              @if (sale.to) {
-                <a [routerLink]="['/', sale.to]" [title]="sale.to">{{ wallet(sale.to) }}</a>
+              @if (activityWord(sale); as word) {
+                <span class="word">{{ word }}</span>
+                @if (activityWallet(sale); as who) {
+                  <a [routerLink]="['/', who]" [title]="who">{{ wallet(who) }}</a>
+                }
+              } @else {
+                @if (sale.from) {
+                  <a [routerLink]="['/', sale.from]" [title]="sale.from">{{ wallet(sale.from) }}</a>
+                }
+                <span class="arrow">»</span>
+                @if (sale.to) {
+                  <a [routerLink]="['/', sale.to]" [title]="sale.to">{{ wallet(sale.to) }}</a>
+                }
               }
             </span>
 
-            <span class="price">{{ eth(sale.value) }}</span>
+            <!-- Transfers have no price -->
+            <span class="price">{{ sale.type === 'transfer' && !sale.value ? '' : eth(sale.value) }}</span>
           </div>
         } @empty {
-          <p class="empty">No sales yet.</p>
+          <p class="empty">Nothing yet.</p>
         }
       </div>
     }

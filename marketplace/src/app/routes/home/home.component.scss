@@ -109,6 +109,67 @@
   }
 }
 
+// The Live filter, then the ranges
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+
+  // Phones: the ranges fill what the filter leaves
+  @media (max-width: $mobile) {
+    gap: 1rem;
+
+    .live-filter {
+      flex: none;
+      width: 14rem;
+    }
+
+    .ranges {
+      flex: 1;
+    }
+  }
+}
+
+// Like Recent Activity's filter on the collection pages. The options' own styles are in
+// scss/components/_ng-select.scss.
+.live-filter {
+  width: 20rem;
+
+  .multi-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgba(var(--dark-text), 1);
+  }
+
+  // Text where a single-pick dropdown has it: "All" (none picked) looks like a pick
+  &.ng-select.ng-select-multiple ::ng-deep .ng-select-container .ng-value-container {
+    flex-wrap: nowrap;
+    min-width: 0;
+    padding: 0 0 0 10px;
+
+    .ng-placeholder {
+      position: static;
+      padding: 0;
+      font-weight: 400;
+      color: rgba(var(--dark-text), 1);
+    }
+
+    .ng-value {
+      max-width: 100%;
+      margin: 0;
+      background: none;
+      border: none;
+      color: rgba(var(--dark-text), 1);
+    }
+
+    .ng-input {
+      min-width: 0;
+      max-width: calc(100% - 2rem);
+    }
+  }
+}
+
 .ranges {
   display: flex;
   align-items: center;

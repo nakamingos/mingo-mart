@@ -50,7 +50,8 @@ export interface AppState {
   activeMenuNav: 'main' | 'leaderboard' | 'curated';
   slideoutActive: boolean;
 
-  eventTypeFilter: EventType;
+  /** Recent Activity's kinds of event; none means all */
+  eventTypeFilter: EventType[];
   eventPage: number;
 
   scrollPositions: { [navigationId: number]: number };
@@ -191,6 +192,8 @@ export interface TraitFilter {
 export interface TxFilterItem {
   label: string;
   value: EventType;
+  /** The kinds of event it shows, when it's more than its value (Auctions) */
+  types?: EventType[];
 }
 
 export type EventType =

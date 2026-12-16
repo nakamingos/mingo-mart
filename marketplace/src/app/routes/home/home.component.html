@@ -44,16 +44,56 @@
         </div>
       </div>
 
-      <div class="ranges" role="group" aria-label="Time range">
-        @for (option of ranges; track option.key) {
-          <button
-            type="button"
-            [class.active]="range() === option.key"
-            [attr.aria-pressed]="range() === option.key"
-            (click)="range.set(option.key)">
-            {{ option.label }}
-          </button>
+      <div class="toolbar-end">
+        <!-- Live's filter (Sold, Offered, Transferred, Auction; several can be picked, none is All).
+             Hidden for now while its look is worked out; Live shows sales (liveKinds starts on Sold).
+        @if (panelTab() === 'live') {
+          <ng-select
+            fitDropdown
+            class="activity-filter live-filter"
+            [items]="activityKinds"
+            [clearable]="false"
+            [searchable]="false"
+            [multiple]="true"
+            [closeOnSelect]="false"
+            [hideSelected]="false"
+            placeholder="All"
+            bindValue="key"
+            bindLabel="label"
+            [ngModel]="liveKinds()"
+            (ngModelChange)="liveKinds.set($event)">
+
+            <ng-template ng-multi-label-tmp let-items="items">
+              <span class="multi-select-label">
+                @if (items.length === 1) {
+                  {{ items[0].label }}
+                } @else {
+                  {{ items.length }} selected
+                }
+              </span>
+            </ng-template>
+
+            <ng-template ng-option-tmp let-item="item">
+              <span class="trait-option">
+                <span class="trait-option-checkbox"></span>
+                <span class="trait-option-label">{{ item.label }}</span>
+              </span>
+            </ng-template>
+          </ng-select>
         }
+        -->
+
+        <div class="ranges" role="group" aria-label="Time range">
+          @for (option of ranges; track option.key) {
+            <button
+              type="button"
+              [class.active]="range() === option.key"
+              [attr.aria-pressed]="range() === option.key"
+              (click)="range.set(option.key)">
+              {{ option.label }}
+            </button>
+          }
+        </div>
       </div>
     </div>
 
@@ -67,6 +107,7 @@
       />
 
       <app-activity-panel
+        [(tab)]="panelTab"
         [recentSales]="recentSales()"
         [topSales]="topSales()"
         [inscriptions]="inscriptions()"

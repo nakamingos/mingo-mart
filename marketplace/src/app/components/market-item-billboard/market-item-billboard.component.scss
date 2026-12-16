@@ -17,6 +17,25 @@
 
     // Art is as tall as the square; wide art grows sideways (centred) instead of shrinking into
     // the square, up to a margin at each side that clears the expand button
+    // A text ethscription: a square the size of an item's picture, its text selectable inside
+    .text-item-wrapper {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      height: var(--inscription-size);
+      max-width: calc(100% - 16rem);
+
+      @media (max-width: $mobile) {
+        max-width: calc(100% - 7rem);
+      }
+
+      pre.text-item {
+        width: var(--inscription-size);
+        max-width: 100%;
+        height: 100%;
+      }
+    }
+
     .image-wrapper {
       display: flex;
       align-items: flex-end;

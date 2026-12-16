@@ -28,6 +28,11 @@ export class ItemAttributesComponent {
 
   item = input.required<MarketItem>();
   collection = input<Collection | null | undefined>(undefined);
+  /** A trait's values: several for a multi-value trait, one otherwise */
+  values(value: unknown): string[] {
+    return (Array.isArray(value) ? value : [value]).map((v) => String(v));
+  }
+
   attributes = computed(() => {
     // console.log(this.item().attributes);
     // filter out attributes that are in ignoredTraitFilters

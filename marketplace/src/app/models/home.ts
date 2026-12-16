@@ -19,7 +19,20 @@ export interface HomeSale {
   txHash?: string;
   from?: string;
   to?: string;
+  /** On the Live tab: the kind of event (HashBought, HashOffered, transfer, AuctionCreated, ...) */
+  type?: string;
+  venue?: string | null;
 }
+
+/** What the Live tab can show; none picked shows all of them */
+export type HomeActivityKind = 'sold' | 'offered' | 'transfer' | 'auction';
+
+export const HOME_ACTIVITY_KINDS: { key: HomeActivityKind; label: string }[] = [
+  { key: 'sold', label: 'Sold' },
+  { key: 'offered', label: 'Offered' },
+  { key: 'transfer', label: 'Transferred' },
+  { key: 'auction', label: 'Auction' },
+];
 
 export interface HomeCollectionRange {
   volume: number;

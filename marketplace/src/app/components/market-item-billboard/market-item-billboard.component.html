@@ -15,8 +15,9 @@
         <iframe [srcdoc]="data.data" sandbox="allow-scripts" scrolling="no"></iframe>
       </div>
     } @else if (data.type === 'text') {
-      <div class="text-wrapper" [title]="data.mimeType">
-        <p>{{ data.data }}</p>
+      <!-- A text ethscription: its text, selectable (the grids show the same box, not selectable) -->
+      <div class="text-item-wrapper" [title]="data.mimeType">
+        <pre class="text-item selectable">{{ data.data }}</pre>
       </div>
     } @else if (data.type === 'video') {
       <div class="video-wrapper" [title]="data.mimeType">

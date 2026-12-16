@@ -349,8 +349,8 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       this.limit = 250;
     }
 
-    if (changes.total && this.childrenLength() === this.total) {
-      this.showLoadMore = false;
+    if (changes.total || changes.marketItemData) {
+      this.showLoadMore = this.hasMoreToLoad();
     }
   }
 
@@ -403,7 +403,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
           this.limit = this.limit >= this.total ? this.total : this.childrenLength() + 250;
         }
 
-        this.showLoadMore = this.childrenLength() < this.limit || this.childrenLength() !== this.total;
+        this.showLoadMore = this.hasMoreToLoad();
       }
     });
   }
@@ -419,6 +419,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
         })
       );
     }
+  }
+
+  /** Whether the database has more matching items than are loaded (Load More) */
+  private hasMoreToLoad(): boolean {
+    return (this.marketItemData?.length ?? 0) < this.total;
   }
 
   childrenLength() {

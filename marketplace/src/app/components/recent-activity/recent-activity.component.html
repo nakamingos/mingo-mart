@@ -7,16 +7,38 @@
       <!-- <button>[View All]</button> -->
     </div>
 
+    <!-- Several kinds can be picked, like the attribute filters; none picked is All -->
     <ng-select
       fitDropdown
       class="activity-filter"
       [items]="txFilters"
       [clearable]="false"
       [searchable]="false"
+      [multiple]="true"
+      [closeOnSelect]="false"
+      [hideSelected]="false"
+      placeholder="All"
       bindValue="value"
       bindLabel="label"
-      [(ngModel)]="_activeTxFilter"
-      (change)="setActiveTxFilter($event)">
+      [(ngModel)]="activeTxFilters"
+      (change)="setActiveTxFilters($event)">
+
+      <ng-template ng-multi-label-tmp let-items="items">
+        <span class="multi-select-label">
+          @if (items.length === 1) {
+            {{ items[0].label }}
+          } @else {
+            {{ items.length }} selected
+          }
+        </span>
+      </ng-template>
+
+      <ng-template ng-option-tmp let-item="item">
+        <span class="trait-option">
+          <span class="trait-option-checkbox"></span>
+          <span class="trait-option-label">{{ item.label }}</span>
+        </span>
+      </ng-template>
     </ng-select>
   </div>
 

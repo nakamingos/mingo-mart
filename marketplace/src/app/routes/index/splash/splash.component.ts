@@ -284,7 +284,19 @@ export class SplashComponent {
     // A collection group's preview is processed as its own collection's
     if (collection.group) collection = this.collectionsBySlug().get(preview.slug) ?? collection;
     try {
-      const image = await this.fetchPreviewImage(preview.sha, collection, signal);
+      const fetched = await this.fetchPreviewImage(preview.sha, collection, signal);
+
+      // Animated (a GIF, an animated PNG): the file itself, darkened onto the banner (.jpeg), so it
+      // keeps moving, as on EtherPhunks; the grey treatment would keep only its first frame
+      const format = imageFormat(fetched);
+      if (format === 'gif' || format === 'apng') {
+        return { src: await blobDataUri(fetched, format === 'gif' ? 'image/gif' : 'image/png'), type: 'jpeg', hashId: preview.hashId };
+      }
+
+      // JPEG and WebP become PNG for the grey treatment; anything else (a text ethscription's
+      // text, say) is skipped
+      const image = await toBannerPng(fetched);
+      if (!image || signal.aborted) return null;
 
       let src: string;
       if (image.byteLength > this.MAX_IMAGE_SIZE) {
@@ -377,5 +389,51 @@ export class SplashComponent {
     if (!window.matchMedia('(pointer: fine)').matches) return;
 
     this.router.navigate(['/', 'details', image.hashId]);
+  }
+}
+
+/** What a file's first bytes say it is ('apng': an animated PNG, whose acTL chunk comes early) */
+function imageFormat(buffer: ArrayBuffer): 'png' | 'apng' | 'jpeg' | 'webp' | 'gif' | 'svg' | null {
+  const bytes = new Uint8Array(buffer.slice(0, 256));
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+    return new TextDecoder('latin1').decode(bytes).includes('acTL') ? 'apng' : 'png';
+  }
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) return 'jpeg';
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return 'gif';
+  if (String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'webp';
+  if (/<svg[\s>]/i.test(new TextDecoder().decode(bytes))) return 'svg';
+  return null;
+}
+
+/**
+ * A preview's file ready for the banner's grey treatment (which reads PNG): PNG and SVG as they
+ * are, JPEG and WebP redrawn as PNG by the browser, null for anything else (a text ethscription's
+ * text). Animated files don't come here: they're shown as they are.
+ */
+async function blobDataUri(buffer: ArrayBuffer, type: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([buffer], { type }));
+  });
+}
+
+async function toBannerPng(buffer: ArrayBuffer): Promise<ArrayBuffer | null> {
+  const format = imageFormat(buffer);
+  if (format === 'png' || format === 'svg') return buffer;
+  if (format !== 'jpeg' && format !== 'webp') return null;
+
+  try {
+    const bitmap = await createImageBitmap(new Blob([buffer], { type: `image/${format}` }));
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return png ? await png.arrayBuffer() : null;
+  } catch {
+    return null;
   }
 }

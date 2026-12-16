@@ -89,8 +89,33 @@ app-auction {
   }
 }
 
+// The title, then everything else, beside the Attributes column, which starts on the name's line
+// (its heading's baseline level with the name's)
 .details-wrapper {
   padding-top: 4rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40rem;
+  grid-template-areas:
+    'head side'
+    'main side';
+  // The tall Attributes column's extra height goes to the second row, not the title's
+  grid-template-rows: auto 1fr;
+  column-gap: 4rem;
+
+  > .title-wrapper {
+    grid-area: head;
+    align-self: baseline;
+  }
+
+  .attributes-heading {
+    margin: 0;
+  }
+
+  // Full width below the two columns, as before
+  > app-tx-history,
+  > app-comments {
+    grid-column: 1 / -1;
+  }
 
   .title-wrapper {
     h1 {
@@ -158,13 +183,12 @@ app-auction {
   }
 
   .split {
-    display: grid;
-    grid-template-columns: auto 35rem;
-    column-gap: 4rem;
-
-    margin-bottom: 4rem;
+    display: contents;
 
     .left {
+      grid-area: main;
+      min-width: 0;
+
       &.disabled {
         opacity: .5;
         pointer-events: none;
@@ -173,13 +197,14 @@ app-auction {
     }
 
     .right {
-      padding: 2rem 0 0;
+      grid-area: side;
+      align-self: baseline;
     }
   }
 
   .accessories-wrapper {
     width: 100%;
-    max-width: 35rem;
+    max-width: 40rem;
   }
 
   .market-status {
@@ -201,17 +226,19 @@ app-auction {
       }
     }
 
-    .split {
-      display: block;
+    // Stacked: the title, the featured line and the market, then the traits
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'main'
+      'side';
+    grid-template-rows: auto;
 
-      .left,
-      .right {
-        padding: 0;
-      }
+    .attributes-heading {
+      padding-top: 2rem;
     }
 
     .accessories-wrapper {
-      padding-top: 2rem;
       max-width: 100%;
     }
   }

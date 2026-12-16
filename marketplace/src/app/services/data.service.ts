@@ -18,7 +18,7 @@ import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
-import { HomeData } from '@/models/home';
+import { HomeActivityKind, HomeData, HomeSale } from '@/models/home';
 import { SortOption } from '@/models/sorts.model';
 import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
 
@@ -522,10 +522,11 @@ export class DataService {
   fetchEvents(
     offset: number,
     limit: number,
-    type: EventType,
+    types: EventType[],
     slug: string,
   ): Observable<Event[]> {
-    const p_type = type && type !== 'All' ? type : null;
+    // Several kinds of event: one comma-separated list
+    const p_type = types.length ? types.join(',') : null;
     const rpcFetch$ = defer(() => from(
       isGroupSlug(slug)
         ? supabase.rpc('fetch_group_events', { p_limit: limit, p_type, p_group: slug, p_offset: offset })
@@ -555,13 +556,16 @@ export class DataService {
         return result;
       }),
       switchMap((events: Event[]) => from(this.addWrapTokens(events))),
-      switchMap((events: Event[]) => type === 'HashBought' ? from(this.addBundleItems(events)) : of(events)),
+      // Sales without transfers: a bundle sale's other items are only in the vault's transfers
+      switchMap((events: Event[]) => types.includes('HashBought') && !types.includes('transfer')
+        ? from(this.addBundleItems(events))
+        : of(events)),
       retry({
         count: 2,
         delay: (_err, retryCount) => timer(retryCount * 500),
       }),
       catchError((err) => {
-        console.warn('Failed to fetch recent activity events', { slug, type, offset, err });
+        console.warn('Failed to fetch recent activity events', { slug, types, offset, err });
         return of([]);
       }),
     );
@@ -973,6 +977,21 @@ export class DataService {
       retry({ count: 2, delay: (_err, retryCount) => timer(retryCount * 500) }),
       catchError((err) => {
         console.warn('Failed to fetch the home page', err);
+        return of(null);
+      }),
+    );
+  }
+
+  /** The home page's Live tab: the latest 50 of the kinds picked (none: all), across the collections */
+  fetchHomeActivity(kinds: HomeActivityKind[]): Observable<HomeSale[] | null> {
+    return defer(() => from(supabase.rpc(`fetch_home_activity${this.suffix}`, { p_kinds: kinds.length ? kinds.join(',') : null }))).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        return (res.data ?? []) as HomeSale[];
+      }),
+      retry({ count: 2, delay: (_err, retryCount) => timer(retryCount * 500) }),
+      catchError((err) => {
+        console.warn('Failed to fetch the home page activity', err);
         return of(null);
       }),
     );

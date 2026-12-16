@@ -186,7 +186,11 @@
 .ng-dropdown-panel.trait-filter {
   font-size: 1.4rem;
   font-weight: 600;
+}
 
+// Options with checkboxes: the attribute filters, and Recent Activity's kinds of event
+.ng-dropdown-panel.trait-filter,
+.ng-dropdown-panel.activity-filter {
   .trait-option {
     display: flex;
     align-items: center;

@@ -1,12 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, isDevMode, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+// import { FormsModule } from '@angular/forms';
+
+// import { NgSelectModule } from '@ng-select/ng-select';
 
 import { Store } from '@ngrx/store';
-import { distinctUntilChanged, filter, map, merge, of, switchMap, throttleTime, timer } from 'rxjs';
+import { distinctUntilChanged, filter, map, merge, of, shareReplay, switchMap, throttleTime, timer } from 'rxjs';
 
 import { GlobalState } from '@/models/global-state';
 import { Collection } from '@/models/data.state';
 import { HOME_RANGES, HomeAuction, HomeCollection, HomeRange } from '@/models/home';
+// import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
 import { DataService } from '@/services/data.service';
 
 import * as appStateSelectors from '@/state/app/app-state.selectors';
@@ -14,7 +18,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 
 import { BannerStripComponent } from './components/banner-strip/banner-strip.component';
 import { CollectionsBoardComponent } from './components/collections-board/collections-board.component';
-import { ActivityPanelComponent } from './components/activity-panel/activity-panel.component';
+import { ActivityPanelComponent, ActivityTab } from './components/activity-panel/activity-panel.component';
 import { EarlyInscriptionsComponent } from './components/early-inscriptions/early-inscriptions.component';
 import { PointsBannerComponent } from './components/points-banner/points-banner.component';
 import { CardRowComponent } from './components/card-row/card-row.component';
@@ -44,6 +48,10 @@ const REFRESH_MS = 60_000;
   selector: 'app-home',
   standalone: true,
   imports: [
+    // For Live's filter, hidden for now (see the template)
+    // FormsModule,
+    // NgSelectModule,
+    // FitDropdownDirective,
     BannerStripComponent,
     CollectionsBoardComponent,
     ActivityPanelComponent,
@@ -69,21 +77,24 @@ export class HomeComponent {
   readonly showDrafts = isDevMode();
 
   readonly ranges = HOME_RANGES;
-  range = signal<HomeRange>('24h');
+  // 30 days unless another range is picked
+  range = signal<HomeRange>('30d');
   view = signal<'list' | 'heatmap'>('list');
 
   private collections = toSignal(this.store.select(dataStateSelectors.selectCollections), { initialValue: [] as Collection[] });
   usd = toSignal(this.store.select(dataStateSelectors.selectUsd), { initialValue: 0 });
 
-  /** Fetched on arrival, then again as blocks are indexed, at most once a minute */
-  private data = toSignal(merge(
+  /** On arrival, then again as blocks are indexed, at most once a minute */
+  private refresh$ = merge(
     of(0),
     this.store.select(appStateSelectors.selectIndexerBlock).pipe(
       filter((block) => !!block),
       distinctUntilChanged(),
       throttleTime(REFRESH_MS, undefined, { leading: false, trailing: true }),
     ),
-  ).pipe(
+  ).pipe(shareReplay({ bufferSize: 1, refCount: true }));
+
+  private data = toSignal(this.refresh$.pipe(
     switchMap(() => this.dataSvc.fetchHome()),
     filter((data) => !!data),
   ), { initialValue: null });
@@ -122,6 +133,21 @@ export class HomeComponent {
 
   /** The latest 50 sales, for the Live tab and the Recent Sales row */
   recentSales = computed(() => this.data()?.recentSales ?? []);
+
+  /** The activity panel's open tab: the Live filter shows only on Live */
+  panelTab = signal<ActivityTab>('live');
+
+  // Live's filter, hidden for now (see the template). With it back, Live shows liveActivity()
+  // (fetch_home_activity, migration 20261216020000_home_activity.sql) in place of recentSales().
+  //
+  // /** What Live shows (none picked: everything). Not kept: every visit starts on Sold. */
+  // readonly activityKinds = HOME_ACTIVITY_KINDS;
+  // liveKinds = signal<HomeActivityKind[]>(['sold']);
+  //
+  // /** The latest 50 of those; null until it's loaded */
+  // liveActivity = toSignal(combineLatest([toObservable(this.liveKinds), this.refresh$]).pipe(
+  //   switchMap(([kinds]) => this.dataSvc.fetchHomeActivity(kinds)),
+  // ), { initialValue: null });
   /** The 21 newest items in the collections, for the Inscriptions tab */
   inscriptions = computed(() => this.data()?.inscriptions ?? []);
   topSales = computed(() => this.data()?.topSales?.[this.range()] ?? []);

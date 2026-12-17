@@ -18,7 +18,7 @@ import { getExternalEscrow } from '@/constants/escrow-venues';
 import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
-import { HomeActivityKind, HomeData, HomeSale } from '@/models/home';
+import { HomeActivityKind, HomeData, HomeSale, OutsideInscription } from '@/models/home';
 import { SortOption } from '@/models/sorts.model';
 import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
 
@@ -978,6 +978,18 @@ export class DataService {
       catchError((err) => {
         console.warn('Failed to fetch the home page', err);
         return of(null);
+      }),
+    );
+  }
+
+  /** The newest pictures and texts inscribed outside the collections (mainnet only; none if the relay doesn't answer) */
+  fetchOutsideInscriptions(): Observable<OutsideInscription[]> {
+    if (environment.chainId !== 1) return of([]);
+    return this.http.get<OutsideInscription[]>(`${environment.relayUrl}/inscriptions/recent`).pipe(
+      map((list) => Array.isArray(list) ? list : []),
+      catchError((err) => {
+        console.warn('Failed to fetch the newest inscriptions outside the collections', err);
+        return of([]);
       }),
     );
   }

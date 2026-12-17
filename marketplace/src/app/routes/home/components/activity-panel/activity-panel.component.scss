@@ -254,6 +254,7 @@
   display: block;
   min-height: 0;
   background-color: rgba(var(--black), .2);
+  text-decoration: none;
 
   overflow: hidden;
 
@@ -264,6 +265,14 @@
     object-fit: cover;
     image-rendering: pixelated;
     transition: transform .3s ease;
+  }
+
+  // A text inscribed outside the collections: its text, filling the tile (not square, as elsewhere)
+  pre.text-item {
+    height: 100%;
+    aspect-ratio: auto;
+    padding: .6rem;
+    font-size: 1.2rem;
   }
 
   // Like the Top Sales tiles

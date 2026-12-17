@@ -29,6 +29,7 @@ import { AppController } from '@/app.controller';
 import { AppGateway } from '@/app.gateway';
 
 import { DataService } from '@/modules/shared/services/data.service';
+import { RecentInscriptionsService } from '@/modules/shared/services/recent-inscriptions.service';
 import { ProcessingService } from '@/modules/processing/processing.service';
 
 import { ApiKeyMiddleware } from '@/middleware/api-key.middleware';
@@ -95,6 +96,7 @@ import { CardsModule } from './modules/cards/cards.module';
     AppGateway,
     ProcessingService,
     DataService,
+    RecentInscriptionsService,
   ],
 })
 

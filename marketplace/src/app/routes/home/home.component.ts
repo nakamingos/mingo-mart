@@ -151,6 +151,10 @@ export class HomeComponent {
   // ), { initialValue: null });
   /** The 21 newest items in the collections, for the Inscriptions tab */
   inscriptions = computed(() => this.data()?.inscriptions ?? []);
+  /** With the newest inscribed outside them (the relay keeps those a few minutes) */
+  outsideInscriptions = toSignal(this.refresh$.pipe(
+    switchMap(() => this.dataSvc.fetchOutsideInscriptions()),
+  ), { initialValue: [] });
   topSales = computed(() => this.data()?.topSales?.[this.range()] ?? []);
   /** Items numbered under 100, 1,000, 10,000 and 100,000, for Early Inscriptions (mainnet only) */
   early = computed(() => this.data()?.early ?? []);

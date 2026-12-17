@@ -5,7 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map, timer } from 'rxjs';
 
 import { Collection } from '@/models/data.state';
-import { HomeInscription, HomeSale } from '@/models/home';
+import { HomeInscription, HomeSale, OutsideInscription } from '@/models/home';
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { formatEth, shortWallet } from '@/utils/format-numbers';
@@ -18,12 +18,17 @@ import { SalePopupComponent } from '../sale-popup/sale-popup.component';
 
 export type ActivityTab = 'live' | 'top' | 'inscriptions';
 
+/** An Inscriptions tile: an item in the collections, or something inscribed outside them */
+export type InscriptionTile =
+  | { item: HomeInscription; outside: false }
+  | { item: OutsideInscription; outside: true };
+
 
 /**
  * The panel beside the collections table, styled like the auction card: the latest sales across
  * every collection (Live), the biggest sales in the table's range as a mosaic sized by price
- * (Top Sales), and the newest items in the collections, by when they were inscribed
- * (Inscriptions).
+ * (Top Sales), and the newest inscriptions, by when they were inscribed: the collections' items
+ * and pictures and texts from outside them (Inscriptions).
  */
 @Component({
   selector: 'app-activity-panel',
@@ -39,6 +44,7 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
   recentSales = input<HomeSale[]>([]);
   topSales = input<HomeSale[]>([]);
   inscriptions = input<HomeInscription[]>([]);
+  outsideInscriptions = input<OutsideInscription[]>([]);
   collections = input<Map<string, Collection>>(new Map());
   rangeLabel = input('');
 
@@ -55,8 +61,20 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
   private size = signal({ width: 0, height: 0 });
   private resizeObserver?: ResizeObserver;
 
-  /** The newest inscriptions: three across, seven down, filling the panel */
-  inscriptionTiles = computed(() => this.inscriptions().slice(0, 21));
+  /** The newest inscriptions, the collections' and outside them: three across, seven down, filling the panel */
+  inscriptionTiles = computed<InscriptionTile[]>(() => {
+    const ours = this.inscriptions();
+    // The relay's list can be a few minutes old, so a new item can be in both
+    const ourIds = new Set(ours.map((item) => item.hashId.toLowerCase()));
+    return [
+      ...ours.map((item) => ({ item, outside: false as const })),
+      ...this.outsideInscriptions()
+        .filter((item) => !ourIds.has(item.hashId.toLowerCase()))
+        .map((item) => ({ item, outside: true as const })),
+    ]
+      .sort((a, b) => new Date(b.item.blockTimestamp).getTime() - new Date(a.item.blockTimestamp).getTime())
+      .slice(0, 21);
+  });
 
   /** The range's biggest sales, as tiles sized by price */
   tiles = computed(() => {
@@ -154,5 +172,10 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
 
   imageUrl(sha: string): string {
     return this.dataSvc.imageUrl(sha);
+  }
+
+  /** A picture inscribed outside the collections, as ethscriptions.com serves it */
+  outsideImageUrl(hashId: string): string {
+    return `https://api.ethscriptions.com/v2/ethscriptions/${hashId}/data`;
   }
 }

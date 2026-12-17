@@ -86,6 +86,24 @@ export interface HomeInscription {
 }
 
 /**
+ * The newest pictures and texts inscribed outside the collections (the relay's
+ * /inscriptions/recent, from Floored's API, token mints and JSON left out), shown in the
+ * Inscriptions tab with the collections' own
+ */
+export interface OutsideInscription {
+  hashId: string;
+  /** Its ethscription number */
+  number: number | null;
+  blockTimestamp: string;
+  /** Who inscribed it, and who it went to */
+  from: string;
+  to: string;
+  mimetype: string;
+  /** A text ethscription's text (its start); pictures load from ethscriptions.com */
+  text?: string;
+}
+
+/**
  * The collections' items numbered under `under` (ethscription numbers: 100, 1,000, 10,000,
  * 100,000): how many are for sale, and the lowest price (in ETH, bundles left out; null when
  * nothing's for sale)

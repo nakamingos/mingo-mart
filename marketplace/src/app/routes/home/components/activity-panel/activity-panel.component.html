@@ -91,15 +91,25 @@
     }
 
     @case ('inscriptions') {
-      <!-- The newest first, 3 × 7, pictures only -->
+      <!-- The newest first, 3 × 7, pictures (and texts from outside the collections) only -->
       <div class="inscriptions">
-        @for (item of inscriptionTiles(); track item.txHash + item.hashId) {
-          <a
-            class="inscription"
-            [routerLink]="['/', 'details', item.hashId]"
-            [style.background-color]="imageBackgroundColor(item)">
-            <img [src]="imageUrl(item.sha)" alt="" loading="lazy" />
-          </a>
+        @for (tile of inscriptionTiles(); track tile.item.hashId) {
+          @if (tile.outside) {
+            <a class="inscription" [routerLink]="['/', 'details', tile.item.hashId]">
+              @if (tile.item.text !== undefined) {
+                <pre class="text-item">{{ tile.item.text }}</pre>
+              } @else {
+                <img [src]="outsideImageUrl(tile.item.hashId)" alt="" loading="lazy" />
+              }
+            </a>
+          } @else {
+            <a
+              class="inscription"
+              [routerLink]="['/', 'details', tile.item.hashId]"
+              [style.background-color]="imageBackgroundColor(tile.item)">
+              <img [src]="imageUrl(tile.item.sha)" alt="" loading="lazy" />
+            </a>
+          }
         } @empty {
           <p class="empty">No inscriptions yet.</p>
         }

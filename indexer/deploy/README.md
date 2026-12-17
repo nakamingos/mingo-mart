@@ -49,7 +49,7 @@ fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
 # The code
-git clone --branch development https://github.com/nakamingos/mingoMart.git /opt/mingomart
+git clone --branch development https://github.com/nakamingos/mingo-mart.git /opt/mingomart
 ```
 
 ## 4. Send the settings
@@ -124,7 +124,7 @@ block in the database.
 
    ```bash
    ssh-keygen -t ed25519 -N '' -C mingomart-deploy -f /tmp/mingomart-deploy
-   gh secret set DEPLOY_SSH_KEY --repo nakamingos/mingoMart < /tmp/mingomart-deploy
+   gh secret set DEPLOY_SSH_KEY --repo nakamingos/mingo-mart < /tmp/mingomart-deploy
    cat /tmp/mingomart-deploy.pub     # needed for the next step
    rm /tmp/mingomart-deploy
    ```

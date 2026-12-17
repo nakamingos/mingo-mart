@@ -33,7 +33,7 @@ env:
 
 jobs:
   build:
-    if: github.repository == 'nakamingos/mingoMart'
+    if: github.repository == 'nakamingos/mingo-mart'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -54,7 +54,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
-          labels: org.opencontainers.image.source=https://github.com/nakamingos/mingoMart
+          labels: org.opencontainers.image.source=https://github.com/nakamingos/mingo-mart
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

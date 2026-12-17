@@ -1,0 +1,38 @@
+# Cloudflare Workers hosting
+
+The Worker shares link previews and crawler restrictions with the existing Pages function.
+Static assets bypass the Worker; page requests run it before falling back to the Angular app.
+The old Pages deployment remains independently deployable with `yarn deploy:pages`.
+
+## Git-connected build in the new account
+
+| Setting | Value |
+| --- | --- |
+| Repository | `nakamingos/mingo-mart` |
+| Production branch | `development` |
+| Project name | `mingo-mart` |
+| Root directory | `marketplace` |
+| Build command | `yarn build:workers` |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview` |
+| Build environment variable | `NODE_VERSION=26` |
+
+`wrangler.jsonc` targets the new account explicitly. The build script sets `BUILD_OUT_DIR`
+itself, restores the local development environment file, and removes Pages-only routing files
+from the Workers output. No new runtime secrets or storage bindings are needed.
+`RELAY_URL` is an optional runtime override; by default previews use the existing relay.
+
+## Verify before attaching the domain
+
+Run `yarn test:worker`, `yarn build:workers`, and `yarn wrangler deploy --dry-run`.
+Run `yarn dev:workers` to test the built site locally.
+
+After Cloudflare deploys, test the provided `workers.dev` URL: home, collection and item deep
+links, assets, `?og-preview`, and wallet connectivity. The relay must allow the new origin in
+its CORS configuration before its browser requests will work. Add `https://mingomart.net`
+alongside the existing production origin when preparing the domain cutover, and check the
+wallet provider's domain allowlist. Do not remove the old origin while it is still in use.
+
+Once verified, add `mingomart.net` in the Worker's **Settings > Domains & Routes > Add > Custom
+Domain**. Keep Porkbun's MX/TXT records. Update the site's canonical/social URLs and relay card
+URLs for the new domain before retiring the existing site.

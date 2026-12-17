@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { afterEach, mock, test } from 'node:test';
+import worker from './index.ts';
+
+afterEach(() => mock.restoreAll());
+
+function assets() {
+  return { fetch: mock.fn(async (_request: Request) => new Response('<app-root></app-root>')) };
+}
+
+test('normal collection and wallet visits use the app without fetching a preview', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected external request'); });
+  const ASSETS = assets();
+  for (const path of ['/dickscriptions', '/milk-and-honey', '/mfsnep.eth']) {
+    const request = new Request(`https://mingomart.net${path}`);
+    const response = await worker.fetch(request, { ASSETS });
+    assert.equal(await response.text(), '<app-root></app-root>');
+    assert.equal(ASSETS.fetch.mock.calls.at(-1)?.arguments[0], request);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('collection bots receive the relay card, including legacy collection URLs', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('<title>Collection card</title>'));
+  const ASSETS = assets();
+  for (const path of ['/dickscriptions', '/curated/dickscriptions', '/dickscriptions/market/listings']) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`, {
+      headers: { 'user-agent': 'Discordbot' },
+    }), { ASSETS, RELAY_URL: 'https://preview-relay.example' });
+    assert.equal(fetch.mock.calls.at(-1)?.arguments[0], 'https://preview-relay.example/cards/collection/dickscriptions');
+    assert.equal(await response.text(), '<title>Collection card</title>');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+  }
+  assert.equal(ASSETS.fetch.mock.callCount(), 0);
+});
+
+test('item previews preserve X variants and HEAD responses', async () => {
+  const hash = `0x${'ab'.repeat(32)}`;
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('card'));
+  const response = await worker.fetch(new Request(`https://mingomart.net/details/${hash}`, {
+    method: 'HEAD', headers: { 'user-agent': 'Twitterbot' },
+  }), { ASSETS: assets() });
+  assert.equal(fetch.mock.calls[0].arguments[0], `https://relay.mingomart.nakamingos.io/cards/ethscription/${hash}?for=x`);
+  assert.equal(await response.text(), '');
+});
+
+test('explicit preview requests and WhatsApp/2 use the X chat card', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('card'));
+  for (const request of [
+    new Request('https://mingomart.net/milk-and-honey?og-preview=xchat'),
+    new Request('https://mingomart.net/milk-and-honey', { headers: { 'user-agent': 'WhatsApp/2' } }),
+  ]) {
+    await worker.fetch(request, { ASSETS: assets() });
+    assert.equal(fetch.mock.calls.at(-1)?.arguments[0], 'https://relay.mingomart.nakamingos.io/cards/collection/milk-and-honey?for=xchat');
+  }
+});
+
+test('failed or unavailable relay previews fall back to the app', async () => {
+  for (const result of ['error', '404']) {
+    mock.method(globalThis, 'fetch', async () => {
+      if (result === 'error') throw new Error('Relay offline');
+      return new Response('Not found', { status: 404 });
+    });
+    const response = await worker.fetch(new Request('https://mingomart.net/dickscriptions?og-preview'), { ASSETS: assets() });
+    assert.equal(await response.text(), '<app-root></app-root>');
+    mock.restoreAll();
+  }
+});
+
+test('wallets, malformed paths and POST requests do not request cards', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected external request'); });
+  for (const path of ['/mfsnep.eth', '/%ZZ', '/admin', '/details/not-a-hash']) {
+    await worker.fetch(new Request(`https://mingomart.net${path}?og-preview`), { ASSETS: assets() });
+  }
+  await worker.fetch(new Request('https://mingomart.net/dickscriptions?og-preview', { method: 'POST' }), { ASSETS: assets() });
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('restricted crawlers cannot load filtered pages or wallets', async () => {
+  const ASSETS = assets();
+  for (const path of ['/dickscriptions?trait=Artist', '/mfsnep.eth', '/dickscriptions/market/listings']) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`, {
+      headers: { 'user-agent': 'Reflectionbot' },
+    }), { ASSETS });
+    assert.equal(response.status, 403);
+  }
+  assert.equal(ASSETS.fetch.mock.callCount(), 0);
+});
+
+test('restricted crawlers may read collection pages and verified collection items', async () => {
+  const hash = `0x${'cd'.repeat(32)}`;
+  mock.method(globalThis, 'fetch', async () => Response.json([{ hashId: hash }]));
+  for (const path of ['/', '/dickscriptions', `/details/${hash}`]) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`, {
+      headers: { 'user-agent': 'Reflectionbot' },
+    }), { ASSETS: assets() });
+    assert.equal(response.status, 200);
+  }
+});

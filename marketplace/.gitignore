@@ -66,3 +66,8 @@ src/environments/environment.dev-*.ts
 
 # Vite
 .vite/
+
+# Cloudflare local cache and development secrets
+/.wrangler/
+.dev.vars
+.dev.vars.*

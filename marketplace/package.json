@@ -18,7 +18,11 @@
     "run-built": "http-server-spa dist/mingo-mart index.html 8000",
     "translate": "ng extract-i18n --output-path src/locale",
     "translate:json": "ng extract-i18n --output-path src/locale --format=json",
-    "deploy:pages": "./scripts/deploy-pages.sh"
+    "deploy:pages": "./scripts/deploy-pages.sh",
+    "build:workers": "bash ./scripts/build-workers.sh",
+    "dev:workers": "wrangler dev",
+    "deploy:workers": "yarn build:workers && wrangler deploy",
+    "test:worker": "node worker/index.test.ts"
   },
   "private": true,
   "dependencies": {

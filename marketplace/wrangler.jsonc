@@ -8,6 +8,7 @@
   "workers_dev": true,
   "routes": [
     { "pattern": "mingomart.net", "custom_domain": true },
+    { "pattern": "www.mingomart.net", "custom_domain": true },
     { "pattern": "mingomart.nakamingos.io", "custom_domain": true }
   ],
   "preview_urls": true,

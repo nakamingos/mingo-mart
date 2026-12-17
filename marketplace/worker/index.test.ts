@@ -4,6 +4,18 @@ import worker from './index.ts';
 
 afterEach(() => mock.restoreAll());
 
+test('www page requests redirect to HTTPS on the primary domain with paths and queries intact', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected external request'); });
+  const ASSETS = assets();
+  for (const path of ['/', '/dickscriptions?og-preview=x', '/milk-and-honey/market/listings?sort=price']) {
+    const response = await worker.fetch(new Request(`https://www.mingomart.net${path}`), { ASSETS });
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('location'), `https://mingomart.net${path}`);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(ASSETS.fetch.mock.callCount(), 0);
+});
+
 function assets() {
   return { fetch: mock.fn(async (_request: Request) => new Response('<app-root></app-root>')) };
 }

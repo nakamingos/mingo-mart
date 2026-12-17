@@ -36,5 +36,7 @@ Check the wallet provider's domain allowlist if wallet connections are rejected.
 
 `mingomart.net` is the primary production custom domain; `mingomart.nakamingos.io` is an alias
 on the same Worker in the new account. Both are managed by `routes` in `wrangler.jsonc`.
+`www.mingomart.net` also connects to this Worker and redirects page requests to the primary
+domain, preserving paths and query parameters. Static files remain available through assets.
 The mainnet page's social tags and the relay's share-card/notification URLs
 use this domain. Keep Porkbun's MX/TXT records and the old site until the cutover is verified.

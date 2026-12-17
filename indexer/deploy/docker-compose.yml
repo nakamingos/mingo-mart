@@ -17,6 +17,8 @@ services:
       PORT: "3003"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      # Public frontend origins during the Workers/domain migration. Overrides .env.server.
+      ALLOWED_ORIGINS: "https://mingomart.nakamingos.io,https://mingo-mart.snepsid.workers.dev,https://mingomart.net"
     depends_on:
       - redis
     volumes:

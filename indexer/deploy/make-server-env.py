@@ -7,8 +7,8 @@ Build deploy/.env.server (the relay server's settings) from this machine's index
 
 Reads .env (feature flags, production Supabase) and .env.mainnet (chain, RPCs, keys). Writes plain
 KEY=value lines without quotes, because Docker's env_file keeps quote characters. Points the
-indexer at the production database (SUPABASE_*_PROD) and only allows the live site as a browser
-origin. Prints key names only, never values. The output is gitignored (.env*): copy it to the
+indexer at the production database (SUPABASE_*_PROD) and allows the production frontend origins.
+Prints key names only, never values. The output is gitignored (.env*): copy it to the
 server, never commit it.
 """
 import argparse
@@ -19,7 +19,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEXER = os.path.dirname(HERE)
 
-SITE_ORIGIN = 'https://mingomart.nakamingos.io'
+SITE_ORIGINS = ','.join([
+    'https://mingomart.nakamingos.io',
+    'https://mingo-mart.snepsid.workers.dev',
+    'https://mingomart.net',
+])
 FEATURES = ['QUEUE', 'BRIDGE', 'DISCORD', 'TWITTER', 'TX_POOL', 'MINT', 'TELEGRAM']
 # Set by docker-compose.yml, or rebuilt below; not copied from local files
 SKIP = {'NODE_ENV', 'NETWORK', 'PORT', 'REDIS_HOST', 'REDIS_PORT', 'ALLOWED_ORIGINS',
@@ -69,7 +73,7 @@ def main():
     # The indexer requires the non-prod names too; in production it uses the *_PROD ones.
     out.update({'SUPABASE_URL_PROD': url, 'SUPABASE_SERVICE_ROLE_PROD': role,
                 'SUPABASE_URL': url, 'SUPABASE_SERVICE_ROLE': role,
-                'ALLOWED_ORIGINS': SITE_ORIGIN})
+                'ALLOWED_ORIGINS': SITE_ORIGINS})
     out.update(SERVER_ONLY)
 
     bad = [k for k, v in out.items() if '\n' in v]

@@ -9,7 +9,7 @@ import { TxPoolService, TxPoolState } from './tx-pool.service';
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.ALLOWED_ORIGINS,
+    origin: process.env.ALLOWED_ORIGINS?.split(',').map(origin => origin.trim()) || [],
     methods: ['GET']
   },
 })

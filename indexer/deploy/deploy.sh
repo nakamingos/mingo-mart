@@ -14,8 +14,9 @@ main() {
   docker compose pull --quiet indexer
   docker compose up -d
 
-  # Pick up Caddyfile changes. Caddy rejects a broken Caddyfile and keeps the old one running.
-  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile \
+  # Git can replace the host file's inode, leaving a single-file bind mount on the old copy.
+  # Read the checked-out file over stdin. Caddy keeps the old config if the new one is invalid.
+  docker compose exec -T caddy caddy reload --config - --adapter caddyfile < Caddyfile \
     || echo "Caddy reload failed; it is still running the previous Caddyfile"
 
   # Drop the image that was just replaced

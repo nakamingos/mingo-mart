@@ -32,6 +32,7 @@ links, assets, `?og-preview`, and wallet connectivity. The production relay allo
 Worker's address and `https://mingomart.net`, alongside the existing production origin.
 Check the wallet provider's domain allowlist if wallet connections are rejected.
 
-`mingomart.net` is the production custom domain, managed by the `routes` entry in
-`wrangler.jsonc`. The mainnet page's social tags and the relay's share-card/notification URLs
+`mingomart.net` is the primary production custom domain; `mingomart.nakamingos.io` is an alias
+on the same Worker in the new account. Both are managed by `routes` in `wrangler.jsonc`.
+The mainnet page's social tags and the relay's share-card/notification URLs
 use this domain. Keep Porkbun's MX/TXT records and the old site until the cutover is verified.

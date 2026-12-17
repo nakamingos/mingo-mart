@@ -22,10 +22,11 @@
       a {
         padding: 0 1rem;
 
+        // 24px pixel art at exactly 24px
         .social-icon {
           display: block;
-          width: 2.4rem;
-          height: 2.4rem;
+          width: 24px;
+          height: 24px;
 
           background-color: rgba(var(--text-color), .65);
           mask-position: center;
@@ -37,13 +38,13 @@
         }
 
         .x-icon {
-          mask-image: url('/x-pixel-logo.svg');
-          -webkit-mask-image: url('/x-pixel-logo.svg');
+          mask-image: url('/x-logo.svg');
+          -webkit-mask-image: url('/x-logo.svg');
         }
 
         .github-icon {
-          mask-image: url('/github-pixel-logo.svg');
-          -webkit-mask-image: url('/github-pixel-logo.svg');
+          mask-image: url('/github.svg');
+          -webkit-mask-image: url('/github.svg');
         }
 
         &:active {

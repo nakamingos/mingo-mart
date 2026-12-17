@@ -29,6 +29,7 @@ import { SaleCardsComponent } from './components/sale-cards/sale-cards.component
 import { CollectionPopupService } from './components/collection-popup/collection-popup.service';
 import { CollectionPopupComponent } from './components/collection-popup/collection-popup.component';
 import { FloatingComponent } from './components/floating/floating.component';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 /** A collection with its home page numbers */
 export interface HomeRow {
@@ -47,7 +48,7 @@ const REFRESH_MS = 60_000;
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [
+  imports: [TooltipDirective, 
     // For Live's filter, hidden for now (see the template)
     // FormsModule,
     // NgSelectModule,

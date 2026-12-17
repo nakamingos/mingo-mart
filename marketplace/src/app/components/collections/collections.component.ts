@@ -37,6 +37,12 @@ export class CollectionsComponent {
 
   SortOption = SortOption;
 
+  /** One column for each preview, up to the ten a row holds (none yet: ten loading placeholders) */
+  previewColumns(previews?: unknown[] | null): number {
+    const count = previews?.length ?? 0;
+    return count ? Math.min(count, 10) : 10;
+  }
+
   imageBackgroundColor(collection: { defaultBackground?: string | null }): string | null {
     return normalizeDefaultBackground(collection.defaultBackground);
   }

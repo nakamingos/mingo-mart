@@ -1,5 +1,47 @@
+@let current = collection();
+
 <div class="stats-bar">
-  <h2 class="name">{{ collection()?.name }}</h2>
+  <div class="name-wrapper">
+    <h2 class="name">{{ current?.name }}</h2>
+
+    @if (current) {
+      <div class="links">
+        @if (current.description) {
+          <button
+            type="button"
+            class="link info"
+            [attr.aria-expanded]="infoOpen()"
+            aria-label="Collection info"
+            appTooltip="Collection Info"
+            (click)="toggleInfo($event)">
+            <span class="icon" style="--icon: url(/info.svg)"></span>
+          </button>
+        }
+        <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
+
+        <!-- Over the links (it has them too) -->
+        @if (infoOpen()) {
+          <div class="info-card" role="dialog" [attr.aria-label]="'About ' + current.name" (click)="$event.stopPropagation()">
+            <button type="button" class="close" aria-label="Close" (click)="infoOpen.set(false)">
+              <svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><g fill-rule="evenodd"><path d="m6 6h3v3h-3z"/><path d="m3 3h3v3h-3z"/><path d="m3 9h3v3h-3z"/><path d="m0 0h3v3h-3z"/><path d="m0 12h3v3h-3z"/><path d="m12 3h-3v3h3z"/><path d="m12 9h-3v3h3z"/><path d="m15 0h-3v3h3z"/><path d="m15 12h-3v3h3z"/></g></svg>
+            </button>
+
+            <div class="info-header">
+              <img [src]="current.image" [style.background-color]="imageBackground()" [alt]="current.name" />
+              <div class="info-title">
+                <h3>{{ current.name }}</h3>
+                <div class="links">
+                  <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
+                </div>
+              </div>
+            </div>
+
+            <p class="description">{{ current.description }}</p>
+          </div>
+        }
+      </div>
+    }
+  </div>
 
   @if (items().length) {
     <dl class="stats">
@@ -12,3 +54,22 @@
     </dl>
   }
 </div>
+
+<!-- Website, X and Discord, each only when the collection has one -->
+<ng-template #linkIcons let-c>
+  @if (c.website) {
+    <a class="link" [href]="c.website" target="_blank" rel="noopener" aria-label="Website" appTooltip="Website">
+      <span class="icon" style="--icon: url(/external.svg)"></span>
+    </a>
+  }
+  @if (xUrl(c.twitter); as x) {
+    <a class="link" [href]="x" target="_blank" rel="noopener" aria-label="Twitter" appTooltip="Twitter">
+      <span class="icon" style="--icon: url(/x-logo.svg)"></span>
+    </a>
+  }
+  @if (c.discord) {
+    <a class="link" [href]="c.discord" target="_blank" rel="noopener" aria-label="Discord" appTooltip="Discord">
+      <span class="icon" style="--icon: url(/discord-logo.svg)"></span>
+    </a>
+  }
+</ng-template>

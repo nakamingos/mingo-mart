@@ -16,6 +16,11 @@
   display: none;
 }
 
+// Holds the label for a button that can be disabled
+.tip {
+  display: flex;
+}
+
 @media (max-width: $mobile) {
   .wide { display: none; }
   .narrow { display: flex; }

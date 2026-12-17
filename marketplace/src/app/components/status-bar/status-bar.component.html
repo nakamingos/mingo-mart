@@ -13,7 +13,7 @@
   <div
     class="blocks-wrapper"
     [class.active]="logsActive$ | async"
-    [title]="(blocks[0] - blocks[1]) ? (blocks[0] - blocks[1]) + ' blocks behind' : 'synced'"
+    [appTooltip]="(blocks[0] - blocks[1]) ? (blocks[0] - blocks[1]) + ' blocks behind' : 'synced'"
     (click)="expandCollapse()">
 
     <div class="indexer">

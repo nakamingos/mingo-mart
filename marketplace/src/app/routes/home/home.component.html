@@ -14,14 +14,14 @@
             type="button"
             [class.active]="view() === 'list'"
             [attr.aria-pressed]="view() === 'list'"
-            title="Collections"
+            appTooltip="Collections"
             aria-label="Collections"
             (click)="view.set('list')">
             <i class="icon" style="--icon: url(/buttons/table_7px.bmp)"></i>
           </button>
 
           @if (showDrafts) {
-            <button type="button" class="draft" title="Favourite collections (draft)" aria-label="Favourite collections">
+            <button type="button" class="draft" appTooltip="Favourite collections (draft)" aria-label="Favourite collections">
               <i class="icon" style="--icon: url(/buttons/heart_7px.svg)"></i>
             </button>
           }
@@ -30,14 +30,14 @@
             type="button"
             [class.active]="view() === 'heatmap'"
             [attr.aria-pressed]="view() === 'heatmap'"
-            title="Heatmap"
+            appTooltip="Heatmap"
             aria-label="Heatmap"
             (click)="view.set('heatmap')">
             <i class="icon" style="--icon: url(/buttons/mosaic_7px.bmp)"></i>
           </button>
 
           @if (showDrafts) {
-            <button type="button" class="draft" title="Bids (draft)" aria-label="Bids">
+            <button type="button" class="draft" appTooltip="Bids (draft)" aria-label="Bids">
               <i class="icon" style="--icon: url(/buttons/gavel_7px.svg)"></i>
             </button>
           }

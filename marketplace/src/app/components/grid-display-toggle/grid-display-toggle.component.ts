@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { GridDisplay } from '@/models/view-types';
 import { GridDisplayService, gridDisplaysFor } from '@/services/grid-display.service';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 /**
  * The market toolbar's layout, details and price buttons (icons: public/buttons, 7×7 BMPs). On
@@ -10,6 +11,7 @@ import { GridDisplayService, gridDisplaysFor } from '@/services/grid-display.ser
 @Component({
   selector: 'app-grid-display-toggle',
   standalone: true,
+  imports: [TooltipDirective],
   templateUrl: './grid-display-toggle.component.html',
   styleUrls: ['./grid-display-toggle.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

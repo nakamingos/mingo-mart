@@ -37,3 +37,15 @@
     }
   }
 }
+
+// Hover labels (TooltipDirective), in place of the browser's title tooltips: black, pixel font
+.tippy-box[data-theme="tooltip"] {
+  background-color: rgba(var(--black), 1);
+
+  .tippy-content {
+    padding: .6rem .8rem;
+    line-height: 1;
+    color: rgba(var(--white), 1);
+    box-shadow: none;
+  }
+}

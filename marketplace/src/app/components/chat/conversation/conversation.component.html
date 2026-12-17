@@ -37,7 +37,7 @@
           <div class="message-inner">
             <div
               class="timestamp"
-              [title]="message.timestamp | date : 'medium'">
+              [appTooltip]="message.timestamp | date : 'medium'">
 
               {{ message.timestamp | timeago : true }}
             </div>

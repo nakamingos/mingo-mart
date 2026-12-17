@@ -46,15 +46,15 @@
               @if (activityWord(sale); as word) {
                 <span class="word">{{ word }}</span>
                 @if (activityWallet(sale); as who) {
-                  <a [routerLink]="['/', who]" [title]="who">{{ wallet(who) }}</a>
+                  <a [routerLink]="['/', who]">{{ wallet(who) }}</a>
                 }
               } @else {
                 @if (sale.from) {
-                  <a [routerLink]="['/', sale.from]" [title]="sale.from">{{ wallet(sale.from) }}</a>
+                  <a [routerLink]="['/', sale.from]">{{ wallet(sale.from) }}</a>
                 }
                 <span class="arrow">»</span>
                 @if (sale.to) {
-                  <a [routerLink]="['/', sale.to]" [title]="sale.to">{{ wallet(sale.to) }}</a>
+                  <a [routerLink]="['/', sale.to]">{{ wallet(sale.to) }}</a>
                 }
               }
             </span>
@@ -91,13 +91,12 @@
     }
 
     @case ('inscriptions') {
-      <!-- The newest first, 3 × 7, pictures only (the name and when on hover) -->
+      <!-- The newest first, 3 × 7, pictures only -->
       <div class="inscriptions">
         @for (item of inscriptionTiles(); track item.txHash + item.hashId) {
           <a
             class="inscription"
             [routerLink]="['/', 'details', item.hashId]"
-            [title]="itemName(item) + ' · ' + ago(item.blockTimestamp)"
             [style.background-color]="imageBackgroundColor(item)">
             <img [src]="imageUrl(item.sha)" alt="" loading="lazy" />
           </a>

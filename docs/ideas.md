@@ -102,30 +102,6 @@ specials. The database cost hardly changes (the top sales come from the index ei
   arrow buttons at the ends would help both rows.
 - Keep hiding it below 10 sales; show up to 25 above that. Maybe call it "Top 25 Sales".
 
-## Move the site to mingomart.net
-
-The user bought mingomart.net (registered at Porkbun, still on Porkbun's nameservers). The plan:
-mingomart.net becomes the site's address, and mingomart.nakamingos.io and www.mingomart.net
-redirect there (301, same path and query). The relay stays at relay.mingomart.nakamingos.io.
-
-**Ready:** the code changes are saved in `supabase/remote_backup/2026-12-14-mingomart-net-domain.patch`
-(git-ignored; apply with `git apply`). They add the redirect to the Pages function, point the
-preview tags, share cards and bot links at mingomart.net, and let the relay accept the new and old
-addresses (built in, so no `.env.server` copy is needed). The indexer tests pass with them. Push only
-once https://mingomart.net serves the site, or the redirect sends everyone to a dead address.
-
-**Blocked:** the Cloudflare account owes eight $25 invoices (a Pro plan, Jun 2024 to Mar 2025,
-never paid), so it can't add anything, and Cloudflare won't void them. mingomart.net sits there as
-a pending domain, which does nothing and should expire by itself. Either:
-- pay the $200, then: switch Porkbun to Cloudflare's nameservers, add mingomart.net and www as
-  custom domains on the mingomart Pages project, push; or
-- add mingomart.net to a new Cloudflare account with a new Pages project from the same repo (same
-  build settings; production branch development, root `marketplace`, output `dist/pages`,
-  `BUILD_OUT_DIR=dist/pages yarn build:mainnet`, NODE_VERSION=26, SKIP_DEPENDENCY_INSTALL=1, watch
-  `marketplace/*`). The old project keeps serving the old address, and the redirect in the code
-  sends it on. Builds run twice per push; previews there aren't behind Access.
-- If Reown limits which domains can connect wallets, add mingomart.net there.
-
 ## Floor change on the home page
 
 The home page's collections table has a second line under each floor, and its heatmap a

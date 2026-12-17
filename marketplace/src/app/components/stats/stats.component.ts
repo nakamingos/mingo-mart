@@ -1,4 +1,4 @@
-import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, effect, input, signal, untracked, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
@@ -9,6 +9,8 @@ import { Collection } from '@/models/data.state';
 import { MarketItem } from '@/models/db';
 
 import { DataService } from '@/services/data.service';
+import { normalizeDefaultBackground } from '@/constants/background-color';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 interface Stat {
   label: string;
@@ -19,12 +21,14 @@ interface Stat {
  * The collection's name, then a row of numbers on the right: floor price, volume (24 hours, 7 days,
  * 30 days, all time), how many are listed, and owners, each only when it has something to show.
  * Floor and listed come from the page's own listings; the rest from fetch_collection_stats.
+ * Beside the name: the collection's links (website, X, Discord), and an info button that opens a
+ * card with its description.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   selector: 'app-stats',
-  imports: [CommonModule],
+  imports: [TooltipDirective, CommonModule],
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss']
 })
@@ -81,7 +85,41 @@ export class StatsComponent {
     return items;
   });
 
-  constructor(private dataSvc: DataService) {}
+  /** The info card */
+  infoOpen = signal(false);
+
+  private slug = computed(() => this.collection()?.slug);
+
+  imageBackground = computed(() => normalizeDefaultBackground(this.collection()?.defaultBackground));
+
+  constructor(private dataSvc: DataService) {
+    // Another collection: the card closes
+    effect(() => {
+      this.slug();
+      untracked(() => this.infoOpen.set(false));
+    });
+  }
+
+  toggleInfo(event: Event): void {
+    // Or the document click below would close it again
+    event.stopPropagation();
+    this.infoOpen.update((open) => !open);
+  }
+
+  /** A click anywhere else, or Escape, closes the card */
+  @HostListener('document:click')
+  @HostListener('document:keydown.escape')
+  closeInfo(): void {
+    if (this.infoOpen()) this.infoOpen.set(false);
+  }
+
+  /** The X link: a handle ("nakamingos", "@nakamingos") or a full address */
+  xUrl(twitter?: string | null): string | null {
+    const value = twitter?.trim();
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    return `https://x.com/${value.replace(/^@/, '')}`;
+  }
 }
 
 /** "Ξ68.3", "Ξ0.0042", "Ξ1,208" */

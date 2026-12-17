@@ -19,11 +19,12 @@ import { selectLogsActive } from '@/state/indexer-logs/indexer-logs.selectors';
 import { selectChat, selectUnreadCount } from '@/state/chat/chat.selectors';
 
 import { environment } from '@environments/environment';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 @Component({
   selector: 'app-status-bar',
   standalone: true,
-  imports: [
+  imports: [TooltipDirective, 
     AsyncPipe,
     DecimalPipe,
     NgTemplateOutlet,

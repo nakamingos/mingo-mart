@@ -8,11 +8,12 @@ import { MarketItem } from '@/models/db';
 import { DecodedData } from '@/models/ethscriptions';
 
 import { EthscriptionService } from '@/services/ethscription.service';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 @Component({
   selector: 'app-market-item-billboard',
   standalone: true,
-  imports: [
+  imports: [TooltipDirective, 
     LazyImageModule,
     RouterModule
 ],

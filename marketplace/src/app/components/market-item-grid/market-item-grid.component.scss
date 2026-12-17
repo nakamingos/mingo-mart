@@ -263,8 +263,11 @@
     grid-template-columns: repeat(var(--fit-columns, 22), calc(100% / var(--fit-columns, 22)));
   }
 
+  // Ten to a row; fewer (a small collection) keep their size and spread out, with the same space
+  // at each end as between them
   &.preview {
-    grid-template-columns: repeat(10, calc(100% / 10));
+    grid-template-columns: repeat(var(--preview-columns, 10), calc(100% / 10));
+    justify-content: space-evenly;
 
     .item {
       .image-wrapper {

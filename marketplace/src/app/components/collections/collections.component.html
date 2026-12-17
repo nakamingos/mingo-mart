@@ -20,6 +20,7 @@
       </a>
 
       <app-market-item-grid
+        [style.--preview-columns]="previewColumns(collection.previews)"
         [marketItemData]="collection.previews || []"
         [viewType]="'preview'"
         [limit]="10"

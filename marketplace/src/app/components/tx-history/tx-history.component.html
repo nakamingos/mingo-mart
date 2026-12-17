@@ -87,7 +87,7 @@
                     [href]="txUrl(event)"
                     target="_blank"
                     class="tx-link"
-                    [title]="event.blockTimestamp | date">
+                    [appTooltip]="event.blockTimestamp | date">
 
                     {{ event.blockTimestamp | timeago }}
                   </a>

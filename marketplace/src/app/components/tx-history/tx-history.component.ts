@@ -22,6 +22,7 @@ import { Event, MarketItem } from '@/models/db';
 import { getOpenSeaItemUrl } from '@/constants/event-venues';
 
 import { environment } from '@environments/environment';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 type EventLabels = {
   [type in EventType]: string;
@@ -29,7 +30,7 @@ type EventLabels = {
 
 @Component({
   standalone: true,
-  imports: [
+  imports: [TooltipDirective, 
     CommonModule,
     RouterModule,
     TimeagoModule,

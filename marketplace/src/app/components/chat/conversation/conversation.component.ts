@@ -21,11 +21,12 @@ import { selectWalletAddress } from '@/state/app/app-state.selectors';
 import { NormalizedConversationWithMessages } from '@/models/chat';
 import { selectActiveCollection } from '@/state/data/data-state.selectors';
 import { RouterLink } from '@angular/router';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 @Component({
   selector: 'app-conversation',
   standalone: true,
-  imports: [
+  imports: [TooltipDirective, 
     AsyncPipe,
     DatePipe,
     NgTemplateOutlet,

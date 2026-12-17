@@ -9,25 +9,156 @@
 .stats-bar {
   // The full width, like Recent Activity under it: the name at the left edge, the numbers at the right
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 2rem 4rem;
   padding: 0 3rem 4rem;
+
+  // The name's line: the numbers line up with it, not with the links under it. Whole pixels, so
+  // the icons centred on it land on the pixel grid.
+  --name-line: 4.8rem;
+
+  // The name, then its links, with the info card opening under them. The numbers get their row
+  // first: the name takes what's left, and its links drop under it when they don't fit beside it.
+  // The numbers wrap only when even the name alone doesn't fit beside them.
+  .name-wrapper {
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+  }
+
+  .links {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+
+  // The icons are one-colour pixel art used as masks, so they take the text colour. 24px pixel art,
+  // shown at exactly 24px (in px, so a different browser text size can't blur them)
+  .link {
+    display: block;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: rgba(var(--text-color), 1);
+
+    .icon {
+      display: block;
+      width: 24px;
+      height: 24px;
+      background-color: currentColor;
+      mask: var(--icon) center / contain no-repeat;
+      image-rendering: pixelated;
+    }
+  }
+
+  // Like the auction cards
+  .info-card {
+    position: absolute;
+    z-index: 10;
+    top: 0;
+    left: 0;
+    width: 44rem;
+    max-width: calc(100vw - 4rem);
+    padding: 2rem;
+
+    font-family: var(--secondary-font-stack);
+    text-transform: uppercase;
+    color: rgba(var(--white), 1);
+
+    background-color: rgba(var(--bid-color), 1);
+    box-shadow: .5rem .5rem 0 0 rgba(var(--transferred-color), 1);
+
+    // Like the auction cards' arrows
+    .close {
+      position: absolute;
+      top: -1rem;
+      right: -.2rem;
+      display: flex;
+      padding: .5rem;
+      margin: 0;
+      border: none;
+      cursor: pointer;
+      background-color: rgba(var(--header-text), 1);
+
+      svg {
+        width: 1.25rem;
+        height: 1.25rem;
+
+        path {
+          fill: rgba(var(--header-highlight), 1);
+        }
+      }
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      gap: 1.6rem;
+      padding-bottom: 1.6rem;
+      border-bottom: 2px solid rgba(var(--white), .1);
+
+      img {
+        flex: 0 0 auto;
+        width: 8rem;
+        height: 8rem;
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+    }
+
+    .info-title {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      min-width: 0;
+
+      h3 {
+        margin: 0;
+        font-size: 1.4rem;
+        font-weight: 400;
+        overflow-wrap: anywhere;
+      }
+
+      .link {
+        color: rgba(var(--white), 1);
+      }
+    }
+
+    .description {
+      margin: 1.6rem 0 0;
+      font-size: 1.2rem;
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+  }
 
   // The page's title: a step up from the sections' headings (2.4rem)
   .name {
     margin: 0;
     font-size: 3.6rem;
+    line-height: var(--name-line);
+    white-space: nowrap;
 
     @media (max-width: $mobile) {
       font-size: 3rem;
+      line-height: 3.6rem;
     }
   }
 
+  // A single row is centred on the name's line; more rows hang below it
   .stats {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
+    align-content: center;
+    min-height: var(--name-line);
     gap: 2rem 4rem;
     margin: 0;
     text-align: right;
@@ -61,7 +192,21 @@
     align-items: stretch;
     padding: 0 2rem 3rem;
 
+    .name-wrapper {
+      flex: none;
+    }
+
+    .name {
+      white-space: normal;
+    }
+
+    .info-card {
+      width: calc(100vw - 4rem);
+      max-width: none;
+    }
+
     .stats {
+      min-height: 0;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 1.6rem 1rem;

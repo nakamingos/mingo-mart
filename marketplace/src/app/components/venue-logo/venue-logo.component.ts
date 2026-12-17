@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
 import { EventVenue } from '@/models/global-state';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 import { getEventVenueLabel, getEventVenueLogo, getVenueLogoWithMingoMart } from '@/constants/event-venues';
 
 /**
@@ -16,8 +17,8 @@ import { getEventVenueLabel, getEventVenueLogo, getVenueLogoWithMingoMart } from
     '[style.background-image]': 'backgroundImage()',
     '[attr.role]': 'logo() ? "img" : null',
     '[attr.aria-label]': 'label()',
-    '[attr.title]': 'label()',
   },
+  hostDirectives: [TooltipDirective],
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./venue-logo.component.scss'],
 })
@@ -30,4 +31,9 @@ export class VenueLogoComponent {
   logo = computed(() => this.withMingoMart() ? getVenueLogoWithMingoMart(this.venue()) : getEventVenueLogo(this.venue()));
   label = computed(() => this.logo() ? getEventVenueLabel(this.venue()) : null);
   backgroundImage = computed(() => this.logo() ? `url("${this.logo()}")` : null);
+
+  constructor() {
+    const tooltip = inject(TooltipDirective);
+    effect(() => tooltip.setText(this.label()));
+  }
 }

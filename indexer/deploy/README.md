@@ -1,7 +1,8 @@
 # Running the relay on DigitalOcean
 
 The relay is the indexer plus Redis, with Caddy in front of it for HTTPS. It serves
-`https://relay.mingomart.nakamingos.io`. All three run with Docker Compose on one droplet,
+`https://relay.mingomart.net`, with `https://relay.mingomart.nakamingos.io` kept as a compatibility
+alias. All three run with Docker Compose on one droplet,
 which is DigitalOcean's name for a virtual server.
 
 Run only one mainnet indexer against the production database at a time. Don't run
@@ -22,16 +23,15 @@ Note the droplet's public IPv4 address.
 
 ## 2. Point the relay hostname at it
 
-In Cloudflare, open **nakamingos.io → DNS → Add record**:
+In Cloudflare, open **mingomart.net → DNS → Add record**:
 
 - **Type:** A
-- **Name:** `relay.mingomart`
+- **Name:** `relay`
 - **IPv4 address:** the droplet's IP
 - **Proxy status:** DNS only (grey cloud)
 
-The record must be **DNS only**. Caddy gets the HTTPS certificate itself. Cloudflare's free
-certificate doesn't cover a second-level name like `relay.mingomart.nakamingos.io`, so a proxied
-(orange) record would break HTTPS.
+Keep the existing `relay.mingomart` record in the `nakamingos.io` zone pointing to the same IP.
+Both records use **DNS only** so Caddy serves HTTPS directly and manages its certificates.
 
 ## 3. Set up the server (once)
 
@@ -85,7 +85,7 @@ which that RPC no longer keeps receipts for, come from `RPC_URL_BACKUP_L1`.
 To check it from anywhere:
 
 ```bash
-curl "https://relay.mingomart.nakamingos.io/socket.io/?EIO=4&transport=polling"
+curl "https://relay.mingomart.net/socket.io/?EIO=4&transport=polling"
 # → 0{"sid":...}
 ```
 

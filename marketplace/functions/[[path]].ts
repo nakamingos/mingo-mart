@@ -20,7 +20,7 @@ interface Context {
   next: () => Promise<Response>;
 }
 
-const RELAY_URL = 'https://relay.mingomart.nakamingos.io';
+const RELAY_URL = 'https://relay.mingomart.net';
 
 /** Bots usually give up after a few seconds; the site's generic tags are better than nothing */
 const RELAY_TIMEOUT_MS = 6000;

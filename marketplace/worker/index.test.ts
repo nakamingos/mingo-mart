@@ -40,7 +40,7 @@ test('item previews preserve X variants and HEAD responses', async () => {
   const response = await worker.fetch(new Request(`https://mingomart.net/details/${hash}`, {
     method: 'HEAD', headers: { 'user-agent': 'Twitterbot' },
   }), { ASSETS: assets() });
-  assert.equal(fetch.mock.calls[0].arguments[0], `https://relay.mingomart.nakamingos.io/cards/ethscription/${hash}?for=x`);
+  assert.equal(fetch.mock.calls[0].arguments[0], `https://relay.mingomart.net/cards/ethscription/${hash}?for=x`);
   assert.equal(await response.text(), '');
 });
 
@@ -51,7 +51,7 @@ test('explicit preview requests and WhatsApp/2 use the X chat card', async () =>
     new Request('https://mingomart.net/milk-and-honey', { headers: { 'user-agent': 'WhatsApp/2' } }),
   ]) {
     await worker.fetch(request, { ASSETS: assets() });
-    assert.equal(fetch.mock.calls.at(-1)?.arguments[0], 'https://relay.mingomart.nakamingos.io/cards/collection/milk-and-honey?for=xchat');
+    assert.equal(fetch.mock.calls.at(-1)?.arguments[0], 'https://relay.mingomart.net/cards/collection/milk-and-honey?for=xchat');
   }
 });
 

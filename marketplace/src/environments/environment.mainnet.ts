@@ -22,7 +22,7 @@ export const environment: Environment = {
   bridgeAddressL2: '0x26e8fD77346b4B006C5Df61f9706581933560F12'.toLowerCase(),
   auctionHouseAddress: '0xDd5E5766c65b6446e5C58c617E53a6e9906682D4'.toLowerCase(),
 
-  relayUrl: 'https://relay.mingomart.nakamingos.io',
+  relayUrl: 'https://relay.mingomart.net',
   staticUrl: 'https://oafirqjkcmgmjononxiy.supabase.co/storage/v1/object/public',
 
   supabaseUrl: 'https://oafirqjkcmgmjononxiy.supabase.co',

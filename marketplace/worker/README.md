@@ -20,7 +20,9 @@ The old Pages deployment remains independently deployable with `yarn deploy:page
 `wrangler.jsonc` targets the new account explicitly. The build script sets `BUILD_OUT_DIR`
 itself, restores the local development environment file, and removes Pages-only routing files
 from the Workers output. No new runtime secrets or storage bindings are needed.
-`RELAY_URL` is an optional runtime override; by default previews use the existing relay.
+`RELAY_URL` is an optional runtime override; previews and the mainnet app use
+`https://relay.mingomart.net` by default. The server also accepts the previous
+`https://relay.mingomart.nakamingos.io` hostname for existing clients.
 
 ## Verify before attaching the domain
 

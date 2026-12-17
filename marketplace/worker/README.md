@@ -28,11 +28,10 @@ Run `yarn test:worker`, `yarn build:workers`, and `yarn wrangler deploy --dry-ru
 Run `yarn dev:workers` to test the built site locally.
 
 After Cloudflare deploys, test the provided `workers.dev` URL: home, collection and item deep
-links, assets, `?og-preview`, and wallet connectivity. The relay must allow the new origin in
-its CORS configuration before its browser requests will work. Add `https://mingomart.net`
-alongside the existing production origin when preparing the domain cutover, and check the
-wallet provider's domain allowlist. Do not remove the old origin while it is still in use.
+links, assets, `?og-preview`, and wallet connectivity. The production relay allows both this
+Worker's address and `https://mingomart.net`, alongside the existing production origin.
+Check the wallet provider's domain allowlist if wallet connections are rejected.
 
-Once verified, add `mingomart.net` in the Worker's **Settings > Domains & Routes > Add > Custom
-Domain**. Keep Porkbun's MX/TXT records. Update the site's canonical/social URLs and relay card
-URLs for the new domain before retiring the existing site.
+`mingomart.net` is the production custom domain, managed by the `routes` entry in
+`wrangler.jsonc`. The mainnet page's social tags and the relay's share-card/notification URLs
+use this domain. Keep Porkbun's MX/TXT records and the old site until the cutover is verified.

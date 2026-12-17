@@ -4,7 +4,7 @@
  * network env has been loaded.
  */
 const SITE_URLS: Record<number, string> = {
-  1: 'https://mingomart.nakamingos.io',
+  1: 'https://mingomart.net',
   11155111: 'https://sepolia.mingomart.nakamingos.io',
 };
 

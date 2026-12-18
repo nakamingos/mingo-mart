@@ -76,6 +76,59 @@ const metadata = {
   icons: [`${appUrl}/favicon.ico`]
 };
 
+// Wallets by their ID in Reown's wallet list (WalletConnect explorer)
+const FEATURED_WALLETS = [
+  '18388be9ac2d02726dbac9777c96efaac06d744b2f6d580fccdd4127a6d01fd1', // Rabby
+  '1ae92b26df02f0abca6304df07debccd18262fdf5fe82daa81593582dac9a369', // Rainbow
+  'c57ca95b47569778a828d19178114f4db188b89b763c899ba0be274e97267d96', // MetaMask
+  'a797aa35c0fadbfc1a53e7f675162ed5226968b44a19ee3d24385c64d1d3c393', // Phantom
+];
+
+const LISTED_WALLETS = [
+  // Ethereum and NFT wallets
+  'ecc4036f814562b41a5268adc86270fba1365471402006302e70169465b7ac18', // Zerion
+  'c03dfee351b6fcc421b4494ea33b9d4b92a984f87aa76d1663bb28705e95034a', // Uniswap Wallet
+  '445ced0f482742632dfa6684f802eb1a2bb3cb97531bd06e02fb297c6ad21de1', // Family
+  '19177a98252e07ddfc9af2083ba8e07ef627cb6103467ffebb3f8f4205fd7927', // Ledger Wallet
+  '6b0182d679b72eb2733dec38d9dee70551cc16a6ce5e7a7f4155ffb6f493c521', // Trezor Suite
+  '225affb176778569276e484e1b92637ad061b01e13a048b35a9d280c3b58970f', // Safe
+  'bc949c5d968ae81310268bf9193f9c9fb7bb4e1283e1284af8f2bd4992535fd6', // Argent
+  'a4f12b9c4280cf1279da1b719ee9be9f0daccb849dea4134a22da99b5e0085ed', // Ambire
+  // Big general wallets
+  '4622a2b2d6af1c9844944291e5e7351a6aa24cd7b23099efac1b2fd875da31a0', // Trust Wallet
+  '971e689d0a5be527bac79629b4ee9b925e82208e5168b733496a09c0faed0709', // OKX Wallet
+  '38f5d18bd8522c244bdd70cb4a68e0e718865155811c043f052fb9f1c51de662', // Bitget Wallet
+  'e9ff15be73584489ca4a66f64d32c4537711797e30b6660dbcb71ea72a42b1f4', // Exodus
+  'f2436c67184f158d1beda5df53298ee84abfc367581e4505134b5bcf5f46697d', // Crypto.com Onchain
+  '18450873727504ae9315a084fa7624b5297d2fe5880f0982979c17345a138277', // Kraken Wallet
+  '8837dd9413b1d9b585ee937d27a816590248386d9dbf59f5cd3422dbbb65683e', // Robinhood Wallet
+  'e3f3db6814131b8b0b12621d134cd327e5ad51f8ecde65565374aae4617a20fd', // Gemini
+  'c286eebc742a537cd1d6818363e9dc53b21759a1e8e5d9b263d0c03ec7703576', // 1inch Wallet
+  'ef333840daf915aafdc4a004525502d6d49d77bd9c65e0642dbaefb3c2893bef', // imToken
+  '9414d5a85c8f4eabc1b5b15ebe0cd399e1a2a9d35643ab0ad22a6e4a32f596f0', // Zengo
+  '2bd8c14e035c2d48f184aaa168559e86b0e3433228d3c4075900a221785019b0', // Backpack
+];
+
+const BLOCKED_WALLETS = [
+  '26a582067b4f960e9104768704ec6fa642970450acefa04c782dbbccc575b3b8', // My Wallet
+  '8a0ee50d1f22f6651afcae7eb4253e52a3310b90af5daef78a8c4929a9bb99d4', // Binance Wallet
+  '2fafea35bb471d22889ccb49c08d99dd0a18a37982602c33f696a5723934ba25', // Binance Wallet (Bitcoin)
+  '0b415a746fb9ee99cce155c2ceca0c6f6061b1dbca2d722b3ba16381d0562150', // SafePal
+  '20459438007b75f4f4acb98bf29aa3b800550309646d375da5fd4aac6c2a2c66', // TokenPocket
+  '376cc8495e1b9387084dce611446bc6086780b39b338934ae057ed11c5739735', // IronWallet
+  '5864e2ced7c293ed18ac35e0db085c09ed567d67346ccb6f58a0327a75137489', // Fireblocks
+  '37a686ab6223cd42e2886ed6e5477fce100a4fb565dcd57ed4f81f7c12e93053', // Bifrost Wallet
+  'fe68cea63541aa53ce020de7398968566dfe8f3725663a564cac89490247ed49', // Best Wallet
+  '107bb20463699c4e614d3a2fb7b961e66f48774cb8f6d6c1aee789853280972c', // Bitcoin.com Wallet
+  '4119a5b3e5ebc809b6a3680a280ae517b92fead02e4c07b7cec0d3385c87aee2', // xPortal
+  'b4678fefcc469583ed4ef58a5bd90ce86208b82803f3c45f2de3e0973d268835', // BitPay Wallet
+  'a1f506a38f39b672b369bd13b68abbbd81f83a0489e6625f2bf12aa0389c22ae', // DCENT
+  '2a3c89040ac3b723a1972a33a125b1db11e258a6975d3a61252cd64e6ea5ea01', // Coin98 Super Wallet
+  'af9a6dfff9e63977bbde28fb23518834f08b696fe8bff6dd6827acad1814c6be', // Status Legacy
+  '71aca34c569bda617eea36c774d941e57b3656060bca575fe898d2f8029553ea', // Ready
+  'fb6ed96272ec885008e896c6146002048d8dc88c0b7e0e6fa42bcadf052a1569', // Enkrypt
+];
+
 const themeVariables = {
   '--w3m-font-family': 'Montserrat, sans-serif',
   '--w3m-accent': 'rgba(var(--highlight), 1)',
@@ -131,6 +184,12 @@ export class Web3Service {
       enableNetworkSwitch: false,
       enableWalletGuide: false,
       allWallets: "ONLY_MOBILE",
+      // Our picks up front, in this order. With 4 or more, Reown adds none of its own picks there.
+      featuredWalletIds: FEATURED_WALLETS,
+      // The only wallets Search Wallet lists (phones), instead of Reown's 570+. No Coinbase.
+      includeWalletIds: [...FEATURED_WALLETS, ...LISTED_WALLETS],
+      // Also hidden when they're installed browser extensions (desktop)
+      excludeWalletIds: BLOCKED_WALLETS,
       // Both load Coinbase telemetry. Also blocked in vite-plugins/coinbase-exclusion.js.
       enableCoinbase: false,
       enableBaseAccount: false,

@@ -120,11 +120,9 @@
         background: none;
         padding: 0;
 
-        svg {
+        .external-icon {
           margin-left: .5rem;
-          path {
-            fill: rgba(var(--green), 1);
-          }
+          color: rgba(var(--green), 1);
         }
       }
 

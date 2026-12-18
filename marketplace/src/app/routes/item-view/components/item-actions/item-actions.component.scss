@@ -20,32 +20,26 @@ button,
   width: 100%;
   max-width: 46rem;
 
+  // Out to another site: the out-link icon at the right, in the text's colour
   &.external-button {
-    background: none;
     color: rgba(var(--button-color), 1);
     background-color: rgba(var(--button-background), 1);
-
-    background-image: url('data:image/svg+xml;utf8,<svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><path d="m0 15v-15h6v3h-3v6h3v3h6v-3h3v6zm9-9v3h-3v-3zm6-6v6h-3v-3h-3v-3z" fill="black" fill-rule="evenodd"/></svg>');
-    background-size: 1.2rem;
-    background-position: right 1rem center;
-    background-repeat: no-repeat;
-  }
-
-  // Emblem Vault's purple, as wrapped items have everywhere else, with the theme's green (dark) or
-  // pink (light) text; the out-link icon is drawn in the text's colour
-  &.external-button.unwrap {
-    background-color: rgba(var(--wrapped-color), 1);
-    background-image: none;
-    color: rgba(var(--highlight-text), 1);
 
     &::after {
       content: '';
       flex: none;
-      width: 1.2rem;
-      height: 1.2rem;
+      width: 18px;
+      height: 18px;
       background-color: currentColor;
-      mask: url('data:image/svg+xml;utf8,<svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><path d="m0 15v-15h6v3h-3v6h3v3h6v-3h3v6zm9-9v3h-3v-3zm6-6v6h-3v-3h-3v-3z" fill="black" fill-rule="evenodd"/></svg>') center / contain no-repeat;
+      mask: url('/external.svg') -3px -3px / 24px 24px no-repeat;
     }
+  }
+
+  // Emblem Vault's purple, as wrapped items have everywhere else, with the theme's green (dark) or
+  // pink (light) text
+  &.external-button.unwrap {
+    background-color: rgba(var(--wrapped-color), 1);
+    color: rgba(var(--highlight-text), 1);
   }
 
   &.send-to-auction-button {

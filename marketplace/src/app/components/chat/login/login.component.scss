@@ -62,6 +62,10 @@
     font-weight: 400;
     text-decoration: underline;
     color: rgba(var(--white), 1);
+
+    .external-icon {
+      color: rgba(var(--green), 1);
+    }
   }
 }
 

@@ -36,7 +36,8 @@
       grid-template-columns: 100%;
     }
 
-    .right {
+    // The comments column only, not the toolbar's .right inside the left one
+    > .right {
       padding-top: 4rem;
     }
   }
@@ -274,6 +275,11 @@
         gap: 1rem;
 
         width: 100%;
+
+        // No Filter or Select buttons (someone else's wallet page): no row reserved for them
+        &:empty {
+          display: none;
+        }
       }
     }
   }

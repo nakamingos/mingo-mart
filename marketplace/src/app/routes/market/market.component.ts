@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 
-import { combineLatest, filter, from, map, of, switchMap, tap } from 'rxjs';
+import { combineLatest, filter, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
 
 import { MarketSortsComponent } from './components/market-sorts/market-sorts.component';
 import { MarketHeaderComponent } from './components/market-header/market-header.component';
@@ -138,6 +138,14 @@ export class MarketComponent {
     switchMap((address) => address ? from(this.web3Svc.resolveAddress(address)) : of(null)),
     map((address) => address ?? undefined),
   );
+
+  /** The wallet page's ethscriptions.com profile (name, picture, banner, bio), for its header */
+  profile$ = this.isWalletPage
+    ? this.routeParamAddress$.pipe(
+      switchMap((address) => address ? from(this.dataSvc.fetchWalletProfile(address)) : of(null)),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    )
+    : of(null);
 
   slideoutActive$ = this.store.select(appStateSelectors.selectSlideoutActive).pipe(
     tap((slideoutActive: boolean) => {

@@ -35,6 +35,14 @@ export class AvatarComponent {
         return;
       }
 
+      // The wallet's own choice first: its ethscriptions.com profile picture
+      const profile = await this.dataSvc.fetchWalletProfile(address);
+      if (untracked(() => this.address()) !== address) return;
+      if (profile?.image) {
+        untracked(() => this.src.set(profile.image!));
+        return;
+      }
+
       let avatar = await this.web3Svc.getEnsAvatar(address);
       if (avatar) {
         untracked(() => this.src.set(avatar!));

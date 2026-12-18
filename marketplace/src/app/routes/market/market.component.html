@@ -6,6 +6,7 @@
         <app-market-header
           [marketType]="marketType"
           [marketItemData]="marketItemData"
+          [profile]="profile$ | async"
         />
       } @else if ((activeCollection$ | async); as collection) {
         <app-market-header

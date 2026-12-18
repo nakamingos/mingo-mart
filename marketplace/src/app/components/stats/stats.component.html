@@ -21,23 +21,15 @@
 
         <!-- Over the links (it has them too) -->
         @if (infoOpen()) {
-          <div class="info-card" role="dialog" [attr.aria-label]="'About ' + current.name" (click)="$event.stopPropagation()">
-            <button type="button" class="close" aria-label="Close" (click)="infoOpen.set(false)">
-              <svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><g fill-rule="evenodd"><path d="m6 6h3v3h-3z"/><path d="m3 3h3v3h-3z"/><path d="m3 9h3v3h-3z"/><path d="m0 0h3v3h-3z"/><path d="m0 12h3v3h-3z"/><path d="m12 3h-3v3h3z"/><path d="m12 9h-3v3h3z"/><path d="m15 0h-3v3h3z"/><path d="m15 12h-3v3h3z"/></g></svg>
-            </button>
-
-            <div class="info-header">
-              <img [src]="current.image" [style.background-color]="imageBackground()" [alt]="current.name" />
-              <div class="info-title">
-                <h3>{{ current.name }}</h3>
-                <div class="links">
-                  <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
-                </div>
-              </div>
-            </div>
-
-            <p class="description">{{ current.description }}</p>
-          </div>
+          <app-info-card
+            [title]="current.name"
+            [image]="current.image"
+            [imageBackground]="imageBackground()"
+            [description]="current.description"
+            [pixelArt]="true"
+            (closed)="infoOpen.set(false)">
+            <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
+          </app-info-card>
         }
       </div>
     }

@@ -75,8 +75,174 @@
 
   }
 
+  // A wallet's profile picture before the three lines, as tall as them
+  &.with-picture {
+    display: flex;
+    align-items: flex-start;
+    gap: 3rem;
+
+    .left > :last-child {
+      padding-bottom: 0;
+    }
+  }
+
+  .profile-picture-link {
+    flex: none;
+    display: block;
+  }
+
+  .profile-picture {
+    display: block;
+    flex: none;
+    // Capped: the lines get narrower beside a bigger picture, and taller
+    width: min(var(--picture-size, 0px), 16rem);
+    height: min(var(--picture-size, 0px), 16rem);
+    object-fit: cover;
+    background-color: rgba(var(--text-color), .1);
+
+    &.pixelated {
+      image-rendering: pixelated;
+    }
+  }
+
+  .left h2 {
+    flex-wrap: wrap;
+    gap: .5rem 0;
+
+    // The wallet, its venue logo, the info and X icons and chat: one unit, kept on a line together
+    .wallet-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    // "by" stays with the name when the line wraps; the wallet after it, flush left if it wraps
+    .profile-by {
+      margin-right: .5rem;
+      overflow-wrap: anywhere;
+    }
+
+    .profile-name {
+      color: rgba(var(--highlight-text), 1);
+      overflow-wrap: anywhere;
+    }
+
+    // The wallet behind a profile's name
+    a.profile-address {
+      padding-left: 0;
+      color: rgba(var(--text-color), .6);
+    }
+
+    // Not the pink of the header's other links
+    a.link {
+      padding-left: 0;
+      color: rgba(var(--text-color), 1);
+    }
+
+    app-info-card a.link {
+      color: inherit;
+    }
+  }
+
+  // A profile's info, X and website, like a collection's
+  .links {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    margin-left: 1.6rem;
+  }
+
+  // One-colour pixel art used as masks, at exactly 24px so they stay sharp
+  .link {
+    display: block;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: rgba(var(--text-color), 1);
+
+    .icon {
+      display: block;
+      width: 24px;
+      height: 24px;
+      background-color: currentColor;
+      mask: var(--icon) center / contain no-repeat;
+    }
+  }
+
+  app-info-card {
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
   @media (max-width: $mobile) {
     grid-template-columns: 1fr;
+
+    &.with-picture {
+      gap: 1.6rem;
+    }
+
+    // The info card opens over the name line and the picture beside it, as wide as both: from the
+    // info button it would run off the screen
+    .left h2 {
+      position: relative;
+
+      .links {
+        position: static;
+      }
+
+      app-info-card {
+        left: calc(-1 * (var(--phone-picture) + 1.2rem));
+        width: calc(100% + var(--phone-picture) + 1.2rem);
+        max-width: none;
+      }
+    }
+
+    // Phones: the title on its own line, then a small picture just beside the name line (as tall
+    // as its usual two lines: the name, then the wallet and icons), then the count under both
+    &.with-picture {
+      --phone-picture: 4.8rem;
+      display: grid;
+      grid-template-columns: var(--phone-picture) minmax(0, 1fr);
+      column-gap: 1.2rem;
+
+      .left {
+        display: contents;
+      }
+
+      .left > h1 {
+        grid-column: 1 / -1;
+        grid-row: 1;
+      }
+
+      .left > h2 {
+        grid-column: 2;
+        grid-row: 2;
+        align-self: center;
+        padding-bottom: 0;
+      }
+
+      .left > h3 {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        padding-top: 1.2rem;
+      }
+
+      .profile-picture-link,
+      > .profile-picture {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: center;
+      }
+
+      .profile-picture {
+        width: var(--phone-picture);
+        height: var(--phone-picture);
+      }
+    }
+
     .left {
       h1 {
         font-size: 3rem;

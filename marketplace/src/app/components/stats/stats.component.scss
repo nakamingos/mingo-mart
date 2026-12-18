@@ -58,85 +58,9 @@
     }
   }
 
-  // Like the auction cards
-  .info-card {
-    position: absolute;
-    z-index: 10;
-    top: 0;
-    left: 0;
-    width: 44rem;
-    max-width: calc(100vw - 4rem);
-    padding: 2rem;
-
-    font-family: var(--secondary-font-stack);
-    text-transform: uppercase;
+  // The info card's copies of the icons
+  app-info-card .link {
     color: rgba(var(--white), 1);
-
-    background-color: rgba(var(--bid-color), 1);
-    box-shadow: .5rem .5rem 0 0 rgba(var(--transferred-color), 1);
-
-    // Like the auction cards' arrows
-    .close {
-      position: absolute;
-      top: -1rem;
-      right: -.2rem;
-      display: flex;
-      padding: .5rem;
-      margin: 0;
-      border: none;
-      cursor: pointer;
-      background-color: rgba(var(--header-text), 1);
-
-      svg {
-        width: 1.25rem;
-        height: 1.25rem;
-
-        path {
-          fill: rgba(var(--header-highlight), 1);
-        }
-      }
-    }
-
-    .info-header {
-      display: flex;
-      align-items: center;
-      gap: 1.6rem;
-      padding-bottom: 1.6rem;
-      border-bottom: 2px solid rgba(var(--white), .1);
-
-      img {
-        flex: 0 0 auto;
-        width: 8rem;
-        height: 8rem;
-        object-fit: contain;
-        image-rendering: pixelated;
-      }
-    }
-
-    .info-title {
-      display: flex;
-      flex-direction: column;
-      gap: 1.2rem;
-      min-width: 0;
-
-      h3 {
-        margin: 0;
-        font-size: 1.4rem;
-        font-weight: 400;
-        overflow-wrap: anywhere;
-      }
-
-      .link {
-        color: rgba(var(--white), 1);
-      }
-    }
-
-    .description {
-      margin: 1.6rem 0 0;
-      font-size: 1.2rem;
-      line-height: 1.6;
-      white-space: pre-line;
-    }
   }
 
   // The page's title: a step up from the sections' headings (2.4rem)
@@ -198,11 +122,6 @@
 
     .name {
       white-space: normal;
-    }
-
-    .info-card {
-      width: calc(100vw - 4rem);
-      max-width: none;
     }
 
     .stats {

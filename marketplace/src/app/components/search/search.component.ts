@@ -77,7 +77,8 @@ export class SearchComponent {
     this.searchBoxLoading = true;
 
     try {
-      const addressInput  = this.searchBox?.value?.addressInput?.toLowerCase();
+      // "#123" is the same as "123"
+      const addressInput  = this.searchBox?.value?.addressInput?.toLowerCase().trim().replace(/^#(?=\d+$)/, '');
 
       const is0x = addressInput?.startsWith('0x');
       const isEns = addressInput?.includes('.eth');
@@ -92,10 +93,17 @@ export class SearchComponent {
       if (isEns) address = await this.web3Svc.getEnsOwner(addressInput);
       else address = this.web3Svc.verifyAddress(addressInput);
 
-      if (address) await this.router.navigate(['/', activeSlug, 'market', 'owned'], { queryParams: { address }});
+      // A wallet: everything it owns from the home page and profiles (by the name searched, if it's
+      // an ENS name); its items in the collection, in one
+      if (address && this.onPageWithoutCollection()) await this.router.navigate(['/', isEns ? addressInput : address.toLowerCase()]);
+      else if (address) await this.router.navigate(['/', activeSlug, 'market', 'owned'], { queryParams: { address }});
       else if (possibleHashId) await this.router.navigate(['/', 'details', addressInput]);
       else if (isNumber) {
-        const hashId = await this.dataSvc.getHashIdFromTokenId(activeSlug, addressInput);
+        // On the home page and profiles, a number is an ethscription number; in a collection, a
+        // token ID in it
+        const hashId = this.onPageWithoutCollection() && /^\d+$/.test(addressInput)
+          ? await this.dataSvc.getHashIdFromEthscriptionNumber(addressInput)
+          : await this.dataSvc.getHashIdFromTokenId(activeSlug, addressInput);
         if (hashId) await this.router.navigate(['/', 'details', hashId]);
         else throw new Error('Invalid Search Parameters');
       }
@@ -142,6 +150,14 @@ export class SearchComponent {
   removeHistoryItem(items: HistoryItem[], item: HistoryItem): void {
     // console.log('removeHistoryItem', item);
     this.store.dispatch(appStateActions.removeSearchHistory({ index: items.indexOf(item) }));
+  }
+
+  /** The home page or a profile (/<address or ENS name>): pages that aren't one collection's */
+  private onPageWithoutCollection(): boolean {
+    const segments = this.router.parseUrl(this.router.url).root.children['primary']?.segments ?? [];
+    if (!segments.length) return true;
+    const path = segments[0].path;
+    return segments.length === 1 && (/^0x[0-9a-f]{40}$/i.test(path) || /^[^/]+\.eth$/i.test(path));
   }
 
   clearSearchHistory(): void {

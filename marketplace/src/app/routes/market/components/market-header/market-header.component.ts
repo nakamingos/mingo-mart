@@ -1,4 +1,4 @@
-import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 
@@ -12,9 +12,12 @@ import { GlobalState } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
 import { Collection } from '@/models/data.state';
 import { MarketItem } from '@/models/db';
+import { WalletProfile } from '@/models/profile';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
+import { InfoCardComponent } from '@/components/info-card/info-card.component';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 import { ChatService } from '@/services/chat.service';
 import { Web3Service } from '@/services/web3.service';
@@ -32,13 +35,15 @@ import { environment } from '@environments/environment';
     RouterModule,
     WalletAddressDirective,
     AddressVenueLogoComponent,
+    InfoCardComponent,
+    TooltipDirective,
   ],
   selector: 'app-market-header',
   templateUrl: './market-header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-header.component.scss']
 })
-export class MarketHeaderComponent {
+export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
 
   env = environment;
 
@@ -55,6 +60,19 @@ export class MarketHeaderComponent {
   /** None on the wallet page (wallet/:address), which has every collection's items */
   collection = input<Collection | null>(null);
   marketItemData = input.required<{ data: MarketItem[]; total: number; }>();
+  /** The wallet page: the wallet's ethscriptions.com profile, if it has one */
+  profile = input<WalletProfile | null>(null);
+
+  /** The profile's info card (its bio) */
+  infoOpen = signal(false);
+  /** Whether the profile picture loaded (a broken one isn't shown) */
+  pictureFailed = signal(false);
+
+  /** Sizes the profile picture to the three lines beside it (they can wrap) */
+  private linesObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
+    const height = Math.round(entry.target.getBoundingClientRect().height);
+    this.el.nativeElement.style.setProperty('--picture-size', `${height}px`);
+  });
 
   /** The wallet page: how many collections its items are from */
   collectionCount = computed(() => new Set(this.marketItemData().data.map((item) => item.slug)).size);
@@ -80,7 +98,44 @@ export class MarketHeaderComponent {
     private route: ActivatedRoute,
     private chatSvc: ChatService,
     private web3Svc: Web3Service,
-  ) {}
+    private el: ElementRef<HTMLElement>,
+  ) {
+    // Another wallet's profile: its card closed, its picture tried, its banner fetched ahead of
+    // the card (some are slow, e.g. on Arweave)
+    effect(() => {
+      const banner = this.profile()?.banner;
+      if (banner) new Image().src = banner;
+      untracked(() => {
+        this.infoOpen.set(false);
+        this.pictureFailed.set(false);
+      });
+    });
+  }
+
+  ngAfterViewInit(): void {
+    const lines = this.el.nativeElement.querySelector('.header-wrapper > .left');
+    if (lines) this.linesObserver?.observe(lines);
+  }
+
+  ngOnDestroy(): void {
+    this.linesObserver?.disconnect();
+  }
+
+  toggleInfo(event: Event): void {
+    event.stopPropagation();
+    this.infoOpen.update((open) => !open);
+  }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown.escape')
+  closeInfo(): void {
+    this.infoOpen.set(false);
+  }
+
+  /** Small pixel art is drawn in blocks when it's scaled up, not blurred; photos as they are */
+  markPixelArt(img: HTMLImageElement): void {
+    img.classList.toggle('pixelated', img.naturalWidth > 0 && img.naturalWidth * 2 <= img.clientWidth * devicePixelRatio);
+  }
 
   /**
    * Initiates the creation of a chat conversation with a specific address

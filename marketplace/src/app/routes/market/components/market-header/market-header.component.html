@@ -1,4 +1,28 @@
-<div class="header-wrapper">
+@let wallet = profile();
+@let picture = !collection() && wallet?.image && !pictureFailed() ? wallet!.image : null;
+
+<div class="header-wrapper" [class.with-picture]="picture">
+  <!-- A wallet's profile picture, as tall as the three lines beside it -->
+  @if (picture) {
+    <ng-template #pictureTpl>
+      <img
+        #pictureImg
+        class="profile-picture"
+        [src]="picture"
+        [alt]="wallet?.name ?? ''"
+        (load)="markPixelArt(pictureImg)"
+        (error)="pictureFailed.set(true)" />
+    </ng-template>
+    <!-- An ethscription: its item page -->
+    @if (wallet?.imageHashId; as pictureHashId) {
+      <a class="profile-picture-link" [routerLink]="['/', 'details', pictureHashId]">
+        <ng-container [ngTemplateOutlet]="pictureTpl" />
+      </a>
+    } @else {
+      <ng-container [ngTemplateOutlet]="pictureTpl" />
+    }
+  }
+
   <div class="left">
     @let headerCollection = collection();
     @if (headerCollection) {
@@ -14,11 +38,53 @@
 
     @if ((routeParamAddress$ | async); as address) {
       <h2>
-        by
-        <a [href]="env.explorerUrl + '/address/' + address" target="_blank">
-          <app-address [address]="address" class="highlight" />
-        </a>
+        <!-- A profile's name is whatever its wallet chose, so the wallet stays beside it -->
+        @if (!headerCollection && wallet?.name) {
+          <span class="profile-by">by <span class="profile-name highlight">{{ wallet!.name }}</span></span>
+        } @else {
+          by
+        }
+
+        <!-- The wallet and what follows it: onto the next line together, if they don't fit -->
+        <span class="wallet-group">
+        @if (!headerCollection && wallet?.name) {
+          <a class="profile-address" [href]="env.explorerUrl + '/address/' + address" target="_blank">
+            [<app-address [address]="address" />]
+          </a>
+        } @else {
+          <a [href]="env.explorerUrl + '/address/' + address" target="_blank">
+            <app-address [address]="address" class="highlight" />
+          </a>
+        }
         <app-address-venue-logo [address]="address" />
+
+        @if (!headerCollection && wallet && (wallet.description || wallet.twitter || wallet.website)) {
+          <span class="links">
+            @if (wallet.description) {
+              <button
+                type="button"
+                class="link info"
+                [attr.aria-expanded]="infoOpen()"
+                aria-label="Profile info"
+                appTooltip="Profile Info"
+                (click)="toggleInfo($event)">
+                <span class="icon" style="--icon: url(/info.svg)"></span>
+              </button>
+            }
+            <ng-container [ngTemplateOutlet]="profileLinks" [ngTemplateOutletContext]="{ $implicit: wallet }" />
+
+            <!-- Over the links (it has them too) -->
+            @if (infoOpen()) {
+              <app-info-card
+                [title]="wallet.name ?? ''"
+                [banner]="wallet.banner"
+                [description]="wallet.description"
+                (closed)="infoOpen.set(false)">
+                <ng-container [ngTemplateOutlet]="profileLinks" [ngTemplateOutletContext]="{ $implicit: wallet }" />
+              </app-info-card>
+            }
+          </span>
+        }
 
         @if (
           ((address | lowercase) !== (walletAddress$ | async)) &&
@@ -29,6 +95,7 @@
             <ng-template [ngTemplateOutlet]="chatIcon" />
           </button>
         }
+        </span>
       </h2>
     }
 
@@ -42,6 +109,20 @@
     }
   </div>
 </div>
+
+<!-- A profile's X and website, each only when it has one -->
+<ng-template #profileLinks let-p>
+  @if (p.twitter) {
+    <a class="link" [href]="p.twitter" target="_blank" rel="noopener" aria-label="Twitter" appTooltip="Twitter">
+      <span class="icon" style="--icon: url(/x-logo.svg)"></span>
+    </a>
+  }
+  @if (p.website) {
+    <a class="link" [href]="p.website" target="_blank" rel="noopener nofollow" aria-label="Website" appTooltip="Website">
+      <span class="icon" style="--icon: url(/external.svg)"></span>
+    </a>
+  }
+</ng-template>
 
 <ng-template #prevIcon>
   <svg height="13" viewBox="0 0 8 13" width="8" xmlns="http://www.w3.org/2000/svg"><path d="m5.203125 10.40625v2.5664062h2.6015625v-2.5664062zm-2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm-2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625z" fill="rgba(var(--text-color), 1)" /></svg>

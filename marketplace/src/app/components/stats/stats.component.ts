@@ -11,6 +11,7 @@ import { MarketItem } from '@/models/db';
 import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { TooltipDirective } from '@/directives/tooltip.directive';
+import { InfoCardComponent } from '@/components/info-card/info-card.component';
 
 interface Stat {
   label: string;
@@ -28,7 +29,7 @@ interface Stat {
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   selector: 'app-stats',
-  imports: [TooltipDirective, CommonModule],
+  imports: [TooltipDirective, CommonModule, InfoCardComponent],
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss']
 })

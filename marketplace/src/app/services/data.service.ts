@@ -19,6 +19,7 @@ import { MarketState } from '@/models/market.state';
 import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
 import { HomeActivityKind, HomeData, HomeSale, OutsideInscription } from '@/models/home';
+import { WalletProfile } from '@/models/profile';
 import { SortOption } from '@/models/sorts.model';
 import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
 
@@ -1017,6 +1018,75 @@ export class DataService {
    * Gets hash ID from token ID
    * @param tokenId Token ID
    */
+  /** Each wallet's profile lookup (lowercase address), so revisits don't ask again */
+  private profiles = new Map<string, Promise<WalletProfile | null>>();
+
+  /**
+   * A wallet's ethscriptions.com profile: the newest profile it inscribed to the zero address, from
+   * api.ethscriptions.com (mainnet only). Null if it has none, or the API didn't answer.
+   */
+  fetchWalletProfile(address: string): Promise<WalletProfile | null> {
+    const key = address.toLowerCase();
+    if (environment.chainId !== 1 || !/^0x[0-9a-f]{40}$/.test(key)) return Promise.resolve(null);
+
+    let lookup = this.profiles.get(key);
+    if (!lookup) {
+      const params = new HttpParams()
+        .set('creator', key)
+        .set('mimetype', 'application/vnd.esc.user.profile+json')
+        .set('sort_order', 'desc')
+        .set('max_results', '10');
+      lookup = firstValueFrom(this.http.get<any>('https://api.ethscriptions.com/v2/ethscriptions', { params }))
+        .then(async (res) => {
+          const zero = '0x' + '0'.repeat(40);
+          const newest = (res?.result ?? []).find((item: any) => item?.initial_owner?.toLowerCase() === zero);
+          const profile = newest ? parseWalletProfile(newest) : null;
+          // A picture pasted in (a data: URI) can still be an ethscription: the same content
+          if (profile?.image?.startsWith('data:') && !profile.imageHashId) {
+            profile.imageHashId = await this.findEthscriptionByContent(profile.image);
+          }
+          return profile;
+        })
+        .catch((error) => {
+          console.warn('Failed to fetch the wallet profile', error);
+          this.profiles.delete(key);
+          return null;
+        });
+      this.profiles.set(key, lookup);
+    }
+    return lookup;
+  }
+
+  /**
+   * The ethscription with exactly this content (a data: URI), by its SHA-256, from
+   * api.ethscriptions.com; null if there isn't one, or it can't be checked (hashing needs a secure
+   * page: https or localhost)
+   */
+  private async findEthscriptionByContent(dataUri: string): Promise<string | null> {
+    if (!globalThis.crypto?.subtle) return null;
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUri));
+      const sha = '0x' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const res = await firstValueFrom(this.http.get<any>(`https://api.ethscriptions.com/v2/ethscriptions/exists/${sha}`));
+      const hashId = res?.result?.exists ? res.result.ethscription?.transaction_hash : null;
+      return typeof hashId === 'string' && /^0x[0-9a-f]{64}$/i.test(hashId) ? hashId.toLowerCase() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** An ethscription's hash by its ethscription number, from api.ethscriptions.com (mainnet only) */
+  async getHashIdFromEthscriptionNumber(number: string): Promise<string | null> {
+    if (environment.chainId !== 1) return null;
+    try {
+      const res = await firstValueFrom(this.http.get<any>(`https://api.ethscriptions.com/v2/ethscriptions/${number}`));
+      const hashId = res?.result?.transaction_hash;
+      return typeof hashId === 'string' && /^0x[0-9a-f]{64}$/i.test(hashId) ? hashId.toLowerCase() : null;
+    } catch {
+      return null;
+    }
+  }
+
   async getHashIdFromTokenId(slug: string, tokenId: string): Promise<string | null> {
     const query = supabase
       .from('ethscriptions' + this.suffix)
@@ -1892,4 +1962,68 @@ function externalHistory(result: any): Event[] | null {
       venue: 'native-ethscriptions',
     } as Event;
   });
+}
+
+/** A profile inscription (api.ethscriptions.com's ethscription) as a WalletProfile; null if it isn't one */
+function parseWalletProfile(item: any): WalletProfile | null {
+  let json: any;
+  try {
+    const bytes = Uint8Array.from(atob(item.b64_content ?? ''), (c) => c.charCodeAt(0));
+    json = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+
+  const text = (value: unknown, max: number) => typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+  const links: { title?: unknown; url?: unknown }[] = Array.isArray(json.links) ? json.links.filter((link: any) => link && typeof link === 'object') : [];
+  const twitter = links.map((link) => profileXUrl(link.url)).find((url) => url) ?? null;
+  const website = links
+    .filter((link) => !profileXUrl(link.url))
+    .map((link) => typeof link.url === 'string' ? link.url.trim() : '')
+    .map((url) => url && !/^[a-z]+:/i.test(url) ? `https://${url}` : url)
+    .find((url) => /^https?:\/\/[^\s]+$/i.test(url)) ?? null;
+
+  const profile: WalletProfile = {
+    hashId: String(item.transaction_hash).toLowerCase(),
+    name: text(json.name, 60),
+    image: profileImageUrl(json.image),
+    banner: profileImageUrl(json.banner),
+    imageHashId: profileEthscription(json.image),
+    description: text(json.description, 2000),
+    twitter,
+    website,
+  };
+  return profile.name || profile.image || profile.banner || profile.description || twitter || website ? profile : null;
+}
+
+/**
+ * A profile picture or banner as an <img> URL: an ethscription (esc://ethscriptions/<hash>/data,
+ * or its ethscriptions.com page) from api.ethscriptions.com, a data: image, or a web address
+ */
+function profileImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const url = value.trim();
+  const ethscription = profileEthscription(url);
+  if (ethscription) return `https://api.ethscriptions.com/v2/ethscriptions/${ethscription}/data`;
+  if (/^data:image\//i.test(url)) return url;
+  if (/^https?:\/\/[^\s"']+$/i.test(url)) return url;
+  return null;
+}
+
+/**
+ * The ethscription a profile picture or banner is (esc://ethscriptions/<hash>/data, or its
+ * ethscriptions.com page, or its api.ethscriptions.com content), as its lowercase hash; or null
+ */
+function profileEthscription(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const hash = /^(?:esc:\/\/ethscriptions\/|https?:\/\/(?:www\.)?ethscriptions\.com\/ethscriptions\/|https?:\/\/api(?:-v2)?\.ethscriptions\.com\/(?:v2\/)?(?:api\/)?ethscriptions\/)(0x[0-9a-f]{64})/i.exec(value.trim())?.[1];
+  return hash ? hash.toLowerCase() : null;
+}
+
+/** https://x.com/<handle> from a Twitter or X link (written however), or null */
+function profileXUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const handle = /(?:^|[/.@])(?:twitter|x)\.com\/+@?([a-z0-9_]{1,15})(?:[/?#]|$)/i.exec(value.trim())?.[1];
+  return handle ? `https://x.com/${handle}` : null;
 }

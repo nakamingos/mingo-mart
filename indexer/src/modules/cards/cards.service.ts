@@ -20,17 +20,10 @@ const STORED_CHECK_TIMEOUT_MS = 2000;
 
 /**
  * Card images made before this are out of date and made again before use. Move it forward after
- * changing how cards look (ImageService).
+ * changing how cards look (ImageService) or what they print (the site's address: mingomart.net
+ * since 2026-12-17).
  */
-const CARD_DESIGN_SINCE = Date.parse('2026-12-10T01:30:00Z');
-
-/** Likewise for X's cards only (<name>-x): normal margins and an empty bottom-left corner since then */
-const X_CARD_DESIGN_SINCE = Date.parse('2026-12-11T10:55:00Z');
-
-/** When a stored card image of this name went out of date */
-function designSince(name: string): number {
-  return name.endsWith('-x') ? Math.max(CARD_DESIGN_SINCE, X_CARD_DESIGN_SINCE) : CARD_DESIGN_SINCE;
-}
+const CARD_DESIGN_SINCE = Date.parse('2026-12-18T01:20:00Z');
 
 /** How long fetching a collection's banner from the ethscriptions APIs gets */
 const BANNER_TIMEOUT_MS = 10_000;
@@ -262,7 +255,7 @@ export class CardsService {
       return { url, storedAt: await this.storedAt(url) };
     }));
     const newest = stored.filter((s) => s.storedAt !== null).sort((a, b) => b.storedAt - a.storedAt)[0];
-    if (newest && newest.storedAt >= designSince(name)) return `${newest.url}?v=${newest.storedAt}`;
+    if (newest && newest.storedAt >= CARD_DESIGN_SINCE) return `${newest.url}?v=${newest.storedAt}`;
     return making;
   }
 

@@ -10,7 +10,7 @@ const data = {
 };
 
 // After CARD_DESIGN_SINCE: older stored cards count as outdated and are remade first
-const MADE_AT = 'Thu, 10 Dec 2026 12:00:00 GMT';
+const MADE_AT = 'Fri, 18 Dec 2026 12:00:00 GMT';
 
 function setup(stored: boolean, lastModified = MADE_AT) {
   let finishImage: (buffer: Buffer) => void = () => {};
@@ -61,8 +61,8 @@ describe('CardsService link previews', () => {
     expect(storageSvc.uploadCardImage).toHaveBeenCalledTimes(1);
   });
 
-  it('waits for a new card image when the stored one is from an older design', async () => {
-    const { cards, finishImage } = setup(true, 'Mon, 07 Dec 2026 05:00:00 GMT');
+  it('waits for a new card image when the stored one is from an older design (or printed the old address)', async () => {
+    const { cards, finishImage } = setup(true, 'Tue, 15 Dec 2026 09:37:55 GMT');
 
     let done = false;
     const pending = cards.generateEthscriptionCard(hashId).then((html) => { done = true; return html; });
@@ -70,7 +70,7 @@ describe('CardsService link previews', () => {
     expect(done).toBe(false);
 
     finishImage(Buffer.from('png'));
-    expect(await pending).not.toContain(`v=${Date.parse('Mon, 07 Dec 2026 05:00:00 GMT')}`);
+    expect(await pending).not.toContain(`v=${Date.parse('Tue, 15 Dec 2026 09:37:55 GMT')}`);
   });
 
   it('reuses the page for an hour', async () => {
@@ -148,18 +148,6 @@ describe('CardsService link previews', () => {
     }
   });
 
-  it("remakes X's cards made before X's own design change, but not the others", async () => {
-    const madeBetween = 'Thu, 10 Dec 2026 12:00:00 GMT'; // after CARD_DESIGN_SINCE, before X's
-    const fresh = await setup(true, madeBetween).cards.generateEthscriptionCard(hashId, 'xchat');
-    expect(fresh).toContain(`v=${Date.parse(madeBetween)}`);
-
-    const { cards, imgSvc, finishImage } = setup(true, madeBetween);
-    const pending = cards.generateEthscriptionCard(hashId, 'x');
-    await settle();
-    finishImage(Buffer.from('png'));
-    expect(await pending).not.toContain(`v=${Date.parse(madeBetween)}`);
-    expect(imgSvc.generateSocialShareImage).toHaveBeenCalledWith(expect.anything(), 'x');
-  });
 
   it('escapes names', async () => {
     const { cards, storageSvc } = setup(true);

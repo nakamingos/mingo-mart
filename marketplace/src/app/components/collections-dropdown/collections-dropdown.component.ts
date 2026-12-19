@@ -16,17 +16,8 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
+import { NOMORELABS_SLUGS } from '@/constants/nomorelabs';
 
-/** NoMoreLabs' own collections, first in the dropdown */
-const NOMORELABS_SLUGS = new Set([
-  'nakamingos',
-  'misprint-mingos',
-  'call-data-comrades',
-  'comrades-of-the-dead',
-  'nml-death-certificates',
-  '24px',
-  'letterpunks',
-]);
 
 @Component({
   standalone: true,

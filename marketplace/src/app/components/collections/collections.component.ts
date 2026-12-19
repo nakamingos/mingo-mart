@@ -8,6 +8,7 @@ import { GlobalState } from '@/models/global-state';
 import { DataService } from '@/services/data.service';
 import { SortOption } from '@/models/sorts.model';
 import { normalizeDefaultBackground } from '@/constants/background-color';
+import { NOMORELABS_SLUGS } from '@/constants/nomorelabs';
 
 import { MarketItemGridComponent } from '../market-item-grid/market-item-grid.component';
 import { selectCollections } from '@/state/data/data-state.selectors';
@@ -29,10 +30,17 @@ import { filter, map } from 'rxjs';
 })
 export class CollectionsComponent {
 
-  // Hidden collections are only found by their URL
-  collections$ = this.store.select(selectCollections).pipe(
+  /**
+   * In sections, like the collection dropdown: NoMoreLabs' own, then the curated ones. Hidden
+   * collections are only found by their URL.
+   */
+  sections$ = this.store.select(selectCollections).pipe(
     filter(collections => !!collections),
     map((collections) => collections.filter((collection) => !collection.hidden)),
+    map((collections) => [
+      { label: 'NoMoreLabs Collections', collections: collections.filter((c) => NOMORELABS_SLUGS.has(c.slug)) },
+      { label: 'Curated Collections', collections: collections.filter((c) => !NOMORELABS_SLUGS.has(c.slug)) },
+    ]),
   );
 
   SortOption = SortOption;

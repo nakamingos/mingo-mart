@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, tap, debounceTime, Subject, Subscription } from 'rxjs';
 
 import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
+import { MarqueeDirective } from '@/directives/marquee.directive';
 
 import { AttributesService } from '@/services/attributes.service';
 import { GlobalState, TraitFilter } from '@/models/global-state';
@@ -31,6 +32,7 @@ import { selectActiveTraitFilters } from '@/state/market/market-state.selectors'
     TitleCasePipe,
 
     FitDropdownDirective,
+    MarqueeDirective,
   ],
   selector: 'app-market-filters',
   templateUrl: './market-filters.component.html',

@@ -1,0 +1,24 @@
+// Cut-off text scrolling to its end and back on hover (MarqueeDirective, desktop only). The text
+// is in a .marquee-text span: inline (so the box's ellipsis still works) until it slides, by a
+// transform (smooth; text-indent was choppy).
+.marquee {
+  text-overflow: clip !important;
+
+  .marquee-text {
+    display: inline-block;
+    will-change: transform;
+    animation: marquee var(--marquee-duration, 4s) linear infinite alternate;
+  }
+}
+
+@keyframes marquee {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+
+  85%,
+  100% {
+    transform: translateX(var(--marquee-distance, 0));
+  }
+}

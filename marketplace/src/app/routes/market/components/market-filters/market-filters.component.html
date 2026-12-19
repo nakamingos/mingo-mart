@@ -10,6 +10,7 @@
 
           <ng-select
             fitDropdown
+            appMarquee=".ng-placeholder, .multi-select-label"
             class="trait-filter"
             [items]="$any(filterData()[key])"
             [(ngModel)]="activeTraitFilters[key]"
@@ -21,20 +22,19 @@
             [class.active]="hasActiveFilter(filters[key])"
             (change)="selectFilter($event)">
 
+            <!-- ng-select's own, with the text in a span: the marquee slides it (appMarquee) -->
+            <ng-template ng-placeholder-tmp>
+              <div class="ng-placeholder"><span class="marquee-text">{{ key === 'trait_count' ? 'Trait Count' : key }}</span></div>
+            </ng-template>
+
             <ng-template ng-multi-label-tmp let-items="items">
-              <span class="multi-select-label">
-                @if (items.length === 1) {
-                  {{ items[0].toString() }}
-                } @else {
-                  {{ items.length }} selected
-                }
-              </span>
+              <span class="multi-select-label"><span class="marquee-text">{{ items.length === 1 ? items[0].toString() : items.length + ' selected' }}</span></span>
             </ng-template>
 
             <ng-template ng-option-tmp let-item="item">
-              <span class="trait-option">
+              <span class="trait-option" appMarquee=".trait-option-label">
                 <span class="trait-option-checkbox"></span>
-                <span class="trait-option-label">{{ item.toString() }}</span>
+                <span class="trait-option-label"><span class="marquee-text">{{ item.toString() }}</span></span>
               </span>
             </ng-template>
           </ng-select>

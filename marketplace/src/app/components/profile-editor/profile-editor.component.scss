@@ -11,7 +11,7 @@
   flex-direction: column;
   width: 44rem;
   max-width: calc(100vw - 4rem);
-  padding: 2rem;
+  padding: 2rem 2rem 1.8rem;
   box-sizing: border-box;
 
   font-family: var(--secondary-font-stack);
@@ -35,6 +35,9 @@
   gap: 1rem;
   max-height: calc(100dvh - var(--header-height, 0px) - 8rem);
   overflow-y: auto;
+  // Room for a pressed button's 1px nudge down (the site's buttons' :active): without it, it
+  // overflows by that pixel, and a scrollbar comes and goes (the card's bottom padding is less by it)
+  padding-bottom: .2rem;
 }
 
 // Like the auction cards' arrows

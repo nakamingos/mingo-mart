@@ -47,7 +47,7 @@ export interface AppState {
   isMobile: boolean;
   isBrowserActive: boolean;
   menuActive: boolean;
-  activeMenuNav: 'main' | 'leaderboard' | 'curated';
+  activeMenuNav: 'main' | 'leaderboard' | 'curated' | 'connect';
   slideoutActive: boolean;
 
   /** Recent Activity's kinds of event; none means all */

@@ -35,6 +35,7 @@ import { LazyImageModule } from '@/modules/lazy-image.module';
 
     SearchComponent,
     CollectionsDropdownComponent,
+    MenuComponent,
 
     WalletAddressDirective,
   ],
@@ -60,6 +61,8 @@ export class HeaderComponent {
 
   toggleTheme$ = new Subject<void>();
   toggleMenu$ = new Subject<void>();
+  /** Connect: opens the connect window, or closes it when it's the one already open */
+  toggleConnect$ = new Subject<void>();
 
   isStandaloneMarket = environment.standalone;
 
@@ -80,6 +83,17 @@ export class HeaderComponent {
       tap(([click, menuActive]) => {
         // console.log('menuActive', menuActive);
         this.store.dispatch(appStateActions.setMenuActive({ menuActive: !menuActive }));
+      })
+    ).subscribe();
+
+    this.toggleConnect$.pipe(
+      withLatestFrom(this.menuActive$, this.store.select(appStateSelectors.selectActiveMenuNav)),
+      tap(([click, menuActive, menuNav]) => {
+        if (menuActive && menuNav === 'connect') {
+          this.store.dispatch(appStateActions.setMenuActive({ menuActive: false }));
+        } else {
+          this.web3Svc.connect();
+        }
       })
     ).subscribe();
   }

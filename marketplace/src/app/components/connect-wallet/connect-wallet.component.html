@@ -1,0 +1,154 @@
+<!-- Each view slides in over the last, like the menu's own views -->
+@switch (view()) {
+  @case ('list') {
+    <div class="view" animate.enter="slide-in" animate.leave="slide-out">
+      <ng-container [ngTemplateOutlet]="head" [ngTemplateOutletContext]="{ $implicit: 'Connect a wallet', showBack: false }" />
+      <div class="wallets">
+        @for (option of options(); track option.wallet.id) {
+          <ng-container [ngTemplateOutlet]="walletButton" [ngTemplateOutletContext]="{ $implicit: option }" />
+        }
+
+        @if (!phone) {
+          <button type="button" class="wallet" (click)="openScan()">
+            <span class="glyph" style="--icon: url('/qrcode.svg')"></span>
+            <span class="name">WalletConnect</span>
+            <ng-container [ngTemplateOutlet]="arrowIcon" />
+          </button>
+        } @else {
+          <!-- Phones: the rest of our list and WalletConnect's, to open in their app (a computer's QR code works with any) -->
+          <button type="button" class="wallet" (click)="view.set('more')">
+            <span class="glyph" style="--icon: url('/search-wallet.svg')"></span>
+            <span class="name">Search Wallet</span>
+            <span class="count">{{ moreCount() }}</span>
+            <ng-container [ngTemplateOutlet]="arrowIcon" />
+          </button>
+        }
+      </div>
+
+    </div>
+  }
+
+  @case ('more') {
+    <div class="view" animate.enter="slide-in" animate.leave="slide-out">
+      <ng-container [ngTemplateOutlet]="head" [ngTemplateOutletContext]="{ $implicit: moreTitle(), showBack: true }" />
+      <div class="search-bar">
+        <div class="search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input
+            type="text"
+            placeholder="Search Wallet"
+            autocapitalize="off"
+            autocorrect="off"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)" />
+          @if (search()) {
+            <button class="clear" type="button" aria-label="Clear" (click)="search.set('')">x</button>
+          }
+        </div>
+        <!-- WalletConnect Certified wallets only -->
+        <button
+          type="button"
+          class="certified-toggle"
+          [class.active]="certifiedOnly()"
+          [attr.aria-pressed]="certifiedOnly()"
+          aria-label="WalletConnect Certified only"
+          (click)="toggleCertified()">
+          <span class="glyph"></span>
+        </button>
+        <!-- A QR code to scan with another device's wallet -->
+        <button type="button" class="qr-button" aria-label="Show QR code" (click)="openScan()">
+          <span class="glyph"></span>
+        </button>
+      </div>
+
+      <div class="grid">
+        @for (option of more(); track option.wallet.id) {
+          <button type="button" class="card" [class.certified]="option.wallet.certified" (click)="choose(option)">
+            <img [src]="option.icon" alt="" loading="lazy" />
+            <span class="name">{{ option.wallet.name }}</span>
+            @if (option.wallet.certified) {
+              <span class="badge" aria-label="WalletConnect Certified"></span>
+            }
+          </button>
+        } @empty {
+          <p class="note">No wallet by that name.</p>
+        }
+      </div>
+
+      <p class="note">Not here? Open <b>{{ host }}</b> in your wallet app's own browser and it connects from there.</p>
+    </div>
+  }
+
+  @case ('scan') {
+    <div class="view" animate.enter="slide-in" animate.leave="slide-out">
+      <ng-container [ngTemplateOutlet]="head" [ngTemplateOutletContext]="{ $implicit: scanTitle(), showBack: true }" />
+      <div class="qr-box">
+        @if (qr(); as qr) {
+          <svg class="qr" [attr.viewBox]="'0 0 ' + qr.size + ' ' + qr.size" shape-rendering="crispEdges">
+            <rect class="qr-background" [attr.width]="qr.size" [attr.height]="qr.size" />
+            <path [attr.d]="qr.path" fill="#000" />
+          </svg>
+        }
+      </div>
+
+      <p class="caption">Scan this QR Code with your phone</p>
+      <div class="center">
+        <button type="button" class="copy" [disabled]="!uri()" (click)="copyLink()">
+          {{ copied() ? 'Copied' : 'Copy link' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @case ('phantom') {
+    <div class="view" animate.enter="slide-in" animate.leave="slide-out">
+      <ng-container [ngTemplateOutlet]="head" [ngTemplateOutletContext]="{ $implicit: 'Phantom', showBack: true }" />
+      <p class="note">
+        Phantom isn't installed in this browser, and it doesn't connect by QR code.
+        Add the extension from <a href="https://phantom.com/download" target="_blank" rel="noopener">phantom.com</a>
+        and reload, or pick another wallet.
+      </p>
+    </div>
+  }
+}
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+
+<!-- The menu's own Back bar (menu.component.html), then the title under it -->
+<ng-template #head let-title let-showBack="showBack">
+  @if (showBack) {
+    <div class="section-header">
+      <button type="button" (click)="back()">
+        <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
+        Back
+      </button>
+    </div>
+  }
+  <div class="head">
+    <h2>{{ title }}</h2>
+  </div>
+</ng-template>
+
+<ng-template #walletButton let-option>
+  <button type="button" class="wallet" (click)="choose(option)">
+    @if (option.icon) {
+      <img [src]="option.icon" alt="" />
+    } @else {
+      <span class="glyph" [style.--icon]="'url(' + option.glyph + ')'"></span>
+    }
+    <span class="name">{{ option.wallet.name }}</span>
+    @if (option.connector) {
+      <span class="tag">Installed</span>
+    }
+    <ng-container [ngTemplateOutlet]="arrowIcon" />
+  </button>
+</ng-template>
+
+<ng-template #arrowIcon>
+  <svg class="arrow" viewBox="0 0 15 25"><path d="m10 10h5v5h-5zm-5-5h5v5h-5zm0 10h5v5h-5zm-5-15h5v5h-5zm0 20h5v5h-5z" fill-rule="evenodd"/></svg>
+</ng-template>
+

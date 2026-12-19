@@ -9,7 +9,6 @@ import { GlobalState } from '@/models/global-state';
 
 import { HeaderComponent } from '@/components/header/header.component';
 import { FooterComponent } from '@/components/footer/footer.component';
-import { MenuComponent } from '@/components/menu/menu.component';
 import { NotificationsComponent } from '@/components/notifications/notifications.component';
 import { StatusBarComponent } from '@/components/status-bar/status-bar.component';
 import { EtchWithdrawalComponent } from '@/components/etch-withdrawal/etch-withdrawal.component';
@@ -35,7 +34,6 @@ import { environment } from '@environments/environment';
   imports: [
     RouterModule,
     WaIntersectionObserver,
-    MenuComponent,
     HeaderComponent,
     FooterComponent,
     NotificationsComponent,

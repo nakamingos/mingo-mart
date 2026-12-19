@@ -17,6 +17,7 @@ import { MarketItemGridComponent } from '@/components/market-item-grid/market-it
 import { NotificationComponent } from '@/components/notifications/notification/notification.component';
 import { LeaderboardComponent } from '@/components/leaderboard/leaderboard.component';
 import { CollectionsComponent } from '@/components/collections/collections.component';
+import { ConnectWalletComponent } from '@/components/connect-wallet/connect-wallet.component';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
@@ -48,6 +49,7 @@ import { environment } from '@environments/environment';
     NotificationComponent,
     LeaderboardComponent,
     CollectionsComponent,
+    ConnectWalletComponent,
     FormatCashPipe,
 
     WalletAddressDirective
@@ -65,6 +67,7 @@ export class MenuComponent {
   @ViewChild('menuMain') menuMain!: ElementRef;
   @ViewChild('menuLeaderboard') menuLeaderboard!: ElementRef;
   @ViewChild('menuCurated') menuCurated!: ElementRef;
+  @ViewChild('menuConnect') menuConnect!: ElementRef;
 
   address$ = this.store.select(appStateSelectors.selectWalletAddress);
   menuActive$ = this.store.select(appStateSelectors.selectMenuActive).pipe(
@@ -142,6 +145,7 @@ export class MenuComponent {
               { name: 'main', panel: this.menuMain },
               { name: 'leaderboard', panel: this.menuLeaderboard },
               { name: 'curated', panel: this.menuCurated },
+              { name: 'connect', panel: this.menuConnect },
             ];
             panels.forEach(({ name, panel }) => timeline.add(panel?.nativeElement ?? [], {
               opacity: menuNav === name ? 1 : 0,

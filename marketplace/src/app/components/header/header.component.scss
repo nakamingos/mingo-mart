@@ -13,6 +13,13 @@
 
   pointer-events: none;
 
+  // The menu panel lives in the header (see the template): not in its pixel type, and clickable
+  app-menu {
+    font-family: var(--primary-font-stack);
+    text-transform: none;
+    pointer-events: auto;
+  }
+
   .inner {
     position: relative;
     z-index: 10;
@@ -42,6 +49,7 @@
 
       pointer-events: all;
       position: relative;
+      z-index: 995; // Above the menu panel
       overflow: hidden;
 
       > svg {
@@ -135,6 +143,8 @@
 
     .user-tools {
       grid-area: user-tools;
+      position: relative;
+      z-index: 995; // Above the menu panel (994), which slides over the search and dropdown (99)
 
       display: flex;
       align-items: center;
@@ -289,10 +299,15 @@
             }
           }
 
+          // The arrow points the way the panel will move: < pulls it out, > pushes it back
+          &.menu .arrow svg {
+            transform: rotate(180deg);
+          }
+
           &.active {
             .arrow {
               svg {
-                transform: rotate(180deg);
+                transform: rotate(0deg);
               }
             }
           }

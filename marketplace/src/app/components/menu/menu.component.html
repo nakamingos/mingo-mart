@@ -158,6 +158,11 @@
   }
 </section>
 
+<!-- The connect window: Connect in the header opens the panel on it -->
+<section #menuConnect class="connect" [style]="{ 'opacity': '0' }">
+  <app-connect-wallet [active]="!!(menuActive$ | async) && (activeMenuNav$ | async) === 'connect'" />
+</section>
+
 <section #menuLeaderboard class="leaderboard" [style]="{ 'opacity': '0' }">
   <ng-template [ngTemplateOutlet]="sectionHeader" />
   <app-leaderboard />

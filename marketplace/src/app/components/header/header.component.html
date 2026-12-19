@@ -45,7 +45,7 @@
       } @else {
         <button
           class="connect"
-          (click)="web3Svc.connect()">
+          (click)="toggleConnect$.next()">
 
           Connect
         </button>
@@ -76,6 +76,12 @@
       </div>
     </div>
   </div>
+
+  <!-- In the header, between its layers: the panel slides over the search and collection dropdown,
+       under the logo and these buttons -->
+  @defer {
+    <app-menu />
+  }
 </div>
 
 <ng-template #logo>

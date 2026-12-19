@@ -61,5 +61,5 @@ export const setGroups = createAction(
 
 export const setActiveCollection = createAction(
   '[Data State] Set Active Collection',
-  props<{ activeCollection: Collection }>()
+  props<{ activeCollection: Collection | null }>()
 );

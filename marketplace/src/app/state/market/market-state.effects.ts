@@ -45,11 +45,12 @@ export class MarketStateEffects {
     ofType(marketStateActions.setMarketSlug),
     scan((acc, { marketSlug, loadMarketData }) => {
       const loaded = marketSlug === acc.current && acc.loaded;
-      const load = loadMarketData !== false && !loaded;
+      // No collection (null): nothing to load
+      const load = loadMarketData !== false && marketSlug !== null && !loaded;
       return { current: marketSlug, loaded: loaded || load, load };
-    }, { current: '' as string, loaded: false, load: false }),
+    }, { current: '' as string | null, loaded: false, load: false }),
     filter(({ load }) => load),
-    map(({ current }) => ({ marketSlug: current })),
+    map(({ current }) => ({ marketSlug: current! })),
     share(),
   );
 
@@ -76,9 +77,11 @@ export class MarketStateEffects {
       const { event } = payload as RouterNavigationPayload;
       if (event.urlAfterRedirects === '/') marketSlug = config.defaultCollection;
 
-      // Set market slug if available
+      // Set market slug if available; wallet pages are in no collection
       if (marketSlug) {
         actions.push(marketStateActions.setMarketSlug({ marketSlug }));
+      } else if (isWalletPage) {
+        actions.push(marketStateActions.setMarketSlug({ marketSlug: null, loadMarketData: false }));
       }
 
       actions.push(marketStateActions.setActiveTraitFilters({ traitFilters: queryParams }));
@@ -158,7 +161,8 @@ export class MarketStateEffects {
       if (!walletAddress) return of([]);
       return this.store.select(marketStateSelectors.selectMarketSlug).pipe(
         distinctUntilChanged(),
-        switchMap((slug) => this.dataSvc.fetchOwned(walletAddress, slug)),
+        // Outside every collection, nothing (not everything the wallet owns)
+        switchMap((slug) => slug ? this.dataSvc.fetchOwned(walletAddress, slug) : of([])),
       );
     }),
     // tap((items) => console.log('fetchOwned$', items)),
@@ -253,13 +257,13 @@ export class MarketStateEffects {
       this.store.select(marketStateSelectors.selectActiveTraitFilters),
       this.store.select(marketStateSelectors.selectActiveSort),
     ),
-    filter(([action, , marketType]) => {
-      return marketType === 'all' && (this.defaultFetchLength + 1) <= action.pagination.toIndex;
+    filter(([action, marketSlug, marketType]) => {
+      return !!marketSlug && marketType === 'all' && (this.defaultFetchLength + 1) <= action.pagination.toIndex;
     }),
     switchMap(([action, marketSlug, marketType, routeData, traitFilters, activeSort]) => {
       // console.log('paginateAll$', marketSlug);
       return this.dataSvc.fetchAllWithPagination(
-        marketSlug,
+        marketSlug!,
         action.pagination.fromIndex,
         action.pagination.toIndex,
         traitFilters,
@@ -289,12 +293,12 @@ export class MarketStateEffects {
       this.store.select(marketStateSelectors.selectActiveTraitFilters),
       this.store.select(marketStateSelectors.selectActiveSort),
     ),
-    filter(([_, marketType]) => marketType === 'all'),
+    filter(([_, marketType, slug]) => marketType === 'all' && !!slug),
     // tap(([action, marketType, slug, traitFilters, activeSort]) =>
     //   console.log('setTraitFilter$', {action, marketType, slug, traitFilters, activeSort})
     // ),
     switchMap(([_, __, slug, traitFilters, activeSort]) => {
-      return this.dataSvc.fetchAllWithPagination(slug, 0, this.defaultFetchLength, traitFilters, activeSort).pipe(
+      return this.dataSvc.fetchAllWithPagination(slug!, 0, this.defaultFetchLength, traitFilters, activeSort).pipe(
         mergeMap((data: MarketState['activeMarketRouteData']) => [
           marketStateActions.setActiveMarketRouteData({ activeMarketRouteData: data })
         ]),

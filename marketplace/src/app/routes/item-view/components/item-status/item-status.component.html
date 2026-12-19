@@ -60,4 +60,5 @@
 }
 
 <!-- An address: its Owned page in the item's collection, or on the explorer for an item outside our collections -->
-<ng-template #addressLink let-address>@if (item().slug) {<a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: address }"><app-address [address]="address" /></a>} @else {<a [href]="explorerUrl + '/address/' + address" target="_blank" rel="noopener"><app-address [address]="address" /></a>}</ng-template>
+<!-- In a collection: their items in it; outside one: their wallet page -->
+<ng-template #addressLink let-address>@if (item().slug) {<a [routerLink]="['/', 'curated', item().slug, 'market', 'owned']" [queryParams]="{ address: address }"><app-address [address]="address" /></a>} @else {<a [routerLink]="['/', address]"><app-address [address]="address" /></a>}</ng-template>

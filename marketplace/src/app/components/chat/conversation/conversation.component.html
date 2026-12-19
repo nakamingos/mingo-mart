@@ -18,9 +18,10 @@
 
       <div class="with">
         Chatting with
+        <!-- Their items in this page's collection; outside one, their wallet page -->
         <a
-          [routerLink]="['/', activeSlug, 'market', 'owned']"
-          [queryParams]="{ address: recipient }">
+          [routerLink]="activeSlug ? ['/', activeSlug, 'market', 'owned'] : ['/', recipient]"
+          [queryParams]="activeSlug ? { address: recipient } : {}">
 
           <app-address [address]="recipient" />
         </a>

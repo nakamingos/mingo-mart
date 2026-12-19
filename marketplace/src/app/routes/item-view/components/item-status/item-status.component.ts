@@ -38,7 +38,6 @@ import { getExternalEscrowByVenue } from '@/constants/escrow-venues';
 export class ItemStatusComponent {
 
   escrowAddress = environment.marketAddress;
-  explorerUrl = environment.explorerUrl;
   bridgeAddress = environment.bridgeAddress;
 
   item = input.required<MarketItem>();

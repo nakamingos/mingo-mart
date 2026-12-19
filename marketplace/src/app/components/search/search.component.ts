@@ -15,7 +15,8 @@ import { GlobalState, HistoryItem } from '@/models/global-state';
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
 import { selectMarketSlug } from '@/state/market/market-state.selectors';
-import { setMarketSlug } from '@/state/market/market-state.actions';
+import { selectCollections } from '@/state/data/data-state.selectors';
+import { isGroupSlug } from '@/constants/collection-groups';
 
 @Component({
   selector: 'app-search',
@@ -88,22 +89,28 @@ export class SearchComponent {
 
       if (!isEns && !isAddress && !possibleHashId && !isNumber) throw new Error('Invalid Search Parameters');
 
-      const activeSlug = await firstValueFrom(this.store.select(selectMarketSlug));
+      // The collection or group this page is in: none on the home page, wallet pages and items in
+      // no collection
+      const marketSlug = await firstValueFrom(this.store.select(selectMarketSlug));
+      const collections = await firstValueFrom(this.store.select(selectCollections));
+      const activeSlug = !this.onPageWithoutCollection() && marketSlug
+        && (isGroupSlug(marketSlug) || collections.some((c) => c.slug === marketSlug)) ? marketSlug : null;
+      const inCollection = !!activeSlug && !isGroupSlug(activeSlug);
+
       let address = addressInput;
       if (isEns) address = await this.web3Svc.getEnsOwner(addressInput);
       else address = this.web3Svc.verifyAddress(addressInput);
 
-      // A wallet: everything it owns from the home page and profiles (by the name searched, if it's
-      // an ENS name); its items in the collection, in one
-      if (address && this.onPageWithoutCollection()) await this.router.navigate(['/', isEns ? addressInput : address.toLowerCase()]);
-      else if (address) await this.router.navigate(['/', activeSlug, 'market', 'owned'], { queryParams: { address }});
+      // A wallet: its items in the collection or group, in one; elsewhere everything it owns (by
+      // the name searched, if it's an ENS name)
+      if (address && activeSlug) await this.router.navigate(['/', activeSlug, 'market', 'owned'], { queryParams: { address }});
+      else if (address) await this.router.navigate(['/', isEns ? addressInput : address.toLowerCase()]);
       else if (possibleHashId) await this.router.navigate(['/', 'details', addressInput]);
       else if (isNumber) {
-        // On the home page and profiles, a number is an ethscription number; in a collection, a
-        // token ID in it
-        const hashId = this.onPageWithoutCollection() && /^\d+$/.test(addressInput)
-          ? await this.dataSvc.getHashIdFromEthscriptionNumber(addressInput)
-          : await this.dataSvc.getHashIdFromTokenId(activeSlug, addressInput);
+        // In a collection, a number is a token ID in it; elsewhere (groups too) an ethscription number
+        const hashId = inCollection
+          ? await this.dataSvc.getHashIdFromTokenId(activeSlug!, addressInput)
+          : /^\d+$/.test(addressInput) ? await this.dataSvc.getHashIdFromEthscriptionNumber(addressInput) : null;
         if (hashId) await this.router.navigate(['/', 'details', hashId]);
         else throw new Error('Invalid Search Parameters');
       }

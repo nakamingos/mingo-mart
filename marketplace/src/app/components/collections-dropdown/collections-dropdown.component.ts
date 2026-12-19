@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { GlobalState } from '@/models/global-state';
 
-import { firstValueFrom, map } from 'rxjs';
+import { combineLatest, firstValueFrom, map } from 'rxjs';
 import { getRouterSelectors } from '@ngrx/router-store';
 
 import { Web3Service } from '@/services/web3.service';
@@ -14,6 +14,7 @@ import { MarketType } from '@/models/market.state';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
+import { selectMarketSlug } from '@/state/market/market-state.selectors';
 import * as appStateSelectors from '@/state/app/app-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
 import { NOMORELABS_SLUGS } from '@/constants/nomorelabs';
@@ -49,9 +50,15 @@ export class CollectionsDropdownComponent {
   groups$ = this.store.select(dataStateSelectors.selectGroups);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   dropdownActive$ = this.store.select(appStateSelectors.selectCollectionsMenuActive);
-  /** The wallet page (/<address or ENS>) and the home page have every collection: the button says Mingo Mart */
-  isWalletPage$ = this.store.select(getRouterSelectors().selectRouteData).pipe(
-    map((data) => data?.['walletPage'] === true || data?.['allCollections'] === true),
+  /**
+   * The wallet page (/<address or ENS>) and the home page have every collection, and an item in none
+   * is in none of them: the button says Mingo Mart
+   */
+  isWalletPage$ = combineLatest([
+    this.store.select(getRouterSelectors().selectRouteData),
+    this.store.select(selectMarketSlug),
+  ]).pipe(
+    map(([data, slug]) => data?.['walletPage'] === true || data?.['allCollections'] === true || slug === null),
   );
 
   imageBackgroundColor(defaultBackground?: string | null): string | null {

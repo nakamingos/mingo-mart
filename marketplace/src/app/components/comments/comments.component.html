@@ -35,10 +35,12 @@
         [class.has-more]="comment.replies?.length">
 
         <div class="comment-header">
+          <!-- Their items in this page's collection; outside one, their wallet page -->
+          @let commentSlug = (activeCollection$ | async)?.slug;
           <a
             class="author"
-            [routerLink]="['/', 'curated', $safeNavigationMigration((activeCollection$ | async)?.slug), 'market', 'owned']"
-            [queryParams]="{ address: comment.from }">
+            [routerLink]="commentSlug ? ['/', commentSlug, 'market', 'owned'] : ['/', comment.from]"
+            [queryParams]="commentSlug ? { address: comment.from } : {}">
 
             <app-avatar [address]="comment.from" />
             <app-address [address]="comment.from" />

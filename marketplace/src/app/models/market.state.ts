@@ -4,7 +4,8 @@ import { SortOption } from './sorts.model';
 
 export interface MarketState {
   marketType: MarketType | null;
-  marketSlug: string;
+  /** null on pages outside every collection: wallet pages, and items not in one */
+  marketSlug: string | null;
 
   marketData: MarketItem[];
   owned: MarketItem[];

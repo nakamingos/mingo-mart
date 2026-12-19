@@ -189,8 +189,35 @@
     font-weight: 400;
   }
 
+  // Your own wallet page: at the end of the name line (its editor opens in the middle of the view)
+  .left {
+    flex: 1;
+    min-width: 0;
+  }
+
+  // Like an active Add comment button
+  // Its padding hangs over the line (-1rem above and below): the name line stays as tall as its text
+  .left h2 button.edit-profile {
+    margin: -1rem 0 -1rem auto;
+    padding: 1rem;
+    white-space: nowrap;
+    color: rgba(var(--black), 1);
+    background-color: rgba(var(--highlight-text), 1);
+  }
+
+  // Ending where the grid does, not over the comments column beside it (the page's 30rem + 4rem gap)
+  &.beside-comments .left {
+    margin-right: 34rem;
+  }
+
+
   @media (max-width: $mobile) {
     grid-template-columns: 1fr;
+
+    // Comments go under the grid here
+    &.beside-comments .left {
+      margin-right: 0;
+    }
 
     &.with-picture {
       gap: 1.6rem;

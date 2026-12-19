@@ -7,6 +7,7 @@
           [marketType]="marketType"
           [marketItemData]="marketItemData"
           [profile]="profile$ | async"
+          [besideComments]="!!(globalConfig$ | async)?.comments"
         />
       } @else if ((activeCollection$ | async); as collection) {
         <app-market-header

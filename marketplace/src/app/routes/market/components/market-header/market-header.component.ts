@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed
 import { AsyncPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 
-import { combineLatest, from, map, of, switchMap, tap } from 'rxjs';
+import { combineLatest, from, map, of, switchMap } from 'rxjs';
 import { Store } from '@ngrx/store';
 
 import { selectConfig, selectWalletAddress } from '@/state/app/app-state.selectors';
@@ -17,6 +17,7 @@ import { WalletProfile } from '@/models/profile';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 import { InfoCardComponent } from '@/components/info-card/info-card.component';
+import { ProfileEditorComponent } from '@/components/profile-editor/profile-editor.component';
 import { TooltipDirective } from '@/directives/tooltip.directive';
 
 import { ChatService } from '@/services/chat.service';
@@ -36,6 +37,7 @@ import { environment } from '@environments/environment';
     WalletAddressDirective,
     AddressVenueLogoComponent,
     InfoCardComponent,
+    ProfileEditorComponent,
     TooltipDirective,
   ],
   selector: 'app-market-header',
@@ -62,9 +64,13 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   marketItemData = input.required<{ data: MarketItem[]; total: number; }>();
   /** The wallet page: the wallet's ethscriptions.com profile, if it has one */
   profile = input<WalletProfile | null>(null);
+  /** The comments column is beside the grid: the Edit Profile button ends where the grid does */
+  besideComments = input(false);
 
   /** The profile's info card (its bio) */
   infoOpen = signal(false);
+  /** Your own profile's editor (closed only by its x: what's typed isn't lost to a stray click) */
+  editorOpen = signal(false);
   /** Whether the profile picture loaded (a broken one isn't shown) */
   pictureFailed = signal(false);
 
@@ -72,15 +78,17 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   private linesObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
     const height = Math.round(entry.target.getBoundingClientRect().height);
     this.el.nativeElement.style.setProperty('--picture-size', `${height}px`);
+    // Pixel art or not depends on the size it's drawn at: again now it has one (it can load before,
+    // e.g. in a background tab, while it's still tiny)
+    const picture = this.el.nativeElement.querySelector<HTMLImageElement>('img.profile-picture');
+    if (picture?.complete) this.markPixelArt(picture);
   });
 
   /** The wallet page: how many collections its items are from */
   collectionCount = computed(() => new Set(this.marketItemData().data.map((item) => item.slug)).size);
 
   config$ = this.store.select(selectConfig);
-  walletAddress$ = this.store.select(selectWalletAddress).pipe(
-    tap((address) => console.log('walletAddress$', address))
-  );
+  walletAddress$ = this.store.select(selectWalletAddress);
 
   // ?address= on a collection's Owned page; the path on the wallet page, where it can be an ENS name
   routeParamAddress$ = combineLatest([this.route.paramMap, this.route.queryParams]).pipe(
@@ -107,6 +115,7 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
       if (banner) new Image().src = banner;
       untracked(() => {
         this.infoOpen.set(false);
+        this.editorOpen.set(false);
         this.pictureFailed.set(false);
       });
     });
@@ -123,7 +132,14 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
 
   toggleInfo(event: Event): void {
     event.stopPropagation();
+    this.editorOpen.set(false);
     this.infoOpen.update((open) => !open);
+  }
+
+  toggleEditor(event: Event): void {
+    event.stopPropagation();
+    this.infoOpen.set(false);
+    this.editorOpen.update((open) => !open);
   }
 
   @HostListener('document:click')

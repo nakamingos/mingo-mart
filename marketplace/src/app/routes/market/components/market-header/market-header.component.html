@@ -1,7 +1,7 @@
 @let wallet = profile();
 @let picture = !collection() && wallet?.image && !pictureFailed() ? wallet!.image : null;
 
-<div class="header-wrapper" [class.with-picture]="picture">
+<div class="header-wrapper" [class.with-picture]="picture" [class.beside-comments]="besideComments()">
   <!-- A wallet's profile picture, as tall as the three lines beside it -->
   @if (picture) {
     <ng-template #pictureTpl>
@@ -96,6 +96,16 @@
           </button>
         }
         </span>
+
+        <!-- Your own wallet page: your ethscriptions.com profile, to change (mainnet only, like reading it) -->
+        @if (!headerCollection && env.chainId === 1 && (address | lowercase) === (walletAddress$ | async)) {
+          <button type="button" class="edit-profile" [attr.aria-expanded]="editorOpen()" (click)="toggleEditor($event)">
+            Edit Profile
+          </button>
+          @if (editorOpen()) {
+            <app-profile-editor [address]="address" [profile]="wallet" (closed)="editorOpen.set(false)" />
+          }
+        }
       </h2>
     }
 

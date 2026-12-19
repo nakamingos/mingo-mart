@@ -1507,6 +1507,45 @@ export class Web3Service {
     return await walletClient?.sendTransaction(tx);
   }
 
+  /**
+   * Sends an ethscriptions.com profile: its data: URI to the zero address. Its transaction hash;
+   * waitForOutcome says whether it counted (from the wallet itself, to the zero address).
+   */
+  async inscribeProfile(dataUri: string): Promise<`0x${string}`> {
+    await this.switchNetwork();
+    const wallet = await getWalletClient(this.config);
+    const req = await wallet.prepareTransactionRequest({
+      chain: wallet.chain,
+      account: getAccount(this.config).address as `0x${string}`,
+      to: zeroAddress,
+      value: BigInt(0),
+      data: toHex(dataUri),
+    });
+    return await wallet.sendTransaction(req);
+  }
+
+  /**
+   * A transaction's outcome once it's in a block: whether it succeeded, and where it went. Asks both
+   * the site's RPC and the wallet's own (every 3s), so a site RPC that's behind, pruned or down
+   * can't leave it waiting forever.
+   */
+  async waitForOutcome(hash: `0x${string}`): Promise<{ success: boolean; to: string | null }> {
+    const publicClient = getPublicClient(this.config, { chainId: getChainId(this.config) });
+    for (;;) {
+      const fromSite = publicClient?.getTransactionReceipt({ hash })
+        .then((receipt) => ({ success: receipt.status === 'success', to: receipt.to }))
+        .catch(() => null) ?? Promise.resolve(null);
+      const fromWallet = getWalletClient(this.config)
+        .then((wallet) => wallet.request({ method: 'eth_getTransactionReceipt', params: [hash] } as any))
+        .then((receipt: any) => receipt?.status ? { success: receipt.status === '0x1', to: receipt.to ?? null } : null)
+        .catch(() => null);
+      const [site, wallet] = await Promise.all([fromSite, fromWallet]);
+      const outcome = site ?? wallet;
+      if (outcome) return outcome;
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+  }
+
   //////////////////////////////////
   // UTILS /////////////////////////
   //////////////////////////////////

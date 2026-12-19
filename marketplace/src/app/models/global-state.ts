@@ -177,6 +177,7 @@ export type TxFunction =
   | 'mint'
   | 'tic'
   | 'ticDelete'
+  | 'profile'
   | 'sendToAuction'
   | 'createBid'
   | 'settleAuction'

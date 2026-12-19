@@ -7,7 +7,7 @@ import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, defer, retry, take } from 'rxjs';
+import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -29,6 +29,10 @@ import * as appStateActions from '@/state/app/app-state.actions';
 import { upsertNotification } from '@/state/notification/notification.actions';
 
 import { environment } from '@environments/environment';
+
+const ETHSCRIPTIONS_API = 'https://api.ethscriptions.com';
+/** Floored's keyless copy of api.ethscriptions.com (the same open-source API), when that one's down */
+const FLOORED_ETHSCRIPTIONS_API = 'https://ethscriptions-api.flooredape.io';
 
 const supabaseUrl = environment.supabaseUrl;
 const supabaseKey = environment.supabaseKey;
@@ -1020,6 +1024,31 @@ export class DataService {
    */
   /** Each wallet's profile lookup (lowercase address), so revisits don't ask again */
   private profiles = new Map<string, Promise<WalletProfile | null>>();
+  /** Profiles saved here (profile editor), until api.ethscriptions.com has them */
+  private savedProfiles = new Map<string, { hashId: string; profile: WalletProfile | null; at: number }>();
+  /** A wallet (lowercase address) whose profile was just saved: pages showing it fetch it again */
+  profileSaved$ = new Subject<string>();
+
+  /**
+   * A profile just inscribed (its JSON, in transaction `hashId`): every page shows it now, before
+   * api.ethscriptions.com has it
+   */
+  setSavedProfile(address: string, hashId: string, json: Record<string, unknown>): void {
+    const key = address.toLowerCase();
+    const profile = parseProfileJson(json, hashId);
+    this.savedProfiles.set(key, { hashId: hashId.toLowerCase(), profile, at: Date.now() });
+    this.profiles.set(key, Promise.resolve(profile));
+    this.profileSaved$.next(key);
+  }
+
+  /**
+   * Whether an ethscription with exactly this content (a data: URI) exists already; null if neither
+   * api.ethscriptions.com nor Floored's copy of it could say
+   */
+  async contentExists(dataUri: string): Promise<boolean | null> {
+    const found = await this.lookupContent(dataUri, [ETHSCRIPTIONS_API, FLOORED_ETHSCRIPTIONS_API]);
+    return found === null ? null : !!found;
+  }
 
   /**
    * A wallet's ethscriptions.com profile: the newest profile it inscribed to the zero address, from
@@ -1041,6 +1070,9 @@ export class DataService {
           const zero = '0x' + '0'.repeat(40);
           const newest = (res?.result ?? []).find((item: any) => item?.initial_owner?.toLowerCase() === zero);
           const profile = newest ? parseWalletProfile(newest) : null;
+          // Just saved here: ours until the API has it (it's a block or so behind)
+          const saved = this.savedProfiles.get(key);
+          if (saved && saved.hashId !== profile?.hashId && Date.now() - saved.at < 30 * 60 * 1000) return saved.profile;
           // A picture pasted in (a data: URI) can still be an ethscription: the same content
           if (profile?.image?.startsWith('data:') && !profile.imageHashId) {
             profile.imageHashId = await this.findEthscriptionByContent(profile.image);
@@ -1063,13 +1095,58 @@ export class DataService {
    * page: https or localhost)
    */
   private async findEthscriptionByContent(dataUri: string): Promise<string | null> {
+    return (await this.lookupContent(dataUri, [ETHSCRIPTIONS_API])) || null;
+  }
+
+  /**
+   * The ethscription with exactly this content, asking each API in turn until one answers: its hash,
+   * false if there's none, null if none of them answered (or the page can't hash: https or localhost)
+   */
+  private async lookupContent(dataUri: string, apis: string[]): Promise<string | false | null> {
     if (!globalThis.crypto?.subtle) return null;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUri));
+    const sha = '0x' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    for (const api of apis) {
+      try {
+        const res = await firstValueFrom(this.http.get<any>(`${api}/v2/ethscriptions/exists/${sha}`).pipe(timeout(8000)));
+        if (res?.result?.exists === false) return false;
+        const hashId = res?.result?.exists === true ? res.result.ethscription?.transaction_hash : null;
+        if (typeof hashId === 'string' && /^0x[0-9a-f]{64}$/i.test(hashId)) return hashId.toLowerCase();
+      } catch {
+        // The next API
+      }
+    }
+    return null;
+  }
+
+  /**
+   * An ethscription's mimetype (image/png …), from api.ethscriptions.com or else Floored's copy of
+   * it: false if there's no ethscription with that ID, null if neither answered
+   */
+  async ethscriptionMimetype(hashId: string): Promise<string | false | null> {
+    for (const api of [ETHSCRIPTIONS_API, FLOORED_ETHSCRIPTIONS_API]) {
+      try {
+        const res = await firstValueFrom(this.http.get<any>(`${api}/v2/ethscriptions/${hashId.toLowerCase()}`).pipe(timeout(8000)));
+        const mimetype = res?.result?.mimetype;
+        if (typeof mimetype === 'string') return mimetype.toLowerCase();
+      } catch (err: any) {
+        if (err?.status === 404) return false;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether a domain exists (has DNS records), from Cloudflare's DNS over HTTPS: false if there's no
+   * such domain, null if it couldn't say. For the profile editor's website warning.
+   */
+  async domainExists(host: string): Promise<boolean | null> {
     try {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUri));
-      const sha = '0x' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      const res = await firstValueFrom(this.http.get<any>(`https://api.ethscriptions.com/v2/ethscriptions/exists/${sha}`));
-      const hashId = res?.result?.exists ? res.result.ethscription?.transaction_hash : null;
-      return typeof hashId === 'string' && /^0x[0-9a-f]{64}$/i.test(hashId) ? hashId.toLowerCase() : null;
+      const res = await firstValueFrom(this.http.get<any>('https://cloudflare-dns.com/dns-query', {
+        params: { name: host, type: 'A' },
+        headers: { accept: 'application/dns-json' },
+      }).pipe(timeout(5000)));
+      return res?.Status === 0 ? true : res?.Status === 3 ? false : null;
     } catch {
       return null;
     }
@@ -1973,19 +2050,30 @@ function parseWalletProfile(item: any): WalletProfile | null {
   } catch {
     return null;
   }
+  return parseProfileJson(json, item.transaction_hash);
+}
+
+/** A profile's JSON (inscribed in transaction `hashId`) as a WalletProfile; null if it says nothing */
+export function parseProfileJson(json: any, hashId: unknown): WalletProfile | null {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
 
   const text = (value: unknown, max: number) => typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
   const links: { title?: unknown; url?: unknown }[] = Array.isArray(json.links) ? json.links.filter((link: any) => link && typeof link === 'object') : [];
-  const twitter = links.map((link) => profileXUrl(link.url)).find((url) => url) ?? null;
-  const website = links
-    .filter((link) => !profileXUrl(link.url))
-    .map((link) => typeof link.url === 'string' ? link.url.trim() : '')
-    .map((url) => url && !/^[a-z]+:/i.test(url) ? `https://${url}` : url)
-    .find((url) => /^https?:\/\/[^\s]+$/i.test(url)) ?? null;
+  // By their titles first: a website can be an X link too (an alt account)
+  const titled = (title: RegExp) => links.find((link) => typeof link.title === 'string' && title.test(link.title.trim()));
+  const webUrl = (value: unknown) => {
+    const url = typeof value === 'string' ? value.trim() : '';
+    const withScheme = url && !/^[a-z]+:/i.test(url) ? `https://${url}` : url;
+    return /^https?:\/\/[^\s]+$/i.test(withScheme) ? withScheme : null;
+  };
+  const websiteLink = titled(/^website$/i);
+  const twitter = profileXUrl(titled(/^(?:twitter|x)$/i)?.url)
+    ?? links.filter((link) => link !== websiteLink).map((link) => profileXUrl(link.url)).find((url) => url) ?? null;
+  const website = webUrl(websiteLink?.url)
+    ?? links.filter((link) => !profileXUrl(link.url)).map((link) => webUrl(link.url)).find((url) => url) ?? null;
 
   const profile: WalletProfile = {
-    hashId: String(item.transaction_hash).toLowerCase(),
+    hashId: String(hashId).toLowerCase(),
     name: text(json.name, 60),
     image: profileImageUrl(json.image),
     banner: profileImageUrl(json.banner),
@@ -1993,6 +2081,7 @@ function parseWalletProfile(item: any): WalletProfile | null {
     description: text(json.description, 2000),
     twitter,
     website,
+    json,
   };
   return profile.name || profile.image || profile.banner || profile.description || twitter || website ? profile : null;
 }

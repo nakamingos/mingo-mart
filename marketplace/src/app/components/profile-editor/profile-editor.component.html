@@ -1,0 +1,175 @@
+<button type="button" class="close" aria-label="Close" (click)="closed.emit()">
+  <svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><g fill-rule="evenodd"><path d="m6 6h3v3h-3z"/><path d="m3 3h3v3h-3z"/><path d="m3 9h3v3h-3z"/><path d="m0 0h3v3h-3z"/><path d="m0 12h3v3h-3z"/><path d="m12 3h-3v3h3z"/><path d="m12 9h-3v3h3z"/><path d="m15 0h-3v3h3z"/><path d="m15 12h-3v3h3z"/></g></svg>
+</button>
+
+<!-- Scrolls inside the card on short screens (the close button sits over its edge) -->
+<div class="scroll">
+<div class="editor-header">
+  <h2>{{ preview() ? 'Preview' : 'Edit Profile' }}</h2>
+</div>
+
+@if (preview(); as preview) {
+  <!-- The profile as it will be saved, as the wallet page shows it -->
+  @let p = preview.profile;
+  <div class="preview">
+    @if (p?.banner && !bannerFailed()) {
+      <img
+        #bannerImg
+        class="preview-banner"
+        [src]="p!.banner"
+        [class.pixelated]="bannerPixelated()"
+        alt=""
+        (load)="bannerPixelated.set(isPixelArt(bannerImg))"
+        (error)="bannerFailed.set(true)" />
+    }
+    <div class="preview-name-line">
+      @if (p?.image && !pictureFailed()) {
+        <img
+          #pictureImg
+          class="preview-picture"
+          [src]="p!.image"
+          [class.pixelated]="picturePixelated()"
+          alt=""
+          (load)="picturePixelated.set(isPixelArt(pictureImg))"
+          (error)="pictureFailed.set(true)" />
+      }
+      <div class="preview-title">
+        <h3>{{ p?.name || 'No name' }}</h3>
+        @if (p?.twitter || p?.website) {
+          <div class="preview-links">
+            @if (p!.twitter) {
+              <a [href]="p!.twitter" target="_blank" rel="noopener" aria-label="Twitter"><span class="icon" style="--icon: url(/x-logo.svg)"></span></a>
+            }
+            @if (p!.website) {
+              <a [href]="p!.website" target="_blank" rel="noopener nofollow" aria-label="Website"><span class="icon" style="--icon: url(/external.svg)"></span></a>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    @if (p?.description) {
+      <p class="preview-description">{{ p!.description }}</p>
+    }
+
+    @for (note of imageNotes(); track note.text) {
+      <p class="note error">{{ note.text }}</p>
+    }
+    @if (websiteWarning(); as warning) {
+      <p class="note error">{{ warning }}</p>
+    }
+    @if (error(); as error) {
+      <p class="note error">{{ error }}</p>
+    } @else if (status() === 'wallet') {
+      <p class="note">Confirm the transaction in your wallet.</p>
+    } @else if (status() === 'pending') {
+      <p class="note">Saving: waiting for the transaction to confirm.</p>
+    }
+
+    <div class="footer">
+      <button type="button" class="back" [class.disabled]="status() !== 'idle'" (click)="back()">Back</button>
+      <button type="button" class="primary" [class.disabled]="status() !== 'idle' || imageBlocked()" (click)="save()">
+        {{ status() === 'idle' ? 'Save' : 'Saving...' }}
+      </button>
+    </div>
+  </div>
+} @else {
+<form class="fields" (submit)="$event.preventDefault(); review()">
+  <label>
+    <span class="label">Name</span>
+    <input
+      type="text"
+      placeholder="Name"
+      autocomplete="off"
+      [maxLength]="nameMax"
+      [value]="values().name"
+      (input)="set('name', $any($event.target).value)" />
+  </label>
+
+  <label>
+    <span class="label">Description</span>
+    <textarea
+      rows="4"
+      placeholder="Description"
+      [maxLength]="descriptionMax"
+      [value]="values().description"
+      (input)="set('description', $any($event.target).value)"></textarea>
+  </label>
+
+  <label>
+    <span class="label">Profile Image URL or Ethscription ID</span>
+    <input
+      type="text"
+      inputmode="url"
+      placeholder="https://, 0x… or data:image/…;base64,…"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      [value]="values().image"
+      (input)="set('image', $any($event.target).value)" />
+    @if (imageHint(values().image); as hint) {
+      <span class="hint" [class.error]="hint.error">{{ hint.text }}</span>
+    }
+  </label>
+
+  <label>
+    <span class="label">Banner Image URL or Ethscription ID (1400 x 350)</span>
+    <input
+      type="text"
+      inputmode="url"
+      placeholder="https://, 0x… or data:image/…;base64,…"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      [value]="values().banner"
+      (input)="set('banner', $any($event.target).value)" />
+    @if (imageHint(values().banner); as hint) {
+      <span class="hint" [class.error]="hint.error">{{ hint.text }}</span>
+    }
+  </label>
+
+  <label>
+    <span class="label">Twitter</span>
+    <input
+      type="text"
+      inputmode="url"
+      placeholder="https://x.com/username"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      [value]="values().twitter"
+      (input)="set('twitter', $any($event.target).value)" />
+  </label>
+
+  <!-- Ours, not on ethscriptions.com's form: a link beside Twitter's in the same profile -->
+  <label>
+    <span class="label">Website</span>
+    <input
+      type="text"
+      inputmode="url"
+      placeholder="https://"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      [value]="values().website"
+      (input)="set('website', $any($event.target).value)" />
+    @if (websiteNote(); as note) {
+      <span class="hint">{{ note }}</span>
+    }
+  </label>
+
+  @if (error(); as error) {
+    <p class="note error">{{ error }}</p>
+  } @else if (status() === 'checking') {
+    <p class="note">Checking the ethscription IDs.</p>
+  } @else if (unchanged()) {
+    <p class="note">That's your profile as it is already: saving it again would only cost gas.</p>
+  }
+
+  <div class="footer">
+    <button type="submit" class="primary" [class.disabled]="!changed() || status() !== 'idle'">
+      {{ status() === 'checking' ? 'Checking...' : 'Preview' }}
+    </button>
+  </div>
+</form>
+}
+</div>

@@ -1,0 +1,265 @@
+@use '@scss/abstracts/variables' as *;
+
+// Like the auction cards, in the middle of the view under the site header
+:host {
+  position: fixed;
+  z-index: 100;
+  top: calc(50% + var(--header-height, 0px) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: 44rem;
+  max-width: calc(100vw - 4rem);
+  padding: 2rem;
+  box-sizing: border-box;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-size: 1rem;
+  font-weight: 400;
+  color: rgba(var(--white), 1);
+
+  background-color: rgba(var(--bid-color), 1);
+  box-shadow: .5rem .5rem 0 0 rgba(var(--transferred-color), 1);
+
+  @media (max-width: $mobile) {
+    width: calc(100vw - 4rem);
+    max-width: none;
+  }
+}
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100dvh - var(--header-height, 0px) - 8rem);
+  overflow-y: auto;
+}
+
+// Like the auction cards' arrows
+.close {
+  position: absolute;
+  top: -1rem;
+  right: -.2rem;
+  display: flex;
+  padding: .5rem;
+  margin: 0;
+  border: none;
+  cursor: pointer;
+  background-color: rgba(var(--header-text), 1);
+
+  svg {
+    width: 1.25rem;
+    height: 1.25rem;
+
+    path {
+      fill: rgba(var(--header-highlight), 1);
+    }
+  }
+}
+
+// Like an auction card's name line
+.editor-header {
+  padding-bottom: 1rem;
+  margin-bottom: .5rem;
+  border-bottom: 2px solid rgba(var(--white), .1);
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    font-size: 1.4rem;
+    font-weight: 400;
+    color: rgba(var(--white), 1);
+  }
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+  }
+
+  // Like the auction cards' labels
+  .label {
+    font-size: 1rem;
+    font-weight: 400;
+    color: rgba(var(--white), .5);
+  }
+
+  // Like the bid box: the page's background under the inputs' tint
+  input,
+  textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 1.2rem;
+    border: none;
+    border-radius: 0;
+    outline: none;
+
+    // Typed in the page's own font, as written (not the card's pixel capitals)
+    font-family: var(--primary-font-stack);
+    text-transform: none;
+    font-weight: 500;
+    font-size: 1.6rem;
+    color: rgba(var(--text-color), 1);
+    background-image: linear-gradient(rgba(var(--text-color), .1), rgba(var(--text-color), .1));
+    background-color: rgba(var(--background), 1);
+
+    &:focus {
+      background-image: linear-gradient(rgba(var(--text-color), .2), rgba(var(--text-color), .2));
+    }
+
+    &::placeholder {
+      font-size: 1.4rem;
+      color: rgba(var(--text-color), .3);
+    }
+  }
+
+  // Sized for Montserrat, whose capitals are 4/5 of Pizzascript's at the same size (the bid box's
+  // 4.6rem is for Pizzascript)
+  input {
+    height: 3.7rem;
+  }
+
+  textarea {
+    min-height: 7.4rem;
+    padding: 1rem 1.2rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  // Under a field: the base64 gas note
+  .hint {
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: rgba(var(--white), .6);
+
+    &.error {
+      color: rgba(var(--white), 1);
+    }
+  }
+
+}
+
+.footer {
+  display: flex;
+  gap: 1rem;
+}
+
+// Like Place Bid: the header's points and side-panel buttons, in either theme
+.footer button {
+  padding: 1rem 2rem;
+  margin: 0;
+  border: none;
+  cursor: pointer;
+
+  font-family: var(--secondary-font-stack);
+  text-transform: uppercase;
+  font-weight: 400;
+  font-size: 1.2rem;
+  color: rgba(var(--header-highlight), 1);
+  background-color: rgba(var(--header-text), 1);
+
+  // Back: the card's own colours, outlined
+  &.back {
+    color: rgba(var(--white), 1);
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px rgba(var(--white), .5);
+  }
+
+  &.disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+}
+
+// Never bold: Pizzascript has no bold (the site's .error would make one up)
+.note {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: rgba(var(--white), .8);
+}
+
+// The profile as it will be saved: its banner, its picture beside its name and links, its bio
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+
+  img.pixelated {
+    image-rendering: pixelated;
+  }
+}
+
+.preview-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+}
+
+.preview-name-line {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.preview-picture {
+  display: block;
+  flex: none;
+  width: 8rem;
+  height: 8rem;
+  object-fit: cover;
+  background-color: rgba(var(--white), .1);
+}
+
+.preview-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+}
+
+.preview-links {
+  display: flex;
+  gap: 1.2rem;
+
+  a {
+    color: rgba(var(--white), 1);
+  }
+
+  .icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+    background-color: currentColor;
+    mask: var(--icon) center / contain no-repeat;
+  }
+}
+
+.preview-description {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -17,4 +17,6 @@ export interface WalletProfile {
   twitter: string | null;
   /** The first other link, if any */
   website: string | null;
+  /** The profile's JSON as inscribed: the editor starts from it, and keeps what it doesn't edit */
+  json: Record<string, unknown>;
 }

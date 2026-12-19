@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 
-import { combineLatest, filter, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { combineLatest, filter, from, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 
 import { MarketSortsComponent } from './components/market-sorts/market-sorts.component';
 import { MarketHeaderComponent } from './components/market-header/market-header.component';
@@ -142,7 +142,14 @@ export class MarketComponent {
   /** The wallet page's ethscriptions.com profile (name, picture, banner, bio), for its header */
   profile$ = this.isWalletPage
     ? this.routeParamAddress$.pipe(
-      switchMap((address) => address ? from(this.dataSvc.fetchWalletProfile(address)) : of(null)),
+      // Again when it's saved (the profile editor)
+      switchMap((address) => address
+        ? this.dataSvc.profileSaved$.pipe(
+          filter((saved) => saved === address.toLowerCase()),
+          startWith(address),
+          switchMap(() => from(this.dataSvc.fetchWalletProfile(address))),
+        )
+        : of(null)),
       shareReplay({ bufferSize: 1, refCount: true }),
     )
     : of(null);

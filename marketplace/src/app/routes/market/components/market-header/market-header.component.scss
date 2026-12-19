@@ -172,7 +172,19 @@
     }
   }
 
+  // Right under the name and wallet, from where they start: off the info button it ran off
+  // skinny screens
+  .left h2 {
+    position: relative;
+
+    .links {
+      position: static;
+    }
+  }
+
+  // Over the count line: the name line's 2rem padding below it, less the gap
   app-info-card {
+    top: calc(100% - .8rem);
     font-size: 1rem;
     font-weight: 400;
   }
@@ -184,16 +196,11 @@
       gap: 1.6rem;
     }
 
-    // The info card opens over the name line and the picture beside it, as wide as both: from the
-    // info button it would run off the screen
+    // Phones: under the picture too, as wide as both
     .left h2 {
-      position: relative;
-
-      .links {
-        position: static;
-      }
-
+      // No padding under the name line here, and the count already starts below the gap
       app-info-card {
+        top: calc(100% + 1.2rem);
         left: calc(-1 * (var(--phone-picture) + 1.2rem));
         width: calc(100% + var(--phone-picture) + 1.2rem);
         max-width: none;

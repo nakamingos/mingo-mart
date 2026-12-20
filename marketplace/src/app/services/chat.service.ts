@@ -382,24 +382,12 @@ export class ChatService {
     });
   }
 
-    /**
-   * Checks if a message belongs to a specific conversation
-   * @param message The normalized message to check
-   * @param conversation The conversation info to check against
-   * @param currentAddress The current user's Ethereum address
-   * @returns boolean indicating if the message belongs to the conversation
+  /**
+   * Checks if a message belongs to a specific conversation: by its id (the sender alone can't
+   * tell, since your own messages are in every one of your conversations)
    */
-  private isMessageFromConversation(message: NormalizedMessage, conversation: NormalizedConversation, currentAddress: string): boolean {
-    // For DMs, check if the message sender is one of the conversation participants
-    const conversationParticipants = [
-      currentAddress.toLowerCase(),
-      ...conversation.members.map(m => m.identifier.toLowerCase())
-    ];
-
-    // We need to get the sender's address from their inbox ID
-    // For now, we'll use a simple approach and check if the sender inbox ID matches
-    // the conversation's peer inbox ID or is the current user
-    return message.senderInboxId === conversation.peerInboxId || message.self;
+  private isMessageFromConversation(message: NormalizedMessage, conversation: NormalizedConversation): boolean {
+    return message.conversationId === conversation.id;
   }
 
   /**
@@ -416,7 +404,7 @@ export class ChatService {
       const conversation = conversations[i];
 
       // Check if this message belongs to this conversation
-      if (this.isMessageFromConversation(newMessage, conversation, currentAddress)) {
+      if (this.isMessageFromConversation(newMessage, conversation)) {
         // Update the conversation with the latest message info
         conversations[i] = {
           ...conversation,

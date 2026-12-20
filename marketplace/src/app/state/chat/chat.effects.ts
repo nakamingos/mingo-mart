@@ -5,7 +5,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 
 import { GlobalState, Notification, UnreadConversations } from '@/models/global-state';
 
-import { Observable, EMPTY, concat, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap } from 'rxjs';
+import { Observable, EMPTY, concat, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap, takeUntil } from 'rxjs';
 
 import { ChatService } from '@/services/chat.service';
 import { DataService } from '@/services/data.service';
@@ -16,7 +16,7 @@ import { UtilService } from '@/services/util.service';
 import { setWalletAddress } from '@/state/app/app-state.actions';
 import { selectWalletAddress } from '@/state/app/app-state.selectors';
 
-import { setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
+import { resetChatSession, setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
 import { selectActiveConversation, selectConversations, selectUnreadConversations } from './chat.selectors';
 
 import { upsertNotification } from '@/state/notification/notification.actions';
@@ -24,35 +24,47 @@ import { upsertNotification } from '@/state/notification/notification.actions';
 @Injectable()
 export class ChatEffects {
 
+  /** The signed-in wallet's inbox is signed out of: its streams stop */
+  // A getter: fields are set before the constructor's parameters are
+  private get walletChanged$() {
+    return this.actions$.pipe(ofType(resetChatSession));
+  }
+
+  // A different wallet (or none): sign out of the previous one's inbox first, or its chats stay up
+  // and what's sent goes from it
   hasAccount$ = createEffect(() => this.actions$.pipe(
     ofType(setWalletAddress),
-    distinctUntilChanged((prev, curr) => prev.walletAddress === curr.walletAddress),
-    switchMap(({ walletAddress }) => {
-      return from(this.chatSvc.hasStoredUserSalt(walletAddress as `0x${string}`));
+    map(({ walletAddress }) => walletAddress?.toLowerCase()),
+    distinctUntilChanged(),
+    switchMap((walletAddress) => {
+      this.chatSvc.disconnectXmtp();
+      if (!walletAddress) return of(resetChatSession());
+      return concat(
+        of(resetChatSession()),
+        from(this.chatSvc.hasStoredUserSalt(walletAddress as `0x${string}`)).pipe(
+          map((hasAccount) => setHasAccount({ hasAccount })),
+        ),
+      );
     }),
-    map((hasAccount) => setHasAccount({ hasAccount })),
   ));
 
   // If it can't (this browser's chat data is gone, or it isn't one of the inbox's devices any more),
   // the chat window offers to sign in
   loginAccount$ = createEffect(() => this.actions$.pipe(
     ofType(setHasAccount),
-    filter(({ hasAccount }) => !!hasAccount),
-    switchMap(() => {
-      return this.store.select(selectWalletAddress).pipe(
-        switchMap((walletAddress) => concat(
-          of(setChatSigningIn({ signingIn: true })),
-          from(this.chatSvc.connectExistingXmtpUser('', walletAddress as `0x${string}`)).pipe(
-            map(({ connected, activeInboxId }) => setChatConnected({ connected, activeInboxId })),
-            catchError((error) => {
-              console.warn('Could not sign in to XMTP on its own', error);
-              return EMPTY;
-            }),
-          ),
-          of(setChatSigningIn({ signingIn: false })),
-        )),
-      )
-    }),
+    withLatestFrom(this.store.select(selectWalletAddress)),
+    filter(([{ hasAccount }, walletAddress]) => !!hasAccount && !!walletAddress),
+    switchMap(([_, walletAddress]) => concat(
+      of(setChatSigningIn({ signingIn: true })),
+      from(this.chatSvc.connectExistingXmtpUser('', walletAddress!.toLowerCase() as `0x${string}`)).pipe(
+        map(({ connected, activeInboxId }) => setChatConnected({ connected, activeInboxId })),
+        catchError((error) => {
+          console.warn('Could not sign in to XMTP on its own', error);
+          return EMPTY;
+        }),
+      ),
+      of(setChatSigningIn({ signingIn: false })),
+    ).pipe(takeUntil(this.walletChanged$))),
   ));
 
   conversations$ = createEffect(() => this.actions$.pipe(
@@ -60,6 +72,7 @@ export class ChatEffects {
     withLatestFrom(this.store.select(selectWalletAddress)),
     filter(([{ connected }, walletAddress]) => connected && !!walletAddress),
     switchMap(([_, walletAddress]) => this.chatSvc.listAndStreamAllDms(walletAddress?.toLowerCase() as `0x${string}`).pipe(
+      takeUntil(this.walletChanged$),
       switchMap((convos) => {
         // Get the other person's address (not the logged-in user)
         const otherAddresses = convos.map(convo => {
@@ -91,16 +104,21 @@ export class ChatEffects {
     filter(([{ connected }, walletAddress]) => connected && !!walletAddress),
     switchMap(([_, walletAddress]) => {
       return this.chatSvc.streamAllMessages(walletAddress as `0x${string}`).pipe(
+        takeUntil(this.walletChanged$),
         withLatestFrom(
           this.store.select(selectConversations),
           this.store.select(selectActiveConversation),
           this.store.select(selectUnreadConversations)
         ),
-        switchMap(([message, conversations, activeConversation, unreadConversations]) => {
+        switchMap(([streamed, conversations, activeConversation, unreadConversations]) => {
+          // Counted under the conversation as listed (the person may have more than one DM with you)
+          const listed = conversations?.find((conversation) => this.chatSvc.isMessageInConversation(streamed, conversation));
+          const message = { ...streamed, conversationId: listed?.id ?? streamed.conversationId };
+
           // If message is for active conversation, clear its unread count
-          if (message.conversationId === activeConversation?.id) {
+          if (activeConversation && this.chatSvc.isMessageInConversation(message, activeConversation)) {
             return of([
-              clearUnreadForConversation({ conversationId: message.conversationId })
+              clearUnreadForConversation({ conversationId: activeConversation.id })
             ]);
           }
 
@@ -183,7 +201,7 @@ export class ChatEffects {
     ofType(setChat),
     switchMap(({ activeConversationId }) => {
       if (!activeConversationId) return of(null);
-      return this.chatSvc.getAndStreamConversationMessages(activeConversationId);
+      return this.chatSvc.getAndStreamConversationMessages(activeConversationId).pipe(takeUntil(this.walletChanged$));
     }),
     map((conversation) => setActiveConversation({ conversation })),
   ));

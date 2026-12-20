@@ -9,6 +9,8 @@ export interface NormalizedMessage {
   self: boolean;
   conversationId: string;
   senderAddress?: string;
+  /** A DM's other person (its inbox), whichever of their DMs it's in */
+  peerInboxId?: string;
   fallback?: string;
   deliveryStatus?: DecodedMessage['deliveryStatus'];
 }

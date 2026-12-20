@@ -30,6 +30,9 @@ export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
   on(actions.setChat, (state, { active, activeConversationId }) => {
     return { ...state, active, activeConversationId: activeConversationId ?? null, newConversationError: null };
   }),
+  on(actions.resetChatSession, (state) => {
+    return { ...initialState, active: state.active };
+  }),
   on(actions.setChatSigningIn, (state, { signingIn }) => {
     return { ...state, signingIn };
   }),

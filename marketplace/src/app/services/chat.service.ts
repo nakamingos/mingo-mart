@@ -194,7 +194,9 @@ export class ChatService {
    * Should be called when user logs out or switches accounts
    */
   disconnectXmtp(): void {
-    if (this.client) this.client.close();
+    if (!this.client) return;
+    this.client.close();
+    this.client = undefined!;
   }
 
   /**
@@ -224,7 +226,7 @@ export class ChatService {
           onValue: async (conversation) => {
             if (conversation instanceof Dm && !closed) {
               const normalized = await this.normalizeDmConversation(conversation, address);
-              if (normalized && !conversations.some(c => c.id === normalized.id)) {
+              if (normalized && !conversations.some(c => c.id === normalized.id || c.peerInboxId === normalized.peerInboxId)) {
                 conversations = [...conversations, normalized];
                 // Sort by latest message timestamp (newest first)
                 conversations.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
@@ -295,7 +297,8 @@ export class ChatService {
               const conversation = await this.client.conversations.getConversationById(message.conversationId);
               const members = await conversation?.members();
               const senderAddress = members?.find(member => member.accountIdentifiers[0]?.identifier.toLowerCase() !== walletAddress.toLowerCase())?.accountIdentifiers[0]?.identifier.toLowerCase();
-              observer.next({ ...normalized, senderAddress } as NormalizedMessage);
+              const peerInboxId = conversation instanceof Dm ? await conversation.peerInboxId().catch(() => undefined) : undefined;
+              observer.next({ ...normalized, senderAddress, peerInboxId } as NormalizedMessage);
             } catch (error) {
               console.error('Error normalizing streamed message:', error);
             }
@@ -312,6 +315,16 @@ export class ChatService {
       // Teardown logic
       return () => { closed = true; };
     }).pipe(share());
+  }
+
+  /**
+   * Whether a message is in a conversation. Two people can end up with more than one DM between
+   * them (one made on a device that didn't know of the other), which XMTP shows as one: a message in
+   * any of them is in it, so DMs go by the other person.
+   */
+  isMessageInConversation(message: NormalizedMessage, conversation: { id: string, peerInboxId?: string }): boolean {
+    if (message.conversationId === conversation.id) return true;
+    return !!message.peerInboxId && message.peerInboxId === conversation.peerInboxId;
   }
 
   /**
@@ -332,6 +345,7 @@ export class ChatService {
       let messages: NormalizedMessage[] = [];
       let conversationInfo: NormalizedConversation | null = null;
       let closed = false;
+      let newMessages: { unsubscribe(): void } | null = null;
 
       this.client.conversations.getConversationById(conversationId).then(async (conversation) => {
         if (!conversation) {
@@ -353,41 +367,25 @@ export class ChatService {
         messages.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
         observer.next({ ...conversationInfo, messages: [...messages] });
 
-        // Start streaming new messages from this specific conversation
-        await conversation.stream({
-          onValue: async (message) => {
-            if (!closed) {
-              const normalized = await this.normalizeMessage(message as DecodedMessage, activeInboxId);
-              // Only add if not already present (by id)
-              if (!messages.some(m => m.id === normalized.id)) {
-                messages = [normalized, ...messages];
-                // Keep only the most recent 100
-                messages = messages.slice(0, 100);
-                observer.next({ ...conversationInfo!, messages: [...messages] });
-              }
+        // New messages in any of its DMs, not only this one
+        newMessages = this.streamAllMessages(address as `0x${string}`).subscribe({
+          next: (normalized) => {
+            if (closed || !this.isMessageInConversation(normalized, conversationInfo!)) return;
+            // Only add if not already present (by id)
+            if (!messages.some(m => m.id === normalized.id)) {
+              // Keep only the most recent 100
+              messages = [normalized, ...messages].slice(0, 100);
+              observer.next({ ...conversationInfo!, messages: [...messages] });
             }
           },
-          onError: (error) => {
-            observer.error(error);
-          },
-          onFail: () => {
-            observer.error(new Error('Message stream failed'));
-          }
+          error: (error) => observer.error(error),
         });
 
       }).catch(err => observer.error(err));
 
       // Teardown logic
-      return () => { closed = true; };
+      return () => { closed = true; newMessages?.unsubscribe(); };
     });
-  }
-
-  /**
-   * Checks if a message belongs to a specific conversation: by its id (the sender alone can't
-   * tell, since your own messages are in every one of your conversations)
-   */
-  private isMessageFromConversation(message: NormalizedMessage, conversation: NormalizedConversation): boolean {
-    return message.conversationId === conversation.id;
   }
 
   /**
@@ -404,7 +402,7 @@ export class ChatService {
       const conversation = conversations[i];
 
       // Check if this message belongs to this conversation
-      if (this.isMessageFromConversation(newMessage, conversation)) {
+      if (this.isMessageInConversation(newMessage, conversation)) {
         // Update the conversation with the latest message info
         conversations[i] = {
           ...conversation,

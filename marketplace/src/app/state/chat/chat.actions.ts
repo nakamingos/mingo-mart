@@ -12,6 +12,9 @@ export const setChatConnected = createAction(
   props<{ connected: boolean, activeInboxId: string | undefined }>()
 );
 
+/** Signed out of the previous wallet's inbox: its chats go */
+export const resetChatSession = createAction('[Chat] Reset Chat Session');
+
 /** Signing in on its own with what this browser has (no wallet signature) */
 export const setChatSigningIn = createAction(
   '[Chat] Set Chat Signing In',

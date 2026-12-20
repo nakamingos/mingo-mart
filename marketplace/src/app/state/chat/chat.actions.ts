@@ -12,6 +12,12 @@ export const setChatConnected = createAction(
   props<{ connected: boolean, activeInboxId: string | undefined }>()
 );
 
+/** Signing in on its own with what this browser has (no wallet signature) */
+export const setChatSigningIn = createAction(
+  '[Chat] Set Chat Signing In',
+  props<{ signingIn: boolean }>()
+);
+
 export const setHasAccount = createAction(
   '[Chat] Has Account',
   props<{ hasAccount: boolean }>()

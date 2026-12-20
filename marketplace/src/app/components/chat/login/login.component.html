@@ -125,12 +125,56 @@
       </div>
     </div>
   } @else {
-    @if (!(hasAccount$ | async)) {
-      <div class="onboard-wrapper">
-        <p>Looks like you don't have an inbox set up yet. Create one to get started.</p>
-        <button (click)="createInbox()">Create Inbox</button>
-      </div>
-    }
+    @let inboxStatus = inbox();
+    @let devices = limit();
+    <div class="onboard-wrapper">
+      @if (devices) {
+        <!-- The inbox is on as many devices as XMTP allows: some go to make room for this one -->
+        <p>Your inbox is on {{ devices.installations.length }} devices, the most XMTP allows. Pick any to remove: they lose this chat. Your wallet asks you to sign twice, to remove them and to add this browser.</p>
+        <ul class="devices">
+          @for (device of devices.installations; track device.id) {
+            <li>
+              <label>
+                <input type="checkbox" [checked]="selected().has(device.id)" (change)="toggleDevice(device.id)" [disabled]="working()" />
+                <span>Added {{ device.added ? (device.added | date: 'MMM d, y, h:mm a') : 'at an unknown time' }}</span>
+                <span class="device-id">{{ device.id.slice(0, 6) }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+        @if (error(); as message) {
+          <p class="error-message">{{ message }}</p>
+        }
+        <div class="buttons">
+          <button class="secondary" (click)="limit.set(null)" [disabled]="working()">Back</button>
+          <button (click)="removeAndSignIn()" [disabled]="working() || !selected().size">
+            {{ working() ? 'Signing...' : 'Remove ' + selected().size + ' and sign in' }}
+          </button>
+        </div>
+      } @else if ((signingIn$ | async) || inboxStatus === 'checking') {
+        <p>Signing in...</p>
+      } @else {
+        @if (inboxStatus && inboxStatus !== 'error' && inboxStatus.inboxId) {
+          <p>You already have an inbox. Sign in to use it in this browser.</p>
+        } @else if (inboxStatus === 'error') {
+          <p>Couldn't check for your inbox. Sign in to use it, or to make one.</p>
+        } @else {
+          <p>Looks like you don't have an inbox set up yet. Create one to get started.</p>
+        }
+        @if (error(); as message) {
+          <p class="error-message">{{ message }}</p>
+        }
+        <button (click)="signInHere()" [disabled]="working()">
+          @if (working()) {
+            Signing...
+          } @else if (inboxStatus && inboxStatus !== 'error' && inboxStatus.inboxId) {
+            Sign In
+          } @else {
+            Create Inbox
+          }
+        </button>
+      }
+    </div>
   }
 } @else {
   <div class="connect-wallet-wrapper">

@@ -3,7 +3,7 @@ import { Observable, of, Subject, merge } from 'rxjs';
 import { share, shareReplay } from 'rxjs/operators';
 
 import { toBytes, WalletClient } from 'viem';
-import { Client, ClientOptions, ConsentState, DecodedMessage, Dm, Identifier, IdentifierKind, LogLevel, Signer, SortDirection } from '@xmtp/browser-sdk';
+import { Backend, Client, ClientOptions, ConsentState, createBackend, DecodedMessage, Dm, getInboxIdForIdentifier, Identifier, IdentifierKind, LogLevel, Signer, SortDirection } from '@xmtp/browser-sdk';
 
 import { NormalizedConversation, NormalizedConversationWithMessages, NormalizedMessage } from '@/models/chat';
 
@@ -13,10 +13,26 @@ import { StorageService } from './storage.service';
 
 import { environment } from '@environments/environment';
 
+/** XMTP lets an inbox have at most this many devices (installations) at once */
+export const XMTP_MAX_INSTALLATIONS = 10;
+
+/** One of an inbox's devices, as the network has it */
+export interface ChatInstallation {
+  id: string;
+  bytes: Uint8Array;
+  /** When it was added, if known */
+  added: Date | null;
+}
+
+/** An address's inbox on the network: none, or its id and devices */
+export type InboxStatus = { inboxId: null } | { inboxId: string, installations: ChatInstallation[] };
+
 @Injectable({
   providedIn: 'root'
 })
 export class ChatService {
+
+  private backend?: Promise<Backend>;
 
   /** XMTP client instance */
   private client!: Client<unknown>;
@@ -94,10 +110,17 @@ export class ChatService {
 
       const dbEncryptionKey = await this.getEncryptionKeyWithPasscode(passcode, address);
 
-      this.client = await Client.build(identifier, {
+      const client = await Client.build(identifier, {
         ...this.clientOptions,
         dbEncryptionKey,
       });
+
+      // This browser isn't one of the inbox's devices (or its data here is gone)
+      if (!(await client.isRegistered())) {
+        client.close();
+        throw new Error('This browser is not signed in to XMTP');
+      }
+      this.client = client;
 
       if (this.client) {
         await this.client.preferences.sync();
@@ -111,6 +134,59 @@ export class ChatService {
     }
 
     return { connected: false, activeInboxId: undefined };
+  }
+
+  /** The XMTP network, for lookups without a client */
+  private getBackend(): Promise<Backend> {
+    return this.backend ??= createBackend({ env: environment.agent.env });
+  }
+
+  /**
+   * An address's inbox on the network, whichever browser or app made it, and its devices
+   * @throws Error if the network can't be reached (not to be mistaken for having no inbox)
+   */
+  async inboxStatus(address: `0x${string}`): Promise<InboxStatus> {
+    const backend = await this.getBackend();
+    const inboxId = await getInboxIdForIdentifier(backend, {
+      identifier: address.toLowerCase(),
+      identifierKind: IdentifierKind.Ethereum,
+    });
+    if (!inboxId) return { inboxId: null };
+
+    const [state] = await Client.fetchInboxStates([inboxId], backend);
+    const installations = (state?.installations ?? []).map((installation) => ({
+      id: installation.id,
+      bytes: installation.bytes,
+      added: installation.clientTimestampNs ? new Date(Number(installation.clientTimestampNs / 1_000_000n)) : null,
+    }));
+    return { inboxId, installations };
+  }
+
+  /**
+   * Signs in to an address's inbox in this browser: without a wallet signature if this browser
+   * already is one of its devices, otherwise by adding it (or making the inbox), which the wallet signs
+   * @returns The inbox's devices instead, when it already has the most XMTP allows and this isn't one
+   */
+  async signIn(address: `0x${string}`): Promise<{ connected: boolean, activeInboxId: string | undefined } | { limit: { inboxId: string, installations: ChatInstallation[] } }> {
+    try {
+      return await this.connectExistingXmtpUser('', address);
+    } catch {
+      // Not one of its devices yet (or its data in this browser is gone)
+    }
+
+    const status = await this.inboxStatus(address);
+    if (status.inboxId && status.installations.length >= XMTP_MAX_INSTALLATIONS) return { limit: status };
+    return this.createXmtpUser('', address);
+  }
+
+  /**
+   * Removes devices from an address's inbox, which the wallet signs. They can't read or send
+   * its messages any more.
+   */
+  async revokeInstallations(inboxId: string, installations: ChatInstallation[]): Promise<void> {
+    const walletClient = await this.web3Svc.getActiveWalletClient();
+    const signer = this.createSCWSigner(walletClient);
+    await Client.revokeInstallations(signer, inboxId, installations.map((installation) => installation.bytes), await this.getBackend());
   }
 
   /**

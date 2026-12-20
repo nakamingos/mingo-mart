@@ -19,6 +19,11 @@ export const selectHasAccount = createSelector(
   (state: ChatState) => state.hasAccount
 );
 
+export const selectChatSigningIn = createSelector(
+  selectChatState,
+  (state: ChatState) => state.signingIn
+);
+
 export const selectConversations = createSelector(
   selectChatState,
   (state: ChatState) => state.conversations

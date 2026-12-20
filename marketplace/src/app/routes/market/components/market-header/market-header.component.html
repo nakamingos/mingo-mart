@@ -37,6 +37,7 @@
     }
 
     @if ((routeParamAddress$ | async); as address) {
+      @let ownProfile = !headerCollection && env.chainId === 1 && (address | lowercase) === (walletAddress$ | async);
       <h2>
         <!-- A profile's name is whatever its wallet chose, so the wallet stays beside it -->
         @if (!headerCollection && wallet?.name) {
@@ -98,16 +99,27 @@
         </span>
 
         <!-- Your own wallet page: your ethscriptions.com profile, to change (mainnet only, like reading it) -->
-        @if (!headerCollection && env.chainId === 1 && (address | lowercase) === (walletAddress$ | async)) {
-          <button type="button" class="edit-profile" [attr.aria-expanded]="editorOpen()" (click)="toggleEditor($event)">
-            Edit Profile
-          </button>
+        @if (ownProfile) {
+          <ng-container [ngTemplateOutlet]="editProfileButton" />
           @if (editorOpen()) {
             <app-profile-editor [address]="address" [profile]="wallet" (closed)="editorOpen.set(false)" />
           }
         }
       </h2>
+
+      <!-- Phones: on its own line under the name line, not squeezed in at its end -->
+      @if (ownProfile) {
+        <div class="edit-profile-line">
+          <ng-container [ngTemplateOutlet]="editProfileButton" />
+        </div>
+      }
     }
+
+    <ng-template #editProfileButton>
+      <button type="button" class="edit-profile" [attr.aria-expanded]="editorOpen()" (click)="toggleEditor($event)">
+        Edit Profile
+      </button>
+    </ng-template>
 
     @if (headerCollection) {
       <h3>Showing <span class="highlight">{{ marketItemData().total | number }}</span> of {{ headerCollection.supply | number }}</h3>

@@ -13,6 +13,7 @@ export const initialState: ChatState = {
   activeConversation: null,
 
   hasAccount: false,
+  signingIn: false,
   conversations: null,
 
   newConversationError: null,
@@ -28,6 +29,9 @@ export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
   }),
   on(actions.setChat, (state, { active, activeConversationId }) => {
     return { ...state, active, activeConversationId: activeConversationId ?? null, newConversationError: null };
+  }),
+  on(actions.setChatSigningIn, (state, { signingIn }) => {
+    return { ...state, signingIn };
   }),
   on(actions.setHasAccount, (state, { hasAccount }) => {
     return { ...state, hasAccount };

@@ -9,7 +9,7 @@ export const environment: Environment = {
   chainId: 1,
 
   // rpcHttpProvider: 'https://eth-mainnet.g.alchemy.com/v2/19IQKn99eagaaRKD-uSOCE1aYEHLSnmL',
-  rpcHttpProvider: 'http://reth.dappnode:8545',
+  rpcHttpProvider: 'https://ethereum-rpc.publicnode.com',
   // rpcHttpProvider: 'https://eth-mainnet.g.alchemy.com/v2/19IQKn99eagaaRKD-uSOCE1aYEHLSnmL',
   explorerUrl: 'https://etherscan.io',
   externalMarketUrl: 'https://ethscriptions.com',

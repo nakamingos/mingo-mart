@@ -197,12 +197,20 @@
 
   // Like an active Add comment button
   // Its padding hangs over the line (-1rem above and below): the name line stays as tall as its text
-  .left h2 button.edit-profile {
-    margin: -1rem 0 -1rem auto;
+  .left button.edit-profile {
     padding: 1rem;
     white-space: nowrap;
     color: rgba(var(--black), 1);
     background-color: rgba(var(--highlight-text), 1);
+  }
+
+  .left h2 button.edit-profile {
+    margin: -1rem 0 -1rem auto;
+  }
+
+  // Phones only (below)
+  .edit-profile-line {
+    display: none;
   }
 
   // Ending where the grid does, not over the comments column beside it (the page's 30rem + 4rem gap)
@@ -223,6 +231,22 @@
       gap: 1.6rem;
     }
 
+    // Its own line under the name line, in place of the one at the line's end
+    .left h2 button.edit-profile {
+      display: none;
+    }
+
+    // On the right, under the name line's 2rem padding
+    .edit-profile-line {
+      display: flex;
+      justify-content: flex-end;
+      padding-bottom: 2rem;
+
+      button.edit-profile {
+        margin: 0;
+      }
+    }
+
     // Phones: under the picture too, as wide as both
     .left h2 {
       // No padding under the name line here, and the count already starts below the gap
@@ -240,7 +264,8 @@
       --phone-picture: 4.8rem;
       display: grid;
       grid-template-columns: var(--phone-picture) minmax(0, 1fr);
-      column-gap: 1.2rem;
+      // No gap under the title (as on desktop): the lines below space themselves
+      gap: 0 1.2rem;
 
       .left {
         display: contents;
@@ -258,10 +283,16 @@
         padding-bottom: 0;
       }
 
-      .left > h3 {
+      .left > .edit-profile-line {
         grid-column: 1 / -1;
         grid-row: 3;
-        padding-top: 1.2rem;
+        padding: 3.2rem 0 0;
+      }
+
+      .left > h3 {
+        grid-column: 1 / -1;
+        grid-row: 4;
+        padding-top: 2.8rem;
       }
 
       .profile-picture-link,

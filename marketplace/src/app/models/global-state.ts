@@ -92,6 +92,7 @@ export interface GlobalConfig {
 };
 
 export interface ChatState {
+  signingIn: boolean;
   active: boolean;
   activeConversationId: string | null;
 

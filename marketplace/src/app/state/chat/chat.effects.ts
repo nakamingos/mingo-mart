@@ -5,7 +5,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 
 import { GlobalState, Notification, UnreadConversations } from '@/models/global-state';
 
-import { Observable, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap } from 'rxjs';
+import { Observable, EMPTY, concat, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap } from 'rxjs';
 
 import { ChatService } from '@/services/chat.service';
 import { DataService } from '@/services/data.service';
@@ -16,7 +16,7 @@ import { UtilService } from '@/services/util.service';
 import { setWalletAddress } from '@/state/app/app-state.actions';
 import { selectWalletAddress } from '@/state/app/app-state.selectors';
 
-import { setChatConnected, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
+import { setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
 import { selectActiveConversation, selectConversations, selectUnreadConversations } from './chat.selectors';
 
 import { upsertNotification } from '@/state/notification/notification.actions';
@@ -33,15 +33,24 @@ export class ChatEffects {
     map((hasAccount) => setHasAccount({ hasAccount })),
   ));
 
+  // If it can't (this browser's chat data is gone, or it isn't one of the inbox's devices any more),
+  // the chat window offers to sign in
   loginAccount$ = createEffect(() => this.actions$.pipe(
     ofType(setHasAccount),
     filter(({ hasAccount }) => !!hasAccount),
-    switchMap(({ hasAccount }) => {
+    switchMap(() => {
       return this.store.select(selectWalletAddress).pipe(
-        switchMap((walletAddress) => {
-          return from(this.chatSvc.connectExistingXmtpUser('', walletAddress as `0x${string}`));
-        }),
-        map(({ connected, activeInboxId }) => setChatConnected({ connected, activeInboxId }))
+        switchMap((walletAddress) => concat(
+          of(setChatSigningIn({ signingIn: true })),
+          from(this.chatSvc.connectExistingXmtpUser('', walletAddress as `0x${string}`)).pipe(
+            map(({ connected, activeInboxId }) => setChatConnected({ connected, activeInboxId })),
+            catchError((error) => {
+              console.warn('Could not sign in to XMTP on its own', error);
+              return EMPTY;
+            }),
+          ),
+          of(setChatSigningIn({ signingIn: false })),
+        )),
       )
     }),
   ));

@@ -19,14 +19,13 @@
       text-decoration: none;
       color: rgba(var(--highlight-text), 1);
 
-      svg {
-        width: 1rem;
-        height: 1rem;
-        margin-right: .5rem;
-
-        path {
-          fill: rgba(var(--highlight-text), 1);
-        }
+      // Half a pixel above the text's middle: on whole pixels, the nearest it can be
+      .arrow-icon {
+        --size: 1rem;
+        margin: 0 .5rem 0 0;
+        position: relative;
+        top: -.1rem;
+        background-color: rgba(var(--highlight-text), 1);
       }
     }
 
@@ -208,11 +207,6 @@
     margin: -1rem 0 -1rem auto;
   }
 
-  // Phones only (below)
-  .edit-profile-line {
-    display: none;
-  }
-
   // Ending where the grid does, not over the comments column beside it (the page's 30rem + 4rem gap)
   &.beside-comments .left {
     margin-right: 34rem;
@@ -231,20 +225,9 @@
       gap: 1.6rem;
     }
 
-    // Its own line under the name line, in place of the one at the line's end
+    // Phones edit the profile in the side panel
     .left h2 button.edit-profile {
       display: none;
-    }
-
-    // On the right, under the name line's 2rem padding
-    .edit-profile-line {
-      display: flex;
-      justify-content: flex-end;
-      padding-bottom: 2rem;
-
-      button.edit-profile {
-        margin: 0;
-      }
     }
 
     // Phones: under the picture too, as wide as both
@@ -283,15 +266,9 @@
         padding-bottom: 0;
       }
 
-      .left > .edit-profile-line {
-        grid-column: 1 / -1;
-        grid-row: 3;
-        padding: 3.2rem 0 0;
-      }
-
       .left > h3 {
         grid-column: 1 / -1;
-        grid-row: 4;
+        grid-row: 3;
         padding-top: 2.8rem;
       }
 

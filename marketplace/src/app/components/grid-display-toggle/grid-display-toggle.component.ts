@@ -22,11 +22,11 @@ export class GridDisplayToggleComponent {
   readonly fewItems = input(false);
 
   readonly allOptions: { display: GridDisplay; label: string; icon: string }[] = [
-    { display: 'large-grid', label: 'Large grid', icon: 'grid_7px.bmp' },
-    { display: 'grid', label: 'Grid', icon: 'compact_grid_7px.bmp' },
-    { display: 'mosaic', label: 'Mosaic', icon: 'mosaic_7px.bmp' },
-    { display: 'table', label: 'Table', icon: 'table_7px.bmp' },
-    { display: 'compact-table', label: 'Compact table', icon: 'compact_table_7px.bmp' },
+    { display: 'large-grid', label: 'Large grid', icon: 'grid_7px.svg' },
+    { display: 'grid', label: 'Grid', icon: 'compact_grid_7px.svg' },
+    { display: 'mosaic', label: 'Mosaic', icon: 'mosaic_7px.svg' },
+    { display: 'table', label: 'Table', icon: 'table_7px.svg' },
+    { display: 'compact-table', label: 'Compact table', icon: 'compact_table_7px.svg' },
   ];
 
   readonly tableNote = 'Tables always show details and prices';

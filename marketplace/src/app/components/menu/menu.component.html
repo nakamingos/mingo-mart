@@ -22,6 +22,10 @@
           <span>({{ proceeds.eth }} ETH)</span>
         </button>
       }
+      <!-- Phones, on your own wallet page: its profile's editor, in this panel -->
+      @if (ownProfileSvc.current() && isPhone()) {
+        <button class="edit-profile" (click)="navigateMenu('profile')">Edit Profile</button>
+      }
       <button (click)="disconnect()">Disconnect</button>
     </div>
   }
@@ -163,6 +167,22 @@
   <app-connect-wallet [active]="!!(menuActive$ | async) && (activeMenuNav$ | async) === 'connect'" />
 </section>
 
+<!-- Phones: your profile's editor. Back goes from its preview to editing, and from editing to the panel. -->
+<section #menuProfile class="profile" [style]="{ 'opacity': '0' }">
+  <div class="section-header">
+    <button (click)="profileBack()">
+      <ng-template [ngTemplateOutlet]="backIcon"></ng-template>
+      Back
+    </button>
+  </div>
+  @if (isPhone() && ownProfileSvc.current(); as own) {
+    <!-- Made anew for each profile (after saving, the new one) -->
+    @for (current of [own]; track current) {
+      <app-profile-editor [address]="current.address" [profile]="current.profile" [inPanel]="true" (closed)="navigateMenu('main')" />
+    }
+  }
+</section>
+
 <section #menuLeaderboard class="leaderboard" [style]="{ 'opacity': '0' }">
   <ng-template [ngTemplateOutlet]="sectionHeader" />
   <app-leaderboard />
@@ -190,7 +210,7 @@
 </ng-template>
 
 <ng-template #backIcon>
-  <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
+  <i class="arrow-icon left"></i>
 </ng-template>
 
 <ng-template #pointsIcon>
@@ -198,5 +218,5 @@
 </ng-template>
 
 <ng-template #arrowIcon>
-  <svg height="25" viewBox="0 0 15 25" width="15" xmlns="http://www.w3.org/2000/svg"><path d="m10 10h5v5h-5zm-5-5h5v5h-5zm0 10h5v5h-5zm-5-15h5v5h-5zm0 20h5v5h-5z" fill-rule="evenodd"/></svg>
+  <i class="arrow-icon right"></i>
 </ng-template>

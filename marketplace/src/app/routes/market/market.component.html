@@ -30,7 +30,10 @@
       <div class="content-wrapper" [class.comments-active]="showComments">
         <div class="left">
           <div class="toolbar-wrapper">
-            <div class="toolbar">
+            <!-- Your own wallet page: Sort shares Select's row on phones -->
+            <div
+              class="toolbar"
+              [class.wallet-select]="isWalletPage && marketType === 'owned' && !!(walletAddress$ | async) && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)">
               <div class="left">
                 <app-market-sorts
                   [marketType]="marketType"
@@ -74,10 +77,15 @@
 
                         Select
                       </button>
-                      @if (selectMultipleActive && marketType === 'owned') {
+                      <!-- Always there on Owned pages, hidden until Select is on: on phones its space
+                           stays kept, so Sort's menu beside it doesn't change size -->
+                      @if (marketType === 'owned') {
                         <button
                           class="all-none"
                           [class.all]="selectAll"
+                          [class.hidden]="!selectMultipleActive"
+                          [attr.aria-hidden]="!selectMultipleActive || null"
+                          [attr.tabindex]="selectMultipleActive ? null : -1"
                           (click)="selectAll = !selectAll">
 
                           all
@@ -392,10 +400,6 @@
     </div>
   }
 </app-slideout>
-
-<ng-template #nextIcon>
-  <svg height="13" viewBox="0 0 8 13" width="8" xmlns="http://www.w3.org/2000/svg"><path d="m2.6015625 10.40625v2.5664062h-2.6015625v-2.5664062zm2.6015625-2.6015625v2.6015625h-2.6015625v-2.6015625zm2.6015625-2.6015625v2.6015625h-2.6015625v-2.6015625zm-2.6015625-2.6015625v2.6015625h-2.6015625v-2.6015625zm-2.6015625-2.6015625v2.6015625h-2.6015625v-2.6015625z" fill="rgba(var(--text-color), 1)" /></svg>
-</ng-template>
 
 <ng-template #backIcon>
   <svg height="13" viewBox="0 0 13 13" width="13" xmlns="http://www.w3.org/2000/svg"><path d="m12.5 6.5h-11v-1h11zm-11-2h11v1h-11zm11 4h-11v1h11zm-11-2h11v1h-11z" fill="rgba(var(--text-color), 1)" /></svg>

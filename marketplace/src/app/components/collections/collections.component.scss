@@ -64,11 +64,12 @@ h2 {
     }
 
     .arrow {
-      svg {
+      // Half a pixel up: on whole pixels, centred on the name
+      .arrow-icon {
         display: block;
-        path {
-          fill: rgba(var(--text-color), 1);
-        }
+        position: relative;
+        top: -.05rem;
+        background-color: rgba(var(--text-color), 1);
       }
     }
 

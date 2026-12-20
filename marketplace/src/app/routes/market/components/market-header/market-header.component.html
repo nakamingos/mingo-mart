@@ -69,7 +69,7 @@
                 aria-label="Profile info"
                 appTooltip="Profile Info"
                 (click)="toggleInfo($event)">
-                <span class="icon" style="--icon: url(/info.svg)"></span>
+                <span class="icon" style="--icon: url(/buttons/info_24px.svg)"></span>
               </button>
             }
             <ng-container [ngTemplateOutlet]="profileLinks" [ngTemplateOutletContext]="{ $implicit: wallet }" />
@@ -98,21 +98,15 @@
         }
         </span>
 
-        <!-- Your own wallet page: your ethscriptions.com profile, to change (mainnet only, like reading it) -->
+        <!-- Your own wallet page: your ethscriptions.com profile, to change (mainnet only, like reading
+             it). Phones edit it in the side panel. -->
         @if (ownProfile) {
           <ng-container [ngTemplateOutlet]="editProfileButton" />
           @if (editorOpen()) {
-            <app-profile-editor [address]="address" [profile]="wallet" (closed)="editorOpen.set(false)" />
+            <app-profile-editor [address]="address" [profile]="wallet" (closed)="closeEditor()" />
           }
         }
       </h2>
-
-      <!-- Phones: on its own line under the name line, not squeezed in at its end -->
-      @if (ownProfile) {
-        <div class="edit-profile-line">
-          <ng-container [ngTemplateOutlet]="editProfileButton" />
-        </div>
-      }
     }
 
     <ng-template #editProfileButton>
@@ -136,18 +130,18 @@
 <ng-template #profileLinks let-p>
   @if (p.twitter) {
     <a class="link" [href]="p.twitter" target="_blank" rel="noopener" aria-label="Twitter" appTooltip="Twitter">
-      <span class="icon" style="--icon: url(/x-logo.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/x_logo_12px.svg)"></span>
     </a>
   }
   @if (p.website) {
     <a class="link" [href]="p.website" target="_blank" rel="noopener nofollow" aria-label="Website" appTooltip="Website">
-      <span class="icon" style="--icon: url(/external.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/external_24px.svg)"></span>
     </a>
   }
 </ng-template>
 
 <ng-template #prevIcon>
-  <svg height="13" viewBox="0 0 8 13" width="8" xmlns="http://www.w3.org/2000/svg"><path d="m5.203125 10.40625v2.5664062h2.6015625v-2.5664062zm-2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm-2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625zm2.6015625-2.6015625v2.6015625h2.6015625v-2.6015625z" fill="rgba(var(--text-color), 1)" /></svg>
+  <i class="arrow-icon left"></i>
 </ng-template>
 
 <ng-template #chatIcon>

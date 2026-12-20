@@ -1,4 +1,4 @@
-// The site's out-link icon (/external.svg), in the text's colour, at sizes where its pixels land
+// The site's out-link icon (/buttons/external_24px.svg), in the text's colour, at sizes where its pixels land
 // on the screen's: 9px (the art at half size, a pixel a block) and .large 18px (full size). The
 // art sits 3 of its 24 units in from each edge, so it's shifted out to the box's.
 .external-icon {
@@ -7,7 +7,7 @@
   width: 9px;
   height: 9px;
   background-color: currentColor;
-  mask: url('/external.svg') -1.5px -1.5px / 12px 12px no-repeat;
+  mask: url('/buttons/external_24px.svg') -1.5px -1.5px / 12px 12px no-repeat;
 
   &.large {
     width: 18px;

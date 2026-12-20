@@ -24,7 +24,7 @@
       aria-label="Show item details"
       (click)="gridDisplay.toggleDetails()">
 
-      <i class="icon" style="--icon: url(/buttons/number_7px.bmp)"></i>
+      <i class="icon" style="--icon: url(/buttons/number_7px.svg)"></i>
     </button>
   </span>
 
@@ -39,7 +39,7 @@
       aria-label="Show prices"
       (click)="gridDisplay.togglePrices()">
 
-      <i class="icon" style="--icon: url(/buttons/money_7px.bmp)"></i>
+      <i class="icon" style="--icon: url(/buttons/money_7px.svg)"></i>
     </button>
   </span>
 </div>
@@ -68,7 +68,7 @@
       [attr.aria-label]="showing === 'prices' ? 'Showing details and prices. Hide prices' : showing === 'details' ? 'Showing details. Hide details' : 'Show details and prices'"
       (click)="gridDisplay.cycleDetails()">
 
-      <i class="icon" [style.--icon]="showing === 'prices' ? 'url(/buttons/money_7px.bmp)' : 'url(/buttons/number_7px.bmp)'"></i>
+      <i class="icon" [style.--icon]="showing === 'prices' ? 'url(/buttons/money_7px.svg)' : 'url(/buttons/number_7px.svg)'"></i>
     </button>
   </span>
 </div>

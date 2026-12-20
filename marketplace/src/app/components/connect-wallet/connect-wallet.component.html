@@ -10,14 +10,14 @@
 
         @if (!phone) {
           <button type="button" class="wallet" (click)="openScan()">
-            <span class="glyph" style="--icon: url('/qrcode.svg')"></span>
+            <span class="glyph" style="--icon: url('/buttons/qrcode_24px.svg')"></span>
             <span class="name">WalletConnect</span>
             <ng-container [ngTemplateOutlet]="arrowIcon" />
           </button>
         } @else {
           <!-- Phones: the rest of our list and WalletConnect's, to open in their app (a computer's QR code works with any) -->
           <button type="button" class="wallet" (click)="view.set('more')">
-            <span class="glyph" style="--icon: url('/search-wallet.svg')"></span>
+            <span class="glyph" style="--icon: url('/buttons/search_wallet_24px.svg')"></span>
             <span class="name">Search Wallet</span>
             <span class="count">{{ moreCount() }}</span>
             <ng-container [ngTemplateOutlet]="arrowIcon" />
@@ -123,7 +123,7 @@
   @if (showBack) {
     <div class="section-header">
       <button type="button" (click)="back()">
-        <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
+        <i class="arrow-icon left"></i>
         Back
       </button>
     </div>
@@ -149,6 +149,6 @@
 </ng-template>
 
 <ng-template #arrowIcon>
-  <svg class="arrow" viewBox="0 0 15 25"><path d="m10 10h5v5h-5zm-5-5h5v5h-5zm0 10h5v5h-5zm-5-15h5v5h-5zm0 20h5v5h-5z" fill-rule="evenodd"/></svg>
+  <i class="arrow-icon right"></i>
 </ng-template>
 

@@ -66,6 +66,10 @@ export class HeaderComponent {
 
   isStandaloneMarket = environment.standalone;
 
+  closeMenu(): void {
+    this.store.dispatch(appStateActions.setMenuActive({ menuActive: false }));
+  }
+
   constructor(
     private store: Store<GlobalState>,
     public web3Svc: Web3Service,

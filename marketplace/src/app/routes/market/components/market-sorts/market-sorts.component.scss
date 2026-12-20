@@ -27,3 +27,32 @@
     }
   }
 }
+
+// Your own wallet page on a narrow phone (market.component.scss): the label on the first row, beside
+// the layout buttons and as tall as them, the menu on the second, beside Select
+@media (max-width: 425px) {
+  :host-context(.wallet-select) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    .sort-wrapper {
+      flex: 1;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+    }
+
+    // Its letters' bottom on the layout buttons' bottom edge
+    .label {
+      display: flex;
+      align-items: flex-end;
+      height: 3.6rem;
+      line-height: 1;
+      padding-right: 0;
+      // Down by the font's room under the letters (it has no letters going below the line)
+      position: relative;
+      top: .19em;
+    }
+  }
+}

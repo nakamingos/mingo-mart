@@ -46,7 +46,9 @@ section {
   padding: 0 3rem;
   padding-top: calc(var(--header-height) + 1rem);
 
-  overflow: scroll;
+  // Scrolls only when its view doesn't fit (scroll would let phones bounce it when it does)
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 
@@ -74,15 +76,13 @@ section {
       align-items: center;
       justify-content: flex-start;
 
-      svg {
-        width: 1rem;
-        height: 1rem;
-        margin-right: 1rem;
-        transform: rotate(180deg);
-
-        path {
-          fill: rgba(var(--green), 1);
-        }
+      // Half a pixel above the text's middle: on whole pixels, the nearest it can be
+      .arrow-icon {
+        --size: 1rem;
+        margin: 0 1rem 0 0;
+        position: relative;
+        top: -.1rem;
+        background-color: rgba(var(--green), 1);
       }
 
       &.disabled {
@@ -155,10 +155,11 @@ section {
           align-items: center;
           justify-content: flex-end;
 
-          svg {
-            width: 1rem;
-            height: 2rem;
-            fill: rgba(var(--white), 1);
+          // In a 20px tall box, as the old arrow was
+          .arrow-icon {
+            --size: 1.5rem;
+            margin: calc((2rem - var(--size)) / 2) calc(var(--size) / -5);
+            background-color: rgba(var(--white), 1);
           }
         }
 
@@ -173,10 +174,8 @@ section {
           }
 
           .arrow {
-            svg {
-              path {
-                fill: rgba(var(--black), 1);
-              }
+            .arrow-icon {
+              background-color: rgba(var(--black), 1);
             }
           }
         }
@@ -253,7 +252,9 @@ section {
       align-items: center;
       justify-content: space-between;
 
-      padding: 1.5rem 1.5rem 1.2rem;
+      // 45px: an odd height, so its 15px arrow sits on whole pixels in the middle
+      height: 4.5rem;
+      padding: 0 1.5rem;
       margin-bottom: 3rem;
 
       font-family: var(--secondary-font-stack);
@@ -267,10 +268,17 @@ section {
       cursor: pointer;
 
       .arrow {
-        svg {
-          width: 1rem;
-          height: 2rem;
+        display: flex;
+
+        .arrow-icon {
+          --size: 1.5rem;
         }
+      }
+
+      // Pizzascript's capitals sit high in their line: down a pixel to the middle
+      > span {
+        position: relative;
+        top: .1rem;
       }
 
       &:active {
@@ -364,9 +372,8 @@ section {
         justify-content: flex-end;
         padding-bottom: 1.5rem;
 
-        svg {
-          width: 1.5rem;
-          height: 2.5rem;
+        .arrow-icon {
+          --size: 2.5rem;
         }
       }
 
@@ -492,7 +499,9 @@ section {
 
   @media (max-width: $mobile) {
     padding: 0 1.5rem;
-    padding-top: calc(var(--header-height) + 1rem);
+    // From the search bar's top (the panel covers the header's second row): the row is half the
+    // header, and the 4.3rem bar is centred in it
+    padding-top: calc(var(--header-height) / 2 + (var(--header-height) / 2 - 4.3rem) / 2);
 
     &.main {
       .stats-wrapper {

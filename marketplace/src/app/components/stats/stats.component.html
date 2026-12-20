@@ -14,7 +14,7 @@
             aria-label="Collection info"
             appTooltip="Collection Info"
             (click)="toggleInfo($event)">
-            <span class="icon" style="--icon: url(/info.svg)"></span>
+            <span class="icon" style="--icon: url(/buttons/info_24px.svg)"></span>
           </button>
         }
         <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
@@ -51,17 +51,17 @@
 <ng-template #linkIcons let-c>
   @if (c.website) {
     <a class="link" [href]="c.website" target="_blank" rel="noopener" aria-label="Website" appTooltip="Website">
-      <span class="icon" style="--icon: url(/external.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/external_24px.svg)"></span>
     </a>
   }
   @if (xUrl(c.twitter); as x) {
     <a class="link" [href]="x" target="_blank" rel="noopener" aria-label="Twitter" appTooltip="Twitter">
-      <span class="icon" style="--icon: url(/x-logo.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/x_logo_12px.svg)"></span>
     </a>
   }
   @if (c.discord) {
     <a class="link" [href]="c.discord" target="_blank" rel="noopener" aria-label="Discord" appTooltip="Discord">
-      <span class="icon" style="--icon: url(/discord-logo.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/discord_logo_24px.svg)"></span>
     </a>
   }
 </ng-template>

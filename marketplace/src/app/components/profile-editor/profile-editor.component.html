@@ -1,6 +1,8 @@
+@if (!inPanel()) {
 <button type="button" class="close" aria-label="Close" (click)="closed.emit()">
   <svg height="15" viewBox="0 0 15 15" width="15" xmlns="http://www.w3.org/2000/svg"><g fill-rule="evenodd"><path d="m6 6h3v3h-3z"/><path d="m3 3h3v3h-3z"/><path d="m3 9h3v3h-3z"/><path d="m0 0h3v3h-3z"/><path d="m0 12h3v3h-3z"/><path d="m12 3h-3v3h3z"/><path d="m12 9h-3v3h3z"/><path d="m15 0h-3v3h3z"/><path d="m15 12h-3v3h3z"/></g></svg>
 </button>
+}
 
 <!-- Scrolls inside the card on short screens (the close button sits over its edge) -->
 <div class="scroll">
@@ -8,10 +10,12 @@
   <h2>{{ preview() ? 'Preview' : 'Edit Profile' }}</h2>
 </div>
 
+<!-- Editing, or the preview: one at a time, both in one place while they switch -->
+<div class="views">
 @if (preview(); as preview) {
   <!-- The profile as it will be saved, as the wallet page shows it -->
   @let p = preview.profile;
-  <div class="preview">
+  <div class="preview" [animate.enter]="viewEnter()" [animate.leave]="viewLeave()">
     @if (p?.banner && !bannerFailed()) {
       <img
         #bannerImg
@@ -38,10 +42,10 @@
         @if (p?.twitter || p?.website) {
           <div class="preview-links">
             @if (p!.twitter) {
-              <a [href]="p!.twitter" target="_blank" rel="noopener" aria-label="Twitter"><span class="icon" style="--icon: url(/x-logo.svg)"></span></a>
+              <a [href]="p!.twitter" target="_blank" rel="noopener" aria-label="Twitter"><span class="icon" style="--icon: url(/buttons/x_logo_12px.svg)"></span></a>
             }
             @if (p!.website) {
-              <a [href]="p!.website" target="_blank" rel="noopener nofollow" aria-label="Website"><span class="icon" style="--icon: url(/external.svg)"></span></a>
+              <a [href]="p!.website" target="_blank" rel="noopener nofollow" aria-label="Website"><span class="icon" style="--icon: url(/buttons/external_24px.svg)"></span></a>
             }
           </div>
         }
@@ -66,14 +70,17 @@
     }
 
     <div class="footer">
-      <button type="button" class="back" [class.disabled]="status() !== 'idle'" (click)="back()">Back</button>
+      <!-- In the side panel, Back is its header's -->
+      @if (!inPanel()) {
+        <button type="button" class="back" [class.disabled]="status() !== 'idle'" (click)="back()">Back</button>
+      }
       <button type="button" class="primary" [class.disabled]="status() !== 'idle' || imageBlocked()" (click)="save()">
         {{ status() === 'idle' ? 'Save' : 'Saving...' }}
       </button>
     </div>
   </div>
 } @else {
-<form class="fields" (submit)="$event.preventDefault(); review()">
+<form class="fields" [animate.enter]="viewEnter()" [animate.leave]="viewLeave()" (submit)="$event.preventDefault(); review()">
   <label>
     <span class="label">Name</span>
     <input
@@ -88,11 +95,12 @@
   <label>
     <span class="label">Description</span>
     <textarea
-      rows="4"
+      #description
+      rows="2"
       placeholder="Description"
       [maxLength]="descriptionMax"
       [value]="values().description"
-      (input)="set('description', $any($event.target).value)"></textarea>
+      (input)="set('description', $any($event.target).value); fitDescription()"></textarea>
   </label>
 
   <label>
@@ -172,4 +180,5 @@
   </div>
 </form>
 }
+</div>
 </div>

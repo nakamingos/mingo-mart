@@ -201,12 +201,10 @@
               width: 2rem;
               height: 2rem;
 
-              svg {
-                width: 1.3rem;
-                height: 1.3rem;
-                path {
-                  fill: rgba(var(--header-highlight), 1);
-                }
+              .arrow-icon {
+                --size: 1.5rem;
+                margin: 0;
+                background-color: rgba(var(--header-highlight), 1);
               }
             }
           }
@@ -300,14 +298,14 @@
           }
 
           // The arrow points the way the panel will move: < pulls it out, > pushes it back
-          &.menu .arrow svg {
-            transform: rotate(180deg);
+          &.menu .arrow .arrow-icon {
+            transform: rotate(90deg);
           }
 
           &.active {
             .arrow {
-              svg {
-                transform: rotate(0deg);
+              .arrow-icon {
+                transform: rotate(-90deg);
               }
             }
           }

@@ -1,4 +1,5 @@
-import { Component, ElementRef, signal, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, effect, signal, ViewChild, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
@@ -9,6 +10,7 @@ import { MarketItem } from '@/models/db';
 import { GlobalState, Notification } from '@/models/global-state';
 
 import { Web3Service } from '@/services/web3.service';
+import { OwnProfileService } from '@/services/own-profile.service';
 
 import { ExternalEscrowVenue, externalEscrows } from '@/constants/escrow-venues';
 import { getEventVenueLabel } from '@/constants/event-venues';
@@ -18,6 +20,7 @@ import { NotificationComponent } from '@/components/notifications/notification/n
 import { LeaderboardComponent } from '@/components/leaderboard/leaderboard.component';
 import { CollectionsComponent } from '@/components/collections/collections.component';
 import { ConnectWalletComponent } from '@/components/connect-wallet/connect-wallet.component';
+import { ProfileEditorComponent } from '@/components/profile-editor/profile-editor.component';
 
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
@@ -41,6 +44,7 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
+    ProfileEditorComponent,
     CommonModule,
     WaIntersectionObserver,
     RouterModule,
@@ -68,6 +72,12 @@ export class MenuComponent {
   @ViewChild('menuLeaderboard') menuLeaderboard!: ElementRef;
   @ViewChild('menuCurated') menuCurated!: ElementRef;
   @ViewChild('menuConnect') menuConnect!: ElementRef;
+  @ViewChild('menuProfile') menuProfile!: ElementRef;
+  private profileEditor = viewChild(ProfileEditorComponent);
+
+  /** Phones edit your profile here; desktop on your wallet page */
+  private phoneQuery = matchMedia('(max-width: 800px)');
+  isPhone = signal(this.phoneQuery.matches);
 
   address$ = this.store.select(appStateSelectors.selectWalletAddress);
   menuActive$ = this.store.select(appStateSelectors.selectMenuActive).pipe(
@@ -124,8 +134,20 @@ export class MenuComponent {
   constructor(
     private store: Store<GlobalState>,
     private web3Svc: Web3Service,
+    public ownProfileSvc: OwnProfileService,
     private el: ElementRef,
   ) {
+    this.phoneQuery.addEventListener('change', (event) => this.isPhone.set(event.matches));
+
+    // Phones: the page behind the open panel doesn't scroll (the panel covers it)
+    const menuOpen = toSignal(this.store.select(appStateSelectors.selectMenuActive), { initialValue: false });
+    effect((onCleanup) => {
+      if (!menuOpen() || !this.isPhone()) return;
+      const root = document.documentElement;
+      const previous = [root.style.overflow, document.body.style.overflow];
+      root.style.overflow = document.body.style.overflow = 'hidden';
+      onCleanup(() => [root.style.overflow, document.body.style.overflow] = previous);
+    });
     this.menuActive$.pipe(
       switchMap((active) => {
         return this.activeMenuNav$.pipe(
@@ -146,6 +168,7 @@ export class MenuComponent {
               { name: 'leaderboard', panel: this.menuLeaderboard },
               { name: 'curated', panel: this.menuCurated },
               { name: 'connect', panel: this.menuConnect },
+              { name: 'profile', panel: this.menuProfile },
             ];
             panels.forEach(({ name, panel }) => timeline.add(panel?.nativeElement ?? [], {
               opacity: menuNav === name ? 1 : 0,
@@ -264,6 +287,13 @@ export class MenuComponent {
       bids: bids?.length,
       bidsValue: totalBidValue,
     };
+  }
+
+  /** The profile view's Back: from its preview to editing, from editing to the panel */
+  profileBack(): void {
+    const editor = this.profileEditor();
+    if (editor?.preview()) editor.back();
+    else this.navigateMenu('main');
   }
 
   navigateMenu(activeMenuNav: GlobalState['appState']['activeMenuNav']): void {

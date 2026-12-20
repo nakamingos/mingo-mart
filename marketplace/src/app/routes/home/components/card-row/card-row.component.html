@@ -9,10 +9,10 @@
   @if (scrollable()) {
     <div class="nav-buttons">
       <button type="button" class="prev" aria-label="Back" (click)="scroll(-1)">
-        <ng-container *ngTemplateOutlet="arrowIcon" />
+        <i class="arrow-icon left"></i>
       </button>
       <button type="button" class="next" aria-label="More" (click)="scroll(1)">
-        <ng-container *ngTemplateOutlet="arrowIcon" />
+        <i class="arrow-icon right"></i>
       </button>
     </div>
   }
@@ -22,6 +22,3 @@
   <ng-content />
 </div>
 
-<ng-template #arrowIcon>
-  <svg height="15" viewBox="0 0 9 15" width="9" xmlns="http://www.w3.org/2000/svg"><path d="m6 6h3v3h-3zm-3-3h3v3h-3zm0 6h3v3h-3zm-3-9h3v3h-3zm0 12h3v3h-3z" fill-rule="evenodd"/></svg>
-</ng-template>

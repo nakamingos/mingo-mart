@@ -3,6 +3,7 @@ import { AsyncPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet } from '@angula
 import { ActivatedRoute, RouterModule } from '@angular/router';
 
 import { combineLatest, from, map, of, switchMap } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
 
 import { selectConfig, selectWalletAddress } from '@/state/app/app-state.selectors';
@@ -21,9 +22,11 @@ import { ProfileEditorComponent } from '@/components/profile-editor/profile-edit
 import { TooltipDirective } from '@/directives/tooltip.directive';
 
 import { ChatService } from '@/services/chat.service';
+import { OwnProfileService } from '@/services/own-profile.service';
 import { Web3Service } from '@/services/web3.service';
 
 import { environment } from '@environments/environment';
+
 
 @Component({
   standalone: true,
@@ -97,6 +100,11 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
     map((address) => address ?? undefined),
   );
 
+  /** Your own wallet page (mainnet only, like reading profiles): its address */
+  private ownAddress = toSignal(combineLatest([this.routeParamAddress$, this.walletAddress$]).pipe(
+    map(([address, wallet]) => !this.collection() && environment.chainId === 1 && !!address && address.toLowerCase() === wallet ? address.toLowerCase() : null),
+  ), { initialValue: null });
+
   isChattable$ = this.routeParamAddress$.pipe(
     switchMap((address) => address ? from(this.chatSvc.checkIfUserIsOnNetwork(address)) : of(false)),
   )
@@ -107,6 +115,7 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
     private chatSvc: ChatService,
     private web3Svc: Web3Service,
     private el: ElementRef<HTMLElement>,
+    private ownProfileSvc: OwnProfileService,
   ) {
     // Another wallet's profile: its card closed, its picture tried, its banner fetched ahead of
     // the card (some are slow, e.g. on Arweave)
@@ -119,6 +128,18 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
         this.pictureFailed.set(false);
       });
     });
+
+
+    // Your own wallet page: the side panel offers its editor on phones
+    effect(() => {
+      const address = this.ownAddress();
+      const profile = this.profile();
+      untracked(() => this.ownProfileSvc.current.set(address ? { address, profile } : null));
+    });
+  }
+
+  closeEditor(): void {
+    this.editorOpen.set(false);
   }
 
   ngAfterViewInit(): void {
@@ -128,6 +149,7 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.linesObserver?.disconnect();
+    this.ownProfileSvc.current.set(null);
   }
 
   toggleInfo(event: Event): void {
@@ -139,7 +161,8 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   toggleEditor(event: Event): void {
     event.stopPropagation();
     this.infoOpen.set(false);
-    this.editorOpen.update((open) => !open);
+    if (this.editorOpen()) this.closeEditor();
+    else this.editorOpen.set(true);
   }
 
   @HostListener('document:click')

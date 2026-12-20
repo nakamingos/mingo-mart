@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { Store } from '@ngrx/store';
 
 import { GlobalState, Notification } from '@/models/global-state';
@@ -25,6 +25,9 @@ export const PROFILE_DESCRIPTION_MAX = 2000;
 
 type Field = 'name' | 'description' | 'image' | 'banner' | 'twitter' | 'website';
 
+/** Under this tall, the description box stays small (an iPhone SE's view is 667px) */
+const SHORT_SCREEN_HEIGHT = 700;
+
 /**
  * A wallet's own profile editor, styled like the auction cards. Saving inscribes the profile the way
  * ethscriptions.com does (JSON, application/vnd.esc.user.profile+json, sent to the zero address):
@@ -41,8 +44,9 @@ type Field = 'name' | 'description' | 'image' | 'banner' | 'twitter' | 'website'
   styleUrls: ['./profile-editor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    role: 'dialog',
+    '[attr.role]': 'inPanel() ? null : "dialog"',
     'aria-label': 'Edit Profile',
+    '[class.in-panel]': 'inPanel()',
     '(click)': '$event.stopPropagation()',
   },
 })
@@ -52,6 +56,15 @@ export class ProfileEditorComponent {
   profile = input<WalletProfile | null>(null);
 
   closed = output<void>();
+  /** In the side panel (phones): no card or close button of its own, and its Back is the panel's */
+  inPanel = input(false);
+
+  private description = viewChild<ElementRef<HTMLTextAreaElement>>('description');
+
+  /** Switching between editing and the preview: like the side panel's views (not on opening) */
+  private switched = signal(false);
+  viewEnter = computed(() => this.switched() ? 'view-enter' : '');
+  viewLeave = computed(() => this.switched() ? 'view-leave' : '');
 
   nameMax = PROFILE_NAME_MAX;
   descriptionMax = PROFILE_DESCRIPTION_MAX;
@@ -130,7 +143,12 @@ export class ProfileEditorComponent {
     private dataSvc: DataService,
     private utilSvc: UtilService,
     private web3Svc: Web3Service,
-  ) {}
+  ) {
+    // A saved description, or one typed and not saved yet, shown whole whenever its box appears
+    // (opening, and back from the preview)
+    effect(() => {
+      if (this.description()) requestAnimationFrame(() => this.fitDescription());
+    });}
 
   ngOnInit(): void {
     const json = this.profile()?.json ?? {};
@@ -262,12 +280,39 @@ export class ProfileEditorComponent {
     this.bannerPixelated.set(false);
     this.pictureFailed.set(false);
     this.bannerFailed.set(false);
+    this.switched.set(true);
     this.preview.set({ json, profile: parseProfileJson(json, '') });
   }
 
   /** Back from the preview to the fields, as they were typed */
+  /**
+   * Where there's room, the description box grows to show all its text, but not past the room it
+   * has (Preview stays in view). Short screens (under 700px tall) keep it at its two lines: longer
+   * text scrolls inside, and it can be dragged taller. It never shrinks.
+   */
+  fitDescription(): void {
+    const box = this.description()?.nativeElement;
+    if (!box || innerHeight < SHORT_SCREEN_HEIGHT || box.scrollHeight <= box.clientHeight) return;
+
+    let room: number;
+    if (this.inPanel()) {
+      // The panel scrolls the page-tall view: up to the screen's bottom, less the view's 3rem under it
+      const submit = box.closest('form')?.querySelector('button[type=submit]');
+      if (!submit) return;
+      room = innerHeight - submit.getBoundingClientRect().bottom - 30;
+    } else {
+      // The card scrolls inside itself past its most height
+      const scroll = box.closest<HTMLElement>('.scroll');
+      if (!scroll) return;
+      room = parseFloat(getComputedStyle(scroll).maxHeight) - scroll.scrollHeight;
+    }
+    const height = Math.min(box.scrollHeight, box.clientHeight + Math.max(0, room));
+    if (height > box.clientHeight) box.style.height = `${height}px`;
+  }
+
   back(): void {
     if (this.status() !== 'idle') return;
+    this.switched.set(true);
     this.preview.set(null);
     this.error.set(null);
   }

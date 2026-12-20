@@ -1,0 +1,24 @@
+// The site's arrow (/buttons/arrow_5px.svg): 5 x 3 pixel art pointing down, in the middle of a 5 x 5 box
+// so it turns without changing shape. --size is the arrow's width (its long side). The box's blank rows
+// are given back with negative margins, so it takes only the arrow's own room. Inline, on the text's
+// baseline, and black unless the place it's in colours it: like the inline SVGs it replaced.
+.arrow-icon {
+  --size: 1.5rem;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -5) 0;
+  background-color: #000;
+  mask: url('/buttons/arrow_5px.svg') center / contain no-repeat;
+
+  &.right,
+  &.left {
+    margin: 0 calc(var(--size) / -5);
+    transform: rotate(-90deg);
+  }
+
+  &.left {
+    transform: rotate(90deg);
+  }
+}

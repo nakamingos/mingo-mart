@@ -9,7 +9,7 @@
 .narrow {
   display: flex;
   align-items: center;
-  gap: .4rem;
+  gap: var(--button-gap);
 }
 
 .narrow {

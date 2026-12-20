@@ -10,6 +10,9 @@ $mobile: 800px;
   --primary-font-stack: 'Montserrat', sans-serif;
   --secondary-font-stack: 'Pizzascript', sans-serif;
 
+  // Between buttons side by side: two 3.6rem view buttons and this make a Select button's width
+  --button-gap: .48rem;
+
   --header-height: 8rem;
   --billboard-height: 46rem;
   --billboard-height-expanded: calc(var(--billboard-height) + 12rem);

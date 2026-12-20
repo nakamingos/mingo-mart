@@ -77,15 +77,13 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
       background-color: rgba(var(--highlight), 1);
     }
 
-    svg {
-      width: 1rem;
-      height: 1rem;
-      margin-right: 1rem;
-      transform: rotate(180deg);
-
-      path {
-        fill: rgba(var(--green), 1);
-      }
+    // Half a pixel above the text's middle: on whole pixels, the nearest it can be
+    .arrow-icon {
+      --size: 1rem;
+      margin: 0 1rem 0 0;
+      position: relative;
+      top: -.1rem;
+      background-color: rgba(var(--green), 1);
     }
   }
 }
@@ -101,9 +99,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   align-items: center;
   gap: 1.4rem;
   width: 100%;
-  // As tall as the menu's Curated Collections button (49.4px), rounded to whole pixels so the
-  // 24px icons sit on them: 13px above and below
-  height: 5rem;
+  // As tall as the menu's Curated Collections button: 45px, so the 15px arrow is in the middle on
+  // whole pixels
+  height: 4.5rem;
   padding: 0 1.5rem 0 1.6rem;
   margin: 0;
   border: none;
@@ -123,10 +121,13 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     transform: translate(0, 1px);
   }
 
+  // Half a pixel up, onto whole pixels: an even height can't sit in the middle of an odd one
   img,
   .glyph {
     display: block;
     flex: none;
+    position: relative;
+    top: -.05rem;
     // The size the one-colour icons are drawn at (24 units): logos match them
     width: 24px;
     height: 24px;
@@ -141,8 +142,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   .name {
     flex: 1;
     min-width: 0;
-    // Pixel type sits high in its line: down to where Curated Collections' sits
-    padding-top: .3rem;
+    // Pixel type sits high in its line: down to the middle, like Curated Collections'
+    position: relative;
+    top: .1rem;
   }
 
   .count {
@@ -150,14 +152,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     opacity: .6;
   }
 
-  .arrow {
-    flex: none;
-    width: .8rem;
-    height: 1.4rem;
-
-    path {
-      fill: currentColor;
-    }
+  .arrow-icon {
+    --size: 1.5rem;
+    background-color: currentColor;
   }
 }
 
@@ -190,7 +187,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     transform: translateY(-50%);
     pointer-events: none;
     background-color: rgba(var(--white), .5);
-    mask: url('/search-wallet.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/search_wallet_24px.svg') center / 24px 24px no-repeat;
   }
 
   &:focus-within .search-icon {
@@ -274,7 +271,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     width: 24px;
     height: 24px;
     background-color: currentColor;
-    mask: url('/qrcode.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/qrcode_24px.svg') center / 24px 24px no-repeat;
   }
 }
 
@@ -302,7 +299,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     width: 24px;
     height: 24px;
     background-color: currentColor;
-    mask: url('/walletconnect.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/walletconnect_24px.svg') center / 24px 24px no-repeat;
   }
 }
 
@@ -369,7 +366,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     width: 24px;
     height: 24px;
     background-color: rgba(var(--green), 1);
-    mask: url('/walletconnect.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/walletconnect_24px.svg') center / 24px 24px no-repeat;
   }
 
   &:hover .name {

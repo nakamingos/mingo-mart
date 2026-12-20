@@ -190,7 +190,7 @@
 
       button {
         position: relative;
-        margin-left: .5rem;
+        margin: 0;
         font-size: 1.4rem;
         background-color: rgba(var(--button-background), 1);
         color: rgba(var(--button-color), 1);
@@ -231,6 +231,7 @@
       .actions-group {
         display: flex;
         align-items: center;
+        gap: var(--button-gap);
       }
 
       &.disabled {
@@ -244,10 +245,15 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 1rem;
+    gap: var(--button-gap);
 
     button {
       margin: 0;
+    }
+
+    // Until Select is on
+    .all-none.hidden {
+      display: none;
     }
   }
 
@@ -280,6 +286,71 @@
         &:empty {
           display: none;
         }
+
+        // On the right, under the layout buttons, also when it's alone (your wallet page); All
+        // before it, so Select stays at the edge
+        .select-buttons {
+          margin-left: auto;
+
+          .all-none {
+            order: -1;
+          }
+        }
+      }
+    }
+  }
+
+  @media (max-width: $mobile) {
+    // Your own wallet page: the layout buttons on the right of the first row, then Sort beside
+    // Select (and All) on the second
+    .toolbar.wallet-select {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        ". view"
+        "sort select";
+      gap: 1rem;
+      align-items: center;
+
+      .left,
+      .right {
+        display: contents;
+      }
+
+      app-market-sorts {
+        grid-area: sort;
+        min-width: 0;
+      }
+
+      app-grid-display-toggle {
+        grid-area: view;
+        justify-self: end;
+        margin: 0;
+      }
+
+      .select-buttons {
+        grid-area: select;
+        margin: 0;
+
+        // Its space kept, so Sort's menu doesn't change size when Select turns it on
+        .all-none.hidden {
+          display: flex;
+          visibility: hidden;
+        }
+      }
+    }
+  }
+
+  // Too narrow for Sort's label, its menu, All and Select on one row: the label goes up beside the
+  // layout buttons (market-sorts puts it at the top of its two rows)
+  @media (max-width: 425px) {
+    .toolbar.wallet-select {
+      grid-template-areas:
+        "sort view"
+        "sort select";
+
+      app-market-sorts {
+        align-self: stretch;
       }
     }
   }

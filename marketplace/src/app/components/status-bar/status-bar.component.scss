@@ -96,11 +96,11 @@
   .expand-button {
     background: none;
 
-    svg {
-      width: 1.2rem;
-      path {
-        fill: rgba(var(--white), .75);
-      }
+    // In a 15px tall box, as the old arrow was
+    .arrow-icon {
+      --size: 1rem;
+      margin: .15rem 0;
+      background-color: rgba(var(--white), .75);
     }
   }
 
@@ -109,11 +109,9 @@
     color: rgba(var(--green), 1);
 
     .expand-button {
-      svg {
+      .arrow-icon {
         transform: rotate(180deg);
-        path {
-          fill: rgba(var(--green), 1);
-        }
+        background-color: rgba(var(--green), 1);
       }
     }
   }

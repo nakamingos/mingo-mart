@@ -142,7 +142,9 @@
 
     position: absolute;
     top: -1.5rem;
-    right: -1rem;
+    // Flush with the bar's right edge (the bar's .5rem padding): further out, the page's scrollbar
+    // covers it
+    right: -.5rem;
     background-color: rgba(var(--magma), 1);
     color: rgba(var(--black), 1);
     padding: 0 .5rem;

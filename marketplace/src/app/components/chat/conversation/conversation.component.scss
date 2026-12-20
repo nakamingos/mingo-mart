@@ -123,8 +123,10 @@
           opacity: .65;
         }
 
+        // As written, not the chat's pixel capitals
         .content {
           font-family: var(--primary-font-stack);
+          text-transform: none;
           font-size: 1.4rem;
           font-weight: 600;
           word-break: break-word;
@@ -216,6 +218,7 @@
     height: 4rem;
 
     input {
+      text-transform: none;
       color: rgba(var(--white), 1);
       font-size: 1.6rem;
       font-weight: 600;

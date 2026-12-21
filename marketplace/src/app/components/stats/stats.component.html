@@ -22,6 +22,8 @@
         <!-- Over the links (it has them too) -->
         @if (infoOpen()) {
           <app-info-card
+            [class.above]="infoAbove()"
+            [style.visibility]="infoPlacing() ? 'hidden' : null"
             [title]="current.name"
             [image]="current.image"
             [imageBackground]="imageBackground()"
@@ -32,6 +34,22 @@
           </app-info-card>
         }
       </div>
+
+      <!-- Under its name: its creator (their wallet page), its size, when it was first inscribed -->
+      @if (current.supply) {
+        <div class="size">
+          @if (current.creatorAddress; as creator) {
+            <span>by <a [routerLink]="['/', creator]"><app-address [address]="creator" /></a></span>
+          }
+          <span class="count">
+            <i class="stack-icon"></i>
+            {{ current.supply | number }} Items
+          </span>
+          @if (current.firstInscribed; as first) {
+            <span>{{ first | date: 'MMM y' : 'UTC' }}</span>
+          }
+        </div>
+      }
     }
   </div>
 

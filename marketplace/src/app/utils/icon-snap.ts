@@ -40,6 +40,7 @@ const ART: Record<string, { width: number; height: number; unit: number; offsetX
   'mosaic_7px.svg': { width: 7, height: 7, unit: 1 },
   'number_7px.svg': { width: 7, height: 7, unit: 1 },
   'table_7px.svg': { width: 7, height: 7, unit: 1 },
+  'stack.svg': { width: 12, height: 12, unit: 1 },
   'wide_7px.svg': { width: 11, height: 7, unit: 1 },
 };
 
@@ -47,7 +48,7 @@ const ART: Record<string, { width: number; height: number; unit: number; offsetX
 const CANDIDATES = [
   '.close-icon', '.arrow-icon', '.points-icon', '.external-icon', '.out-link-icon', '.chat-icon',
   '.theme-icon', '.expand-icon', '.check-icon', '.top-icon', '.x-icon', '.social-icon', '.icon',
-  '.glyph', '.badge', '.search-icon',
+  '.glyph', '.badge', '.search-icon', '.stack-icon',
 ].join(', ');
 
 /** Sized by --size (the arrow's and X's margins follow it), not by width and height */

@@ -31,7 +31,9 @@ export class ThemeService {
 
       '--header-text-active': '0, 0, 0',
       '--header-highlight-active': '195, 255, 0',
-      '--claimed-color': '195, 255, 0'
+      '--claimed-color': '195, 255, 0',
+      '--scrollbar-thumb': '195, 255, 0',
+      '--scrollbar-track': '255, 0, 140'
     },
     light: {
       label: 'Light',
@@ -48,7 +50,9 @@ export class ThemeService {
 
       '--header-text-active': '0, 0, 0',
       '--header-highlight-active': '195, 255, 0',
-      '--claimed-color': '255, 0, 140'
+      '--claimed-color': '255, 0, 140',
+      '--scrollbar-thumb': '255, 0, 140',
+      '--scrollbar-track': '195, 255, 0'
     }
   }
 

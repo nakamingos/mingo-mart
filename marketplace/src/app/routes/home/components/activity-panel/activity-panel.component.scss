@@ -67,8 +67,12 @@
     top: -.5rem;
     width: 7.8rem;
     height: 3rem;
-    // Our pink
+    // Our pink (lime in light mode)
     background-color: rgba(var(--highlight), 1);
+
+    :host-context(body[data-theme="light"]) & {
+      background-color: rgba(var(--green), 1);
+    }
     mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
     -webkit-mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
   }
@@ -123,10 +127,10 @@
   overflow-y: auto;
   scrollbar-width: auto; // the site's usual width (1rem, from the site's styles)
 
-  // Lime, like the selected tab's text, for the thumb and the arrows, on the panel's purple
-  // (Firefox; Chrome and Safari below, square)
+  // The site's thumb colour (lime, pink in light mode) on the panel's purple (Firefox; Chrome and
+  // Safari below, square)
   @supports not selector(::-webkit-scrollbar) {
-    scrollbar-color: rgba(var(--green), 1) transparent;
+    scrollbar-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1) transparent;
   }
 
   &::-webkit-scrollbar-track,
@@ -137,7 +141,7 @@
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: rgba(var(--green), 1);
+    background-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1);
   }
 
   scroll-timeline: --live-scroll block;
@@ -175,8 +179,8 @@
   }
 }
 
-// Touch screens' scrollbar (placeThumb()): a lime thumb against the panel's right edge, clear of the
-// prices
+// Touch screens' scrollbar (placeThumb()): a thumb in the site's thumb colour (lime, pink in light
+// mode) against the panel's right edge, clear of the prices
 .touch-thumb {
   display: none;
 
@@ -185,7 +189,7 @@
     position: absolute;
     right: 0;
     width: .4rem;
-    background-color: rgba(var(--green), 1);
+    background-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1);
     pointer-events: none;
 
     // Moved by the browser with the scrolling itself, so it can't lag behind (--travel: how far

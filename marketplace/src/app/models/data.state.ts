@@ -42,6 +42,10 @@ export interface Collection {
 
   // Arrays
   adminAddress?: string[];
+  /** The creator's wallet, shown on the collection page ("by …"); not an admin right */
+  creatorAddress?: string | null;
+  /** When its first item was inscribed (shown as month and year) */
+  firstInscribed?: string | null;
   ignoredTraitFilters: string[];
   ignoredTraitFiltersForCounts: string[];
 

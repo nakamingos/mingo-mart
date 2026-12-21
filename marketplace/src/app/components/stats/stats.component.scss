@@ -9,7 +9,8 @@
 .stats-bar {
   // The full width, like Recent Activity under it: the name at the left edge, the numbers at the right
   display: flex;
-  align-items: flex-start;
+  // The numbers' last line on the same baseline as the size line under the name
+  align-items: last baseline;
   justify-content: space-between;
   gap: 2rem 4rem;
   padding: 0 3rem 4rem;
@@ -37,6 +38,37 @@
     gap: 1.2rem;
   }
 
+  // Above the name line, over the banner, when there's room for it (stats.component.ts): from the
+  // name's left edge, placed from the name line rather than the icons
+  .links:has(app-info-card.above) {
+    position: static;
+  }
+
+  app-info-card.above {
+    top: auto;
+    bottom: calc(100% + 1.2rem);
+    left: 0;
+  }
+
+  // Phones: the info card under the name line, as wide as it (as a profile's is), not from the
+  // icons out past the screen's edge
+  @media (max-width: $mobile) {
+    .links {
+      position: static;
+    }
+
+    app-info-card {
+      top: calc(100% + 1.2rem);
+      left: 0;
+      width: 100%;
+      max-width: none;
+
+      &.above {
+        top: auto;
+      }
+    }
+  }
+
   // The icons are one-colour pixel art used as masks, so they take the text colour. 24px pixel art,
   // shown at exactly 24px (in px, so a different browser text size can't blur them)
   .link {
@@ -61,6 +93,47 @@
   // The info card's copies of the icons
   app-info-card .link {
     color: rgba(var(--white), 1);
+  }
+
+  // The collection's size, on its own line under the name: like the numbers' labels, with the stack
+  // icon (/buttons/stack.svg, 12px: its pixels whole) in front
+  .size {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem 1.6rem;
+
+    font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
+    text-transform: uppercase;
+    font-size: .75rem;
+    color: rgba(var(--text-color), .6);
+
+    .count {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+    }
+
+    .stack-icon {
+      display: block;
+      flex: none;
+      width: 12px;
+      height: 12px;
+      background-color: currentColor;
+      mask: url('/buttons/stack.svg') center / 12px 12px no-repeat;
+    }
+
+    // The creator's wallet (its ENS name once known), a link to their wallet page
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        color: rgba(var(--text-color), 1);
+      }
+    }
   }
 
   // The page's title: a step up from the sections' headings (2.4rem)

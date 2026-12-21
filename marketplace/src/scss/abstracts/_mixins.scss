@@ -72,11 +72,11 @@
      with its own rounded one) */
   scrollbar-width: auto;
   @supports not selector(::-webkit-scrollbar) {
-    scrollbar-color: #c3ff00 #ff008c;
+    scrollbar-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1) rgba(var(--scrollbar-track, 255, 0, 140), 1);
   }
 
   @media (hover: none) {
-    scrollbar-color: #c3ff00 #ff008c;
+    scrollbar-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1) rgba(var(--scrollbar-track, 255, 0, 140), 1);
   }
   -webkit-overflow-scrolling: touch;
 
@@ -86,11 +86,11 @@
   }
 
   &::-webkit-scrollbar-track {
-    background: #ff008c;
+    background: rgba(var(--scrollbar-track, 255, 0, 140), 1);
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: #c3ff00;
+    background-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1);
     border-radius: 0;
     border: none;
     border-left: .3rem solid rgba(0, 0, 0, 0);

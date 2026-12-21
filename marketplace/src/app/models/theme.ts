@@ -13,6 +13,9 @@ export interface ThemeProperties {
   '--header-highlight-active': string;
   /** Created rows in the transaction history: green in dark, pink in light */
   '--claimed-color': string;
+  /** The scrollbars' thumb and track: lime on pink in dark, pink on lime in light */
+  '--scrollbar-thumb': string;
+  '--scrollbar-track': string;
 };
 
 export interface ThemeStyles {

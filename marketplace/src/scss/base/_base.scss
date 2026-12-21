@@ -22,15 +22,16 @@ html {
   // square ones below), and on a desktop Chrome scrollbar-color would replace the square ones with
   // its own rounded ones. Inherited by every scrolling element.
   @supports not selector(::-webkit-scrollbar) {
-    scrollbar-color: #c3ff00 #ff008c;
+    scrollbar-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1) rgba(var(--scrollbar-track, 255, 0, 140), 1);
   }
 
   @media (hover: none) {
-    scrollbar-color: #c3ff00 #ff008c;
+    scrollbar-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1) rgba(var(--scrollbar-track, 255, 0, 140), 1);
   }
 }
 
-// Chrome and Safari: square, lime on pink, 10px (--scrollbar-size, from icon-snap.ts: at screen
+// Chrome and Safari: square, lime on pink (pink on lime in light mode: the theme sets
+// --scrollbar-thumb and --scrollbar-track), 10px (--scrollbar-size, from icon-snap.ts: at screen
 // scales like 1.6875 a little less or more, so its arrows' pixels are whole screen pixels)
 ::-webkit-scrollbar {
   width: var(--scrollbar-size, 1rem);
@@ -39,11 +40,11 @@ html {
 
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
-  background: #ff008c;
+  background: rgba(var(--scrollbar-track, 255, 0, 140), 1);
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #c3ff00;
+  background-color: rgba(var(--scrollbar-thumb, 195, 255, 0), 1);
   border-radius: 0;
   border: none;
 }
@@ -66,7 +67,7 @@ html {
   display: none;
   width: var(--scrollbar-size, 1rem);
   height: var(--scrollbar-size, 1rem);
-  background: #ff008c center / var(--scrollbar-size, 1rem) var(--scrollbar-size, 1rem) no-repeat;
+  background: rgba(var(--scrollbar-track, 255, 0, 140), 1) center / var(--scrollbar-size, 1rem) var(--scrollbar-size, 1rem) no-repeat;
 }
 
 ::-webkit-scrollbar-button:vertical:decrement {

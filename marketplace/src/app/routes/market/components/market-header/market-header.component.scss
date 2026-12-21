@@ -109,11 +109,15 @@
     flex-wrap: wrap;
     gap: .5rem 0;
 
-    // The wallet, its venue logo, the info and X icons and chat: one unit, kept on a line together
+    // The wallet, its venue logo, the info and X icons and chat: one unit, kept on a line together,
+    // unless even a line of its own is too narrow (small phones): then the icons go under the wallet,
+    // not past the screen's edge
     .wallet-group {
       display: flex;
       align-items: center;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      row-gap: .8rem;
+      max-width: 100%;
     }
 
     // "by" stays with the name when the line wraps; the wallet after it, flush left if it wraps

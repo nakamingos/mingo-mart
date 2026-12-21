@@ -1,4 +1,6 @@
-import { Component, computed, effect, input, signal, untracked, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { Component, computed, effect, input, signal, untracked, ChangeDetectionStrategy, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
@@ -29,7 +31,7 @@ interface Stat {
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   selector: 'app-stats',
-  imports: [TooltipDirective, CommonModule, InfoCardComponent],
+  imports: [RouterLink, WalletAddressDirective, TooltipDirective, CommonModule, InfoCardComponent],
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss']
 })
@@ -88,12 +90,16 @@ export class StatsComponent {
 
   /** The info card */
   infoOpen = signal(false);
+  /** It opens above the name, over the banner, when there's room there under the header (else below) */
+  infoAbove = signal(true);
+  /** Hidden for the moment it's measured, so it doesn't show above and then jump below */
+  infoPlacing = signal(false);
 
   private slug = computed(() => this.collection()?.slug);
 
   imageBackground = computed(() => normalizeDefaultBackground(this.collection()?.defaultBackground));
 
-  constructor(private dataSvc: DataService) {
+  constructor(private dataSvc: DataService, private el: ElementRef<HTMLElement>) {
     // Another collection: the card closes
     effect(() => {
       this.slug();
@@ -104,7 +110,28 @@ export class StatsComponent {
   toggleInfo(event: Event): void {
     // Or the document click below would close it again
     event.stopPropagation();
-    this.infoOpen.update((open) => !open);
+    if (this.infoOpen()) {
+      this.infoOpen.set(false);
+      return;
+    }
+    this.infoAbove.set(true);
+    this.infoPlacing.set(true);
+    this.infoOpen.set(true);
+    setTimeout(() => this.placeInfo());
+  }
+
+  /** Above the name if it fits between the header and the name line, else below */
+  private placeInfo(): void {
+    const host = this.el.nativeElement;
+    const card = host.querySelector('app-info-card');
+    const line = host.querySelector('.name-wrapper');
+    if (card && line) {
+      const headerBottom = document.querySelector('app-header')?.getBoundingClientRect().bottom ?? 0;
+      // The card, its 1.2rem gap above the name, and room for its shadow
+      const needed = card.getBoundingClientRect().height + 12 + 5;
+      this.infoAbove.set(line.getBoundingClientRect().top - headerBottom >= needed);
+    }
+    this.infoPlacing.set(false);
   }
 
   /** A click anywhere else, or Escape, closes the card */

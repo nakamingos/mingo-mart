@@ -18,6 +18,7 @@ const ART: Record<string, { width: number; height: number; unit: number; offsetX
   'close_5px.svg': { width: 5, height: 5, unit: 1 },
   'double_arrow_up_5x6px.svg': { width: 5, height: 6, unit: 1 },
   'chat_24px.svg': { width: 24, height: 24, unit: 2 },
+  'chat_hover_24px.svg': { width: 24, height: 24, unit: 2 },
   'check_15x12px.svg': { width: 15, height: 12, unit: 3 },
   'expand_21px.svg': { width: 21, height: 21, unit: 3 },
   'collapse_21px.svg': { width: 21, height: 21, unit: 3 },

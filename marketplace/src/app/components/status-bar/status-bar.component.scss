@@ -193,6 +193,14 @@
     mask: url('/buttons/chat_24px.svg') center / 2.4rem 2.4rem no-repeat;
   }
 
+  // Hovered: /buttons/chat_hover_24px.svg, the bubble with lines of text in it
+  @media (hover: hover) {
+    &:hover .chat-icon {
+      mask-image: url('/buttons/chat_hover_24px.svg');
+      -webkit-mask-image: url('/buttons/chat_hover_24px.svg');
+    }
+  }
+
   &.active {
     color: rgba(var(--highlight-text), 1);
 

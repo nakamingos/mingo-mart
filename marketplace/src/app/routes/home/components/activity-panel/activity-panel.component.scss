@@ -193,25 +193,12 @@
       animation-timeline: --live-scroll;
     }
 
-    // TEST (?thumb=main): moved by its top instead, which the browser can only do on the page's
-    // main thread, to see if the bump at the list's ends on iPhones comes from handing the thumb
-    // back from the scrolling thread when the list stops
-    :host(.thumb-main) & {
-      @supports (animation-timeline: scroll()) {
-        animation-name: touch-thumb-top;
-      }
-    }
   }
 }
 
 @keyframes touch-thumb {
   from { transform: translateY(0); }
   to { transform: translateY(var(--travel, 0px)); }
-}
-
-@keyframes touch-thumb-top {
-  from { top: var(--start, 0px); }
-  to { top: calc(var(--start, 0px) + var(--travel, 0px)); }
 }
 
 // time, image, item and collection, wallets, price. The time column: the rows' .75rem margin, then

@@ -6,6 +6,11 @@
   padding-top: calc(var(--header-height) + 4rem)
 }
 
+// The grid view's Full width button: past the page's usual maximum width, to the window's margins
+.inner.full-width {
+  max-width: none;
+}
+
 .content-wrapper {
   display: grid;
   grid-template-columns: 100%;
@@ -297,6 +302,26 @@
             order: -1;
           }
         }
+      }
+    }
+  }
+
+  // Phones (but your own wallet page, below): Sort's menu and the layout buttons on one row. When its
+  // label doesn't fit beside them too, the label goes just above the menu (market-sorts).
+  @media (max-width: $mobile) {
+    .toolbar:not(.wallet-select) .left {
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      gap: 1rem;
+
+      app-market-sorts {
+        flex: 1;
+        min-width: 0;
+      }
+
+      app-grid-display-toggle {
+        flex: none;
+        margin-left: auto;
       }
     }
   }

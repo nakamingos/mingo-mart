@@ -61,6 +61,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     '[style.--fit-columns]': 'fitColumns',
     '[style.--fit-columns-mobile]': 'fitColumnsMobile',
     '[style.grid-template-columns]': 'screenColumnsTemplate()',
+    '[style.--mosaic-columns]': 'mosaicColumns()',
     '[class.gallery]': 'isGallery',
   },
   templateUrl: './market-item-grid.component.html',
@@ -109,6 +110,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
    * rows, each image its own shape, every row as wide as the grid
    */
   @Input() gallery: boolean = false;
+  /**
+   * Market page grids: the toolbar's Full width (the page past its usual maximum width). The grid,
+   * large grid and mosaic get more columns, so their items stay their usual size.
+   */
+  @Input() fullWidth: boolean = false;
   @Input() showPrices: boolean = true;
   /** Everything under each item: number, venue logo, price */
   @Input() showDetails: boolean = true;
@@ -141,8 +147,10 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   showLoadMore: boolean = false;
   ranksActive = signal(false);
 
-  /** Columns set by screenFitCount, or null for the stylesheet's */
+  /** Columns set by screenFitCount or Full width, or null for the stylesheet's */
   screenColumns = signal<number | null>(null);
+  /** The mosaic's columns with Full width, or null for the stylesheet's */
+  mosaicColumns = signal<number | null>(null);
   screenColumnsTemplate = computed(() => {
     const columns = this.screenColumns();
     return columns ? `repeat(${columns}, calc(100% / ${columns}))` : null;
@@ -234,6 +242,22 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
    * .scss): the grid (and grids without a layout), or the large grid
    */
   private normalMarketColumns(): number {
+    const base = this.stylesheetColumns();
+    return Math.max(base, Math.round(base * this.widthScale()));
+  }
+
+  /**
+   * Full width: how many times wider the grid is than at the page's usual maximum width (140rem, less
+   * its 3rem margins and, beside the comments, their column). 1 otherwise.
+   */
+  private widthScale(): number {
+    if (!this.fullWidth || this.viewType !== 'market') return 1;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
+    const usual = (140 - 6 - (this.narrow ? 34 : 0)) * rem;
+    return Math.max(1, (this.el.nativeElement as HTMLElement).clientWidth / usual);
+  }
+
+  private stylesheetColumns(): number {
     const width = window.innerWidth;
     if (this.display === 'large-grid') {
       if (width <= 800) return 3;
@@ -252,10 +276,17 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     const count = this.screenFitCount ?? 0;
     const host = this.el.nativeElement as HTMLElement;
     const main = host.closest('main');
+    const scale = this.widthScale();
+
+    // Full width: the mosaic's columns grow with the grid (the stylesheet's 9, or 6 beside comments)
+    const mosaicBase = this.narrow ? 6 : 9;
+    this.mosaicColumns.set(this.display === 'mosaic' && scale > 1 && !this.isGallery ? Math.round(mosaicBase * scale) : null);
+
     // Only the two gapless grids grow their items to fit the screen; the other layouts are set sizes
     const fits = !this.display || this.display === 'grid' || this.display === 'large-grid';
+    const fullWidthColumns = this.viewType === 'market' && fits && scale > 1 ? this.normalMarketColumns() : null;
     if (this.viewType !== 'market' || !fits || count <= 0 || !main) {
-      this.screenColumns.set(null);
+      this.screenColumns.set(fullWidthColumns);
       return;
     }
 
@@ -288,7 +319,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       available,
       labelHeight,
       rowGap: parseFloat(getComputedStyle(host).rowGap) || 0,
-    }));
+    }) ?? fullWidthColumns);
   }
 
   private updateFitColumns(): void {
@@ -313,7 +344,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       this.updateFitColumns();
     }
 
-    if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData || changes.display || changes.showPrices || changes.showDetails) {
+    if (changes.screenFitCount || changes.narrow || changes.viewType || changes.marketItemData || changes.display || changes.showPrices || changes.showDetails || changes.fullWidth) {
       // After the items render, so they can be measured
       setTimeout(() => this.updateScreenColumns());
     }

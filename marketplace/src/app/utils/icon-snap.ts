@@ -40,6 +40,7 @@ const ART: Record<string, { width: number; height: number; unit: number; offsetX
   'mosaic_7px.svg': { width: 7, height: 7, unit: 1 },
   'number_7px.svg': { width: 7, height: 7, unit: 1 },
   'table_7px.svg': { width: 7, height: 7, unit: 1 },
+  'wide_7px.svg': { width: 11, height: 7, unit: 1 },
 };
 
 /** Where the site draws mask icons. Only those whose mask is a file above are fitted. */
@@ -209,8 +210,20 @@ function alignAll(dpr: number): void {
   });
 }
 
+/**
+ * The scrollbars' width (base.scss): 10px, its arrows 5 art pixels of 2px, at the nearest whole
+ * number of screen pixels per art pixel
+ */
+function sizeScrollbars(dpr: number): void {
+  const perArtPixel = Math.max(1, Math.round(2 * dpr));
+  document.documentElement.style.setProperty('--scrollbar-size', `${up64((5 * perArtPixel) / dpr)}px`);
+}
+
 function snapAll(withSizes: boolean): void {
   const dpr = devicePixelRatio;
-  if (withSizes) resizeAll(dpr);
+  if (withSizes) {
+    sizeScrollbars(dpr);
+    resizeAll(dpr);
+  }
   alignAll(dpr);
 }

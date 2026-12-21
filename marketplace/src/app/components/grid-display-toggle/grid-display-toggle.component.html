@@ -13,6 +13,19 @@
     </button>
   }
 
+  <!-- Full width: the grid pages across the whole window, with any layout -->
+  <button
+    type="button"
+    class="full-width"
+    [class.active]="gridDisplay.fullWidth()"
+    [attr.aria-pressed]="gridDisplay.fullWidth()"
+    aria-label="Full width"
+    [appTooltip]="gridDisplay.fullWidth() ? 'Normal width' : 'Full width'"
+    (click)="gridDisplay.toggleFullWidth()">
+
+    <i class="icon wide-icon" style="--icon: url(/buttons/wide_7px.svg)"></i>
+  </button>
+
   <!-- The label goes on a wrapper: a disabled button can't show one -->
   <span class="tip" [appTooltip]="gridDisplay.isTable() ? tableNote : gridDisplay.showDetails() ? 'Hide item numbers and details' : 'Show item numbers and details'">
     <button

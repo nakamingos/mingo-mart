@@ -82,7 +82,7 @@
 
   /* Chrome, Edge, and Safari */
   &::-webkit-scrollbar {
-    width: 1rem;
+    width: var(--scrollbar-size, 1rem);
   }
 
   &::-webkit-scrollbar-track {

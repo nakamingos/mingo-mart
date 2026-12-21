@@ -41,7 +41,7 @@ export type InscriptionTile =
   templateUrl: './activity-panel.component.html',
   styleUrls: ['./activity-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:scroll)': 'closePopup()', '[class.thumb-main]': 'thumbOnMainThread' },
+  host: { '(window:scroll)': 'closePopup()' },
 })
 export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
 
@@ -158,7 +158,6 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
       thumb.style.display = fits ? 'none' : '';
       if (!fits) {
         thumb.style.top = `${offsetTop}px`;
-        thumb.style.setProperty('--start', `${offsetTop}px`);
         thumb.style.height = `${height}px`;
         thumb.style.setProperty('--travel', `${travel}px`);
       }
@@ -185,9 +184,6 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
       thumb.style.transform = `translateY(${progress * travel}px)`;
     });
   }
-
-  /** TEST: ?thumb=main moves the touch scrollbar's thumb by its top (see the styles) */
-  thumbOnMainThread = typeof location !== 'undefined' && new URLSearchParams(location.search).get('thumb') === 'main';
 
   private thumbKey = '';
   private thumbFrame = 0;

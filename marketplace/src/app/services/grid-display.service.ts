@@ -7,6 +7,7 @@ const PRICES_KEY = 'MingoMart_gridPrices';
 const DETAILS_KEY = 'MingoMart_gridDetails';
 const PRICES_BY_DETAILS_KEY = 'MingoMart_gridPricesHiddenByDetails';
 const DETAILS_BY_MOSAIC_KEY = 'MingoMart_gridDetailsHiddenByMosaic';
+const FULL_WIDTH_KEY = 'MingoMart_gridFullWidth';
 export const GRID_DISPLAYS: GridDisplay[] = ['large-grid', 'grid', 'mosaic', 'table', 'compact-table'];
 const TABLES: GridDisplay[] = ['table', 'compact-table'];
 
@@ -35,6 +36,8 @@ export class GridDisplayService {
   readonly display = signal<GridDisplay>(readDisplay());
   readonly showDetails = signal<boolean>(read(DETAILS_KEY) !== 'hidden');
   readonly showPrices = signal<boolean>(read(PRICES_KEY) !== 'hidden' && this.showDetails());
+  /** The grid pages across the whole window, past the page's usual maximum width (any layout) */
+  readonly fullWidth = signal<boolean>(read(FULL_WIDTH_KEY) === 'on');
 
   /** Tables have no details or price buttons: they always show both */
   readonly isTable = computed(() => TABLES.includes(this.display()));
@@ -117,6 +120,12 @@ export class GridDisplayService {
   private setPricesHiddenByDetails(hidden: boolean): void {
     this.pricesHiddenByDetails = hidden;
     write(PRICES_BY_DETAILS_KEY, hidden ? 'yes' : 'no');
+  }
+
+  toggleFullWidth(): void {
+    const on = !this.fullWidth();
+    this.fullWidth.set(on);
+    write(FULL_WIDTH_KEY, on ? 'on' : 'off');
   }
 
   private setDetails(show: boolean): void {

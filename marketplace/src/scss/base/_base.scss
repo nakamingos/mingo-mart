@@ -30,10 +30,11 @@ html {
   }
 }
 
-// Chrome and Safari: square, lime on pink, 10px
+// Chrome and Safari: square, lime on pink, 10px (--scrollbar-size, from icon-snap.ts: at screen
+// scales like 1.6875 a little less or more, so its arrows' pixels are whole screen pixels)
 ::-webkit-scrollbar {
-  width: 1rem;
-  height: 1rem;
+  width: var(--scrollbar-size, 1rem);
+  height: var(--scrollbar-size, 1rem);
 }
 
 ::-webkit-scrollbar-track,
@@ -62,9 +63,9 @@ html {
 ::-webkit-scrollbar-button:start:decrement,
 ::-webkit-scrollbar-button:end:increment {
   display: block;
-  width: 1rem;
-  height: 1rem;
-  background: #ff008c center / 1rem 1rem no-repeat;
+  width: var(--scrollbar-size, 1rem);
+  height: var(--scrollbar-size, 1rem);
+  background: #ff008c center / var(--scrollbar-size, 1rem) var(--scrollbar-size, 1rem) no-repeat;
 }
 
 ::-webkit-scrollbar-button:vertical:decrement {

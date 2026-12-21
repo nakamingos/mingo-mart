@@ -1,5 +1,5 @@
 @if ((marketType$ | async); as marketType) {
-  <div class="inner">
+  <div class="inner" [class.full-width]="gridDisplay.fullWidth()">
 
     @if ((activeMarketRouteData$ | async); as marketItemData) {
       @if (isWalletPage) {
@@ -161,6 +161,7 @@
               [total]="marketItemData.total"
               [screenFitCount]="gridCollection?.supply"
               [display]="gridDisplay.displayFor(fewItems)"
+              [fullWidth]="gridDisplay.fullWidth()"
               [gallery]="fewItems"
               [showPrices]="gridDisplay.pricesVisible()"
               [showDetails]="gridDisplay.detailsVisible()"

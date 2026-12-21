@@ -116,15 +116,3 @@ heatmap's tiles could then turn green or red with it, as in the template.
 - The floor is worked out like the For Sale grid's (fetch_home already does this in SQL), so the
   job can reuse that.
 - Nothing to show until the table has a range's worth of days.
-
-## Add Ξ to Pizzascript
-
-Pizzascript has no Ξ (U+039E), so the ETH sign in front of prices comes from the system's
-sans-serif. Since the switch to `size-adjust: 200%` that fallback renders at the smaller computed
-font size, so the Ξ looks small beside the price, and it sits close to the number.
-
-**Plan:** the user will draw the glyph into Pizzascript themselves (with about a pixel of space
-after it). Then replace `public/fonts/Pizzascript10px-Regular.woff2`; nothing else needs to change.
-
-**Tried and dropped (2026-12-20):** a `local()` fallback face at 133% for missing glyphs, and a
-one-glyph DejaVu Sans Ξ font with a wider advance.

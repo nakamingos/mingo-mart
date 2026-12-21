@@ -400,17 +400,16 @@
       height: var(--header-height);
       padding: 0 1.5rem;
 
+      // The name only: the art's columns 44 to 121
       .logo {
         overflow: hidden;
-        width: 7.7rem;
+        width: 7.8rem;
         // Down to the middle of its row, on whole pixels
         transform: translate(0, .3rem);
 
-        // border: 1px solid blue;
-
         .logo-layer {
           width: 20rem;
-          transform: translateX(-4.8rem);
+          transform: translateX(-4.4rem);
         }
       }
 

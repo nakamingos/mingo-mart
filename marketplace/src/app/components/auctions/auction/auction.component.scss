@@ -191,9 +191,9 @@
       // 20px: whole 4px pixels, like the timer's digits
       font-size: 2rem;
 
+      // Pizzascript's own Ξ: never bold (Pizzascript has none), its own pixel of space after it
       .eth-symbol {
-        font-weight: 900;
-        padding-right: .25rem;
+        font-weight: 400;
       }
     }
 

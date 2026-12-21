@@ -139,7 +139,10 @@ export class MarketComponent {
     map((address) => address ?? undefined),
   );
 
-  /** The wallet page's ethscriptions.com profile (name, picture, banner, bio), for its header */
+  /**
+   * The wallet page's ethscriptions.com profile (name, picture, banner, bio), for its header:
+   * undefined while it loads, null if the wallet has none
+   */
   profile$ = this.isWalletPage
     ? this.routeParamAddress$.pipe(
       // Again when it's saved (the profile editor)
@@ -148,6 +151,7 @@ export class MarketComponent {
           filter((saved) => saved === address.toLowerCase()),
           startWith(address),
           switchMap(() => from(this.dataSvc.fetchWalletProfile(address))),
+          startWith(undefined),
         )
         : of(null)),
       shareReplay({ bufferSize: 1, refCount: true }),

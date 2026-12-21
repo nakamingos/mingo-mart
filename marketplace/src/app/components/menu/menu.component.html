@@ -22,10 +22,8 @@
           <span>({{ proceeds.eth }} ETH)</span>
         </button>
       }
-      <!-- On your own wallet page: its profile's editor, in this panel -->
-      @if (ownProfileSvc.current()) {
-        <button class="edit-profile" (click)="editProfile()">Edit Profile</button>
-      }
+      <!-- Your profile's editor, on your own wallet page (going there first from anywhere else) -->
+      <button class="edit-profile" (click)="editProfile()">Edit Profile</button>
       <button (click)="disconnect()">Disconnect</button>
     </div>
   }

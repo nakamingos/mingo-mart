@@ -1,7 +1,7 @@
-import { Component, ElementRef, effect, HostListener, signal, ViewChild, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, effect, HostListener, signal, untracked, ViewChild, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
@@ -150,7 +150,18 @@ export class MenuComponent {
     private web3Svc: Web3Service,
     public ownProfileSvc: OwnProfileService,
     private el: ElementRef,
+    private router: Router,
   ) {
+    // Edit Profile from elsewhere: the editor, once your wallet page's profile is in
+    effect(() => {
+      const pending = this.ownProfileSvc.openPending();
+      if (!pending || !this.ownProfileSvc.current()) return;
+      untracked(() => {
+        this.ownProfileSvc.openPending.set(null);
+        if (Date.now() - pending < 20_000) this.openProfileEditor();
+      });
+    });
+
     this.phoneQuery.addEventListener('change', (event) => this.isPhone.set(event.matches));
 
     // Phones: the page behind the open panel doesn't scroll (the panel covers it)
@@ -196,9 +207,25 @@ export class MenuComponent {
     ).subscribe();
   }
 
-  /** Your profile's editor: in this panel on phones; on desktop the panel closes for its card */
+  /**
+   * Your profile's editor, on your own wallet page: from anywhere else, it goes there and opens
+   * the editor once the profile has loaded
+   */
   editProfile(): void {
+    if (this.ownProfileSvc.current()) {
+      this.openProfileEditor();
+      return;
+    }
+    const address = this.web3Svc.getCurrentAddress();
+    if (!address) return;
+    this.ownProfileSvc.openPending.set(Date.now());
+    this.router.navigate(['/', address.toLowerCase()]);
+  }
+
+  /** In this panel on phones; on desktop the panel closes for its card */
+  private openProfileEditor(): void {
     if (this.isPhone()) {
+      this.store.dispatch(appStateActions.setMenuActive({ menuActive: true }));
       this.navigateMenu('profile');
       return;
     }

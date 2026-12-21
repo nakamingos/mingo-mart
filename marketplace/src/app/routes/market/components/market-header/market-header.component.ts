@@ -65,8 +65,8 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   /** None on the wallet page (wallet/:address), which has every collection's items */
   collection = input<Collection | null>(null);
   marketItemData = input.required<{ data: MarketItem[]; total: number; }>();
-  /** The wallet page: the wallet's ethscriptions.com profile, if it has one */
-  profile = input<WalletProfile | null>(null);
+  /** The wallet page: the wallet's ethscriptions.com profile, if it has one (undefined: loading) */
+  profile = input<WalletProfile | null | undefined>(null);
   /** The comments column is beside the grid: the name line ends where the grid does */
   besideComments = input(false);
 
@@ -127,11 +127,11 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
     });
 
 
-    // Your own wallet page: the side panel offers its editor
+    // Your own wallet page, once its profile has loaded: the side panel's Edit Profile opens it
     effect(() => {
       const address = this.ownAddress();
       const profile = this.profile();
-      untracked(() => this.ownProfileSvc.current.set(address ? { address, profile } : null));
+      untracked(() => this.ownProfileSvc.current.set(address && profile !== undefined ? { address, profile } : null));
     });
   }
 

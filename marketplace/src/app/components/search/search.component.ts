@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
@@ -39,6 +39,20 @@ export class SearchComponent {
   searchBoxLoading: boolean = false;
   searchBoxError: boolean = false;
 
+  /** Phones: a shorter hint (the box is narrow); shorter still under 395px wide */
+  private phoneQuery = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 800px)') : null;
+  private smallPhoneQuery = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 394.98px)') : null;
+  isPhone = signal(!!this.phoneQuery?.matches);
+  isSmallPhone = signal(!!this.smallPhoneQuery?.matches);
+  private onPhoneChange = (event: MediaQueryListEvent) => this.isPhone.set(event.matches);
+  private onSmallPhoneChange = (event: MediaQueryListEvent) => this.isSmallPhone.set(event.matches);
+
+  hint(): string {
+    if (this.isSmallPhone()) return '0x, ens, eths ID/#';
+    if (this.isPhone()) return '0x, ens, Ethscription id/#';
+    return 'Search: 0x, ens, Ethscription ID or #';
+  }
+
   theme$ = this.store.select(appStateSelectors.selectTheme);
   searchBox: FormGroup = new FormGroup({
     addressInput: new FormControl()
@@ -53,6 +67,8 @@ export class SearchComponent {
     private web3Svc: Web3Service,
     private dataSvc: DataService
   ) {
+    this.phoneQuery?.addEventListener('change', this.onPhoneChange);
+    this.smallPhoneQuery?.addEventListener('change', this.onSmallPhoneChange);
     router.events.pipe(
       withLatestFrom(this.store.select(appStateSelectors.selectIsSearchResult)),
       tap(([$event, isSearchResult]) => {

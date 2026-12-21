@@ -36,20 +36,21 @@
 .logo {
   position: relative;
   display: block;
+  // The logo's art at its own size (2px pixels), its 6 empty top rows cut off: 200 × 44
   width: 20rem;
-  height: 4.05rem;
+  height: 4.4rem;
   overflow: hidden;
 
   .logo-layer {
     position: absolute;
     inset: 0;
     background: rgba(var(--black), 1);
-    mask-position: left center;
+    mask-position: 0 -.6rem;
     mask-repeat: no-repeat;
-    mask-size: 100% 100%;
-    -webkit-mask-position: left center;
+    mask-size: 20rem 5rem;
+    -webkit-mask-position: 0 -.6rem;
     -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size: 100% 100%;
+    -webkit-mask-size: 20rem 5rem;
   }
 
   .logo-main {

@@ -3,7 +3,7 @@
     <input
       #searchInput
       type="text"
-      [placeholder]="searchBoxError ? 'Bad input. Try again' : 'Search: 0x, ens or Ethscription ID or #'"
+      [placeholder]="searchBoxError ? 'Bad input. Try again' : hint()"
       formControlName="addressInput"
       [class.error]="searchBoxError"
       [class.disabled]="searchBoxLoading"

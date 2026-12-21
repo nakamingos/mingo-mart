@@ -65,9 +65,18 @@ export class StatusBarComponent {
   /** Shown once the page is scrolled down a screen */
   showTop = signal(false);
 
+  /**
+   * Shown once the page is scrolled down a screen, or on phones as soon as the home page's Live panel
+   * comes into view
+   */
   @HostListener('window:scroll')
   onScroll(): void {
-    this.showTop.set(window.scrollY > window.innerHeight);
+    const scrolled = window.scrollY;
+    const livePanel = window.matchMedia('(max-width: 800px)').matches
+      ? document.querySelector('app-activity-panel')
+      : null;
+    const panelInView = !!livePanel && scrolled > 0 && livePanel.getBoundingClientRect().top < window.innerHeight;
+    this.showTop.set(scrolled > window.innerHeight || panelInView);
   }
 
   toTop(): void {

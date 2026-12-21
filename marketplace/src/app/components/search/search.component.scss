@@ -82,7 +82,13 @@ form {
 
       font-weight: normal;
 
+      // Room for the clear X, which shows once there's text; the hint uses it until then, up to the
+      // box's edge (phones need it all)
       padding-right: 5rem;
+
+      &:placeholder-shown {
+        padding-right: 0;
+      }
 
       &::placeholder {
         font-family: var(--secondary-font-stack);

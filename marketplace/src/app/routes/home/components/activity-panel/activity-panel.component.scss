@@ -58,13 +58,17 @@
   padding-bottom: 1rem;
   border-bottom: 2px solid rgba(var(--white), .1);
 
-  // The Mingo Mart text logo, in true black (the site's --black is a very dark grey)
+  // The Mingo Mart text logo, in our pink, in the middle of the space between the panel's top edge
+  // and the line under it (the panel's 2rem padding above, the header's 1rem below: up .5rem)
   .logo {
     flex: none;
     display: block;
+    position: relative;
+    top: -.5rem;
     width: 7.8rem;
     height: 3rem;
-    background-color: #000;
+    // Our pink
+    background-color: rgba(var(--highlight), 1);
     mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
     -webkit-mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
   }
@@ -159,13 +163,11 @@
     padding: 1rem 0 2rem;
   }
 
-  // Live: from just under the line to the panel's bottom, with the scrollbar tucked into the
-  // panel's right side, 3px of purple right of the thumb (the bottom arrow sits 2px up in its
-  // button). Its rows have half the
-  // panel's side margins: .75rem on the left, .8rem between the prices and the scrollbar (.live's
-  // and .sale's).
+  // Live: from just under the line to the panel's bottom, with the scrollbar against the panel's
+  // right edge, as the page's is against the window's. Its rows have half the panel's side margins:
+  // .75rem on the left, .8rem between the prices and the scrollbar (.live's and .sale's).
   &.edge-to-edge {
-    margin: 0 -1.2rem 0 -.75rem;
+    margin: 0 -1.5rem 0 -.75rem;
 
     .live {
       padding-right: .3rem;

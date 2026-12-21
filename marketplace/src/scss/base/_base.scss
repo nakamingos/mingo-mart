@@ -62,7 +62,8 @@ html {
 // second pair beside them (double buttons), hidden above.
 ::-webkit-scrollbar-button:start:decrement,
 ::-webkit-scrollbar-button:end:increment {
-  display: block;
+  // Off: plain scrollbars (display: block shows the arrows below)
+  display: none;
   width: var(--scrollbar-size, 1rem);
   height: var(--scrollbar-size, 1rem);
   background: #ff008c center / var(--scrollbar-size, 1rem) var(--scrollbar-size, 1rem) no-repeat;

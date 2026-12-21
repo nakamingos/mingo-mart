@@ -22,9 +22,9 @@
           <span>({{ proceeds.eth }} ETH)</span>
         </button>
       }
-      <!-- Phones, on your own wallet page: its profile's editor, in this panel -->
-      @if (ownProfileSvc.current() && isPhone()) {
-        <button class="edit-profile" (click)="navigateMenu('profile')">Edit Profile</button>
+      <!-- On your own wallet page: its profile's editor, in this panel -->
+      @if (ownProfileSvc.current()) {
+        <button class="edit-profile" (click)="editProfile()">Edit Profile</button>
       }
       <button (click)="disconnect()">Disconnect</button>
     </div>
@@ -167,7 +167,8 @@
   <app-connect-wallet [active]="!!(menuActive$ | async) && (activeMenuNav$ | async) === 'connect'" />
 </section>
 
-<!-- Phones: your profile's editor. Back goes from its preview to editing, and from editing to the panel. -->
+<!-- Phones: your profile's editor (desktop's is a card on the page). Back goes from its preview to
+     editing, and from editing to the panel. -->
 <section #menuProfile class="profile" [style]="{ 'opacity': '0' }">
   <div class="section-header">
     <button (click)="profileBack()">

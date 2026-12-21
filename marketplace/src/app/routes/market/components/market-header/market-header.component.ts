@@ -18,10 +18,10 @@ import { WalletProfile } from '@/models/profile';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 import { InfoCardComponent } from '@/components/info-card/info-card.component';
-import { ProfileEditorComponent } from '@/components/profile-editor/profile-editor.component';
 import { TooltipDirective } from '@/directives/tooltip.directive';
 
 import { ChatService } from '@/services/chat.service';
+import { ProfileEditorComponent } from '@/components/profile-editor/profile-editor.component';
 import { OwnProfileService } from '@/services/own-profile.service';
 import { Web3Service } from '@/services/web3.service';
 
@@ -31,6 +31,7 @@ import { environment } from '@environments/environment';
 @Component({
   standalone: true,
   imports: [
+    ProfileEditorComponent,
     AsyncPipe,
     DecimalPipe,
     LowerCasePipe,
@@ -40,7 +41,6 @@ import { environment } from '@environments/environment';
     WalletAddressDirective,
     AddressVenueLogoComponent,
     InfoCardComponent,
-    ProfileEditorComponent,
     TooltipDirective,
   ],
   selector: 'app-market-header',
@@ -67,13 +67,11 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   marketItemData = input.required<{ data: MarketItem[]; total: number; }>();
   /** The wallet page: the wallet's ethscriptions.com profile, if it has one */
   profile = input<WalletProfile | null>(null);
-  /** The comments column is beside the grid: the Edit Profile button ends where the grid does */
+  /** The comments column is beside the grid: the name line ends where the grid does */
   besideComments = input(false);
 
   /** The profile's info card (its bio) */
   infoOpen = signal(false);
-  /** Your own profile's editor (closed only by its x: what's typed isn't lost to a stray click) */
-  editorOpen = signal(false);
   /** Whether the profile picture loaded (a broken one isn't shown) */
   pictureFailed = signal(false);
 
@@ -115,7 +113,7 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
     private chatSvc: ChatService,
     private web3Svc: Web3Service,
     private el: ElementRef<HTMLElement>,
-    private ownProfileSvc: OwnProfileService,
+    public ownProfileSvc: OwnProfileService,
   ) {
     // Another wallet's profile: its card closed, its picture tried, its banner fetched ahead of
     // the card (some are slow, e.g. on Arweave)
@@ -124,22 +122,17 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
       if (banner) new Image().src = banner;
       untracked(() => {
         this.infoOpen.set(false);
-        this.editorOpen.set(false);
         this.pictureFailed.set(false);
       });
     });
 
 
-    // Your own wallet page: the side panel offers its editor on phones
+    // Your own wallet page: the side panel offers its editor
     effect(() => {
       const address = this.ownAddress();
       const profile = this.profile();
       untracked(() => this.ownProfileSvc.current.set(address ? { address, profile } : null));
     });
-  }
-
-  closeEditor(): void {
-    this.editorOpen.set(false);
   }
 
   ngAfterViewInit(): void {
@@ -150,19 +143,12 @@ export class MarketHeaderComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.linesObserver?.disconnect();
     this.ownProfileSvc.current.set(null);
+    this.ownProfileSvc.cardOpen.set(false);
   }
 
   toggleInfo(event: Event): void {
     event.stopPropagation();
-    this.editorOpen.set(false);
     this.infoOpen.update((open) => !open);
-  }
-
-  toggleEditor(event: Event): void {
-    event.stopPropagation();
-    this.infoOpen.set(false);
-    if (this.editorOpen()) this.closeEditor();
-    else this.editorOpen.set(true);
   }
 
   @HostListener('document:click')

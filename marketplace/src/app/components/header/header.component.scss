@@ -44,10 +44,12 @@
       display: flex;
       align-items: center;
 
-      // The logo's art at its own size (2px pixels), its 6 empty top rows cut off: 200 × 44, in the
-      // middle of the header on whole pixels
+      // The logo's art at its own size (2px pixels), from row 4 (the hover version's top; the main
+      // one starts at row 6): 200 × 46. Down 1px, so the hover version's top is level with the
+      // search bar's (the main logo 2px below it).
       width: 20rem;
-      height: 4.4rem;
+      height: 4.6rem;
+      top: .1rem;
 
       pointer-events: all;
       position: relative;
@@ -62,10 +64,10 @@
         width: 100%;
         height: 100%;
         background: rgba(var(--header-text), 1);
-        mask-position: 0 -.6rem;
+        mask-position: 0 -.4rem;
         mask-repeat: no-repeat;
         mask-size: 20rem 5rem;
-        -webkit-mask-position: 0 -.6rem;
+        -webkit-mask-position: 0 -.4rem;
         -webkit-mask-repeat: no-repeat;
         -webkit-mask-size: 20rem 5rem;
       }
@@ -404,7 +406,8 @@
       .logo {
         overflow: hidden;
         width: 7.8rem;
-        // Down to the middle of its row, on whole pixels
+        // Down to the middle of its row, on whole pixels (not desktop's 1px)
+        top: -.1rem;
         transform: translate(0, .3rem);
 
         .logo-layer {

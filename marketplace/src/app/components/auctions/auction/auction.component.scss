@@ -274,7 +274,7 @@
       line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       font-weight: 400;
-      font-size: .9rem;
+      font-size: var(--pixel-font-2px);
 
       &.disabled {
         opacity: .5;

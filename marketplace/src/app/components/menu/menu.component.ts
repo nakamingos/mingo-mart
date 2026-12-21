@@ -196,6 +196,16 @@ export class MenuComponent {
     ).subscribe();
   }
 
+  /** Your profile's editor: in this panel on phones; on desktop the panel closes for its card */
+  editProfile(): void {
+    if (this.isPhone()) {
+      this.navigateMenu('profile');
+      return;
+    }
+    this.store.dispatch(appStateActions.setMenuActive({ menuActive: false }));
+    this.ownProfileSvc.cardOpen.set(true);
+  }
+
   async disconnect(): Promise<void> {
     await this.web3Svc.disconnectWeb3();
     this.store.dispatch(appStateActions.setMenuActive({ menuActive: false }));

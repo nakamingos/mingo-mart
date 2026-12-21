@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, signal } from '@angular/core';
 
 import { DataService } from '@/services/data.service';
 import { PopupAnchor } from '@/utils/popup-position';
+import { canHover } from '@/utils/can-hover';
 
 /** How long the pointer rests on a collection's name before its pop-up opens */
 const DELAY_MS = 250;
@@ -33,6 +34,7 @@ export class CollectionPopupService implements OnDestroy {
 
   /** Opens `slug`'s pop-up above the pointer once it has rested on the name a moment */
   show(slug: string, event: MouseEvent): void {
+    if (!canHover()) return;
     clearTimeout(this.timer);
     this.track(event);
     this.timer = setTimeout(() => {

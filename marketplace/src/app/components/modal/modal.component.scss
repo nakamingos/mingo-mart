@@ -57,10 +57,10 @@
       background: none;
       padding: 1rem;
 
-      svg {
-        path {
-          fill: rgba(var(--base-color), 1);
-        }
+      display: flex;
+
+      .close-icon {
+        background-color: rgba(var(--base-color), 1);
       }
     }
   }

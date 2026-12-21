@@ -5,6 +5,7 @@
   display: block;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: 400;
 }
@@ -27,7 +28,7 @@ p {
   margin: 0;
   padding-bottom: 1rem;
 
-  font-size: 1rem;
+  font-size: .75rem;
   text-align: center;
 
   span {
@@ -37,9 +38,10 @@ p {
 
 button {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: 400;
-  font-size: 1.2rem;
+  font-size: .9rem;
   justify-content: center;
 
   width: 100%;
@@ -52,12 +54,17 @@ button {
     right: 0;
     width: 2rem;
     height: 2rem;
+    padding: 0;
+
+    .close-icon {
+      --size: 1rem;
+    }
   }
 }
 
 span {
   padding-top: 1rem;
-  font-size: 1rem;
+  font-size: .75rem;
   text-align: center;
 
   color: rgba(var(--black), .65);

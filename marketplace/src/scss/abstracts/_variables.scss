@@ -9,6 +9,14 @@ $mobile: 800px;
 
   --primary-font-stack: 'Montserrat', sans-serif;
   --secondary-font-stack: 'Pizzascript', sans-serif;
+  // Pizzascript sizes whose pixels are whole screen pixels (one of its pixels is .2 of the font size, with
+  // its 200% size-adjust): 2px pixels, and 2.5px ones (whole on 2x screens)
+  --pixel-font-2px: 1rem;
+  --pixel-font-2-5px: 1.25rem;
+  // Pizzascript's font sizes are 3/4 of the 150% days', so the line heights it inherited (the page's 1.15,
+  // headings' 1) are 4/3 bigger: the same lines as before
+  --pixel-font-line-height: calc(1.15 * 4 / 3);
+  --pixel-font-heading-line-height: calc(4 / 3);
 
   // Between buttons side by side: two 3.6rem view buttons and this make a Select button's width
   --button-gap: .48rem;
@@ -18,7 +26,7 @@ $mobile: 800px;
   --billboard-height-expanded: calc(var(--billboard-height) + 12rem);
   --slideout-width: 46rem;
 
-  --status-bar-height: 5rem;
+  --status-bar-height: 4rem;
 
   --inscription-size: 32rem;
 

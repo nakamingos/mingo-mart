@@ -244,9 +244,10 @@ section {
       background: none;
       box-shadow: inset 0 0 0 .3rem rgba(var(--highlight-text), 1);
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
 
-      font-size: 1.4rem;
+      font-size: var(--pixel-font-2px);
       font-weight: 400;
       color: rgba(var(--highlight-text), 1);
 

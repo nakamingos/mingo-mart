@@ -68,9 +68,16 @@
 }
 
 @mixin scrollbars() {
-  /* Firefox */
+  /* Firefox and touch screens (on a desktop Chrome it would replace the square scrollbar below
+     with its own rounded one) */
   scrollbar-width: auto;
-  scrollbar-color: #c3ff00 #ff008c;
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-color: #c3ff00 #ff008c;
+  }
+
+  @media (hover: none) {
+    scrollbar-color: #c3ff00 #ff008c;
+  }
   -webkit-overflow-scrolling: touch;
 
   /* Chrome, Edge, and Safari */
@@ -105,11 +112,11 @@
   background: none;
   color: $color;
 
-  // Pizzascript's question mark is 4 x 6 font pixels. This size makes each one exactly 2px (the
-  // font is scaled to 150%), and the padding balances the empty one to its right.
+  // Pizzascript's question mark is 4 x 6 font pixels: 2px each, and the padding balances the empty one
+  // to its right.
   padding: 0 0 0 .2rem;
   font-family: var(--secondary-font-stack);
-  font-size: calc(2rem / 1.5);
+  font-size: var(--pixel-font-2px);
   line-height: 1.6rem;
   // It only has one weight, so anything bolder is blurry
   font-weight: normal;

@@ -4,6 +4,8 @@
 :host {
   display: block;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
+  font-size: var(--pixel-font-2-5px);
   text-transform: uppercase;
   font-weight: normal;
 }
@@ -17,13 +19,15 @@
   border-bottom: .3rem solid rgba(var(--white), .1);
 
   h3 {
+    font-size: var(--pixel-font-2-5px);
+    line-height: var(--pixel-font-heading-line-height);
     font-weight: normal;
     padding: 0;
     margin: 0;
   }
 
   p {
-    font-size: .9rem;
+    font-size: .5rem;
     padding: 0;
     margin: 0;
     padding-top: .5rem;
@@ -39,19 +43,17 @@
     justify-content: center;
     margin-right: 1rem;
 
-    svg {
+    // 4rem, in the middle of a 6rem box
+    .points-icon {
       width: 6rem;
       height: 4rem;
-
-      path {
-        fill: rgba(var(--black), 1);
-      }
+      background-color: rgba(var(--black), 1);
     }
   }
 
   @media (max-width: $mobile) {
     p {
-      font-size: .8rem;
+      font-size: .5rem;
     }
   }
 }
@@ -64,7 +66,7 @@
   padding: 1rem;
   align-items: center;
 
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
 
   a {
     display: flex;
@@ -99,7 +101,7 @@
     justify-content: center;
 
     color: rgba(var(--white), 1);
-    font-size: 1rem;
+    font-size: .75rem;
     font-weight: normal;
     text-align: center;
 
@@ -143,5 +145,5 @@
 }
 
 .grid-header {
-  font-size: 1rem;
+  font-size: .75rem;
 }

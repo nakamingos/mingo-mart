@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, signal } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 
 import { HomeCollection, HomeCollectionRange, HomeRange } from '@/models/home';
 import { DataService } from '@/services/data.service';
@@ -12,6 +12,7 @@ import { FloatingComponent } from '../floating/floating.component';
 import { SalePopupComponent } from '../sale-popup/sale-popup.component';
 
 import type { HomeRow } from '../../home.component';
+import { canHover } from '@/utils/can-hover';
 
 type HomeTopSale = NonNullable<HomeCollectionRange['topSale']>;
 
@@ -77,6 +78,7 @@ export class CollectionsBoardComponent implements AfterViewInit, OnDestroy {
   constructor(
     public dataSvc: DataService,
     private el: ElementRef<HTMLElement>,
+    private router: Router,
   ) {
     // The heatmap is measured once it's on the page
     effect(() => {
@@ -123,14 +125,28 @@ export class CollectionsBoardComponent implements AfterViewInit, OnDestroy {
 
   /** Shows a tile's numbers centered above the pointer (below it if there isn't room) */
   hover(row: HomeRow, event: MouseEvent): void {
+    if (!canHover()) return;
     this.hovered.set({ row, anchor: { x: event.clientX, top: event.clientY, bottom: event.clientY } });
   }
 
   /** Shows a row's top sale above the pointer */
   showTopSale(row: HomeRow, event: MouseEvent): void {
     const sale = row.stats.ranges[this.range()]?.topSale;
-    if (!sale) return;
+    if (!sale || !canHover()) return;
     this.topSalePopup.set({ row, sale, anchor: { x: event.clientX, top: event.clientY, bottom: event.clientY } });
+  }
+
+  /** A row's top sale picture: the item's page, not the row's collection (a new tab with Ctrl / Cmd) */
+  openItem(hashId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const mouse = event as MouseEvent;
+    if (mouse.ctrlKey || mouse.metaKey || mouse.button === 1) {
+      window.open(this.router.serializeUrl(this.router.createUrlTree(['/', 'details', hashId])), '_blank');
+      return;
+    }
+    this.leave();
+    this.router.navigate(['/', 'details', hashId]);
   }
 
   leave(): void {

@@ -5,7 +5,7 @@
       [class.is-menu]="isMenu()">
 
       @if (dismissible()) {
-        <button class="dismiss" (click)="dismiss(txn)">x</button>
+        <button class="dismiss" aria-label="Dismiss" (click)="dismiss(txn)"><i class="close-icon"></i></button>
       }
 
       @if (txn.isBatch && txn.hashIds) {

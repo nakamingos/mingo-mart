@@ -8,6 +8,7 @@
   gap: 1rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
 
   width: 100%;
@@ -87,7 +88,8 @@
   }
 
   h2 {
-    font-size: 1.4rem;
+    font-size: 1.05rem;
+    line-height: var(--pixel-font-heading-line-height);
     font-weight: 400;
     color: rgba(var(--white), 1);
 
@@ -103,7 +105,8 @@
     justify-content: flex-end;
     gap: .5rem;
 
-    font-size: 1rem;
+    font-size: .75rem;
+    line-height: var(--pixel-font-heading-line-height);
     font-weight: 400;
     color: rgba(var(--white), 1);
     text-align: right;
@@ -124,10 +127,11 @@
   button {
     background: rgba(var(--background), 1);
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     color: rgba(var(--white), 1);
     font-weight: 400;
-    font-size: 1.2rem;
+    font-size: .9rem;
 
     padding: .5rem 1rem;
     margin: 0;
@@ -176,7 +180,7 @@
     padding-bottom: 2rem;
 
     .label {
-      font-size: 1rem;
+      font-size: .75rem;
       padding-bottom: .5rem;
       color: rgba(var(--white), .5);
       font-weight: 500;
@@ -184,7 +188,8 @@
 
     .value {
       color: rgba(var(--white), 1);
-      font-size: 2.6rem;
+      // 20px: whole 4px pixels, like the timer's digits
+      font-size: 2rem;
 
       .eth-symbol {
         font-weight: 900;
@@ -211,7 +216,7 @@
   .bid-error,
   .bid-note {
     margin: .8rem 0 0;
-    font-size: 1.3rem;
+    font-size: .975rem;
     color: rgba(var(--text-color), .8);
   }
 
@@ -231,12 +236,13 @@
         padding: 0 5rem 0 1.5rem;
 
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
         font-weight: 400;
-        font-size: 1.6rem;
+        font-size: 1.2rem;
 
         &::placeholder {
-          font-size: 1.4rem;
+          font-size: 1.05rem;
         }
       }
 
@@ -265,9 +271,10 @@
       color: rgba(var(--header-highlight), 1);
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       font-weight: 400;
-      font-size: 1.2rem;
+      font-size: .9rem;
 
       &.disabled {
         opacity: .5;
@@ -297,16 +304,17 @@
     margin: 0;
 
     text-align: center;
-    font-size: 1.2rem;
+    font-size: .9rem;
     color: rgba(var(--black), 1);
     font-weight: 400;
   }
 
   button {
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     font-weight: 400;
-    font-size: 1.2rem;
+    font-size: .9rem;
 
     background-color: rgba(var(--bid-color), 1);
     color: rgba(var(--white), 1);

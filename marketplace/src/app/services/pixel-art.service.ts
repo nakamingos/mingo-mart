@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 
-import { INode, stringify } from 'svgson';
 import tinycolor from 'tinycolor2';
 import * as UPNG from 'upng-js';
 
@@ -12,53 +11,6 @@ import { ColorService } from './color.service';
 export class PixelArtService {
 
   constructor(private colorSvc: ColorService) {}
-
-  /**
-   * Processes a pixel art image and converts it to a 2D array of colors
-   * @param buffer ArrayBuffer of the image
-   * @returns Promise resolving to a 2D array of colors
-   */
-  public async processPixelArtImage(buffer: ArrayBuffer): Promise<string[][]> {
-    try {
-      // Decode PNG using UPNG (browser-compatible)
-      const png = UPNG.decode(buffer);
-
-      // Convert UPNG data to our format
-      const pixelArtData = this.convertUpngToPixelArtFormat(png);
-      return pixelArtData;
-    } catch (error) {
-      throw new Error(`PNG processing failed: ${error}`);
-    }
-  }
-
-  /**
-   * Converts UPNG data directly to a 2D array of colors (no canvas involved)
-   * @param png PNG data from UPNG
-   * @returns 2D array of colors
-   */
-  private convertUpngToPixelArtFormat(png: any): string[][] {
-    const { width, height } = png;
-    const pixelArtData: string[][] = [];
-
-    const rgbaData = this.toRgba(png);
-
-    for (let y = 0; y < height; y++) {
-      const row: string[] = [];
-      for (let x = 0; x < width; x++) {
-        const index = (y * width + x) * 4;
-        const r = rgbaData[index];
-        const g = rgbaData[index + 1];
-        const b = rgbaData[index + 2];
-        const a = rgbaData[index + 3];
-
-        const colorCode = this.colorSvc.rgbaToHex(r, g, b, a);
-        row.push(colorCode);
-      }
-      pixelArtData.push(row);
-    }
-
-    return pixelArtData;
-  }
 
   /**
    * Converts a decoded PNG to RGBA. Only includes the first frame.
@@ -81,71 +33,14 @@ export class PixelArtService {
     return rgba;
   }
 
-  /**
-   * Strips colors from a SVG node based on predefined filters
-   * @param node SVG node to process
-   * @returns Processed SVG node with colors stripped
-   */
-  stripColors(node: INode, slug: string): INode {
-    const colorMap: Record<string, number> = {};
-
-    // Get image dimensions from viewBox attribute
-    const viewBox = node.attributes?.viewBox?.split(' ') || [];
-    const width = parseInt(viewBox[2]) || 0;
-    const height = parseInt(viewBox[3]) || 0;
-
-    // Background edge detection is intentionally disabled now that splash previews
-    // prefer pre-cut transparent assets. Keeping this here documents the old
-    // heuristic without letting it remove foreground colors by accident.
-    // const backgroundColors = node.children.filter((child) => child.attributes.x === '0');
-    const backgroundColors: string[] = [];
-    const filters = this.getStripFilters(
-      backgroundColors,
-      node.children.map((child) => child.attributes.fill),
-      slug
-    );
-    // console.log({width, height, filters});
-
-    for (const child of node.children) {
-      if (child.name === 'rect' && child.attributes?.fill) {
-        const color = tinycolor(child.attributes.fill);
-        const brightness = tinycolor(color).getBrightness();
-        const alpha = (brightness / 255);
-        const opaque = tinycolor({ r: 0, g: 0, b: 0, a: (1 - alpha) });
-
-        colorMap[child.attributes.fill] = (colorMap[child.attributes.fill] || 0) + 1;
-
-        // Remove Skin Tone
-        if (filters.indexOf(child.attributes.fill) > -1) child.attributes.fill = '#00000000';
-        // Remove Transparent
-        else if (child.attributes.fill === '#000000ff') continue;
-        else child.attributes.fill = opaque.toString('hex8');
-      }
-    }
-
-    // console.log(colorMap);
-    return node;
-
-    // // Display colors with visual styling
-    // removable.forEach(color => {
-    //   console.log(`%c${color}`, `background-color: ${color}; color: black; padding: 2px 8px; border-radius: 4px;`);
-    // });
-
-    // Or display all at once (simpler approach)
-    // console.log('Removable colors:');
-    // removable.forEach(color => {
-    //   console.log(`%c ${color} `, `background-color: ${color}; color: black; padding: 2px 8px; border-radius: 4px; margin: 2px; display: inline-block;`);
-    // });
-  }
-
   stripColorsToPngDataUri(buffer: ArrayBuffer, slug: string): string {
     const png = UPNG.decode(buffer);
     const { width, height } = png;
     const rgbaData = this.toRgba(png);
     const outputData = new Uint8Array(rgbaData.length);
     const allFills: string[] = [];
-    // See stripColors(): this used to collect left-edge/background fills, but
-    // transparent splash assets should not need automatic background removal.
+    // This used to collect left-edge/background fills, but transparent splash assets
+    // should not need automatic background removal.
     // const backgroundFills: string[] = [];
     const backgroundFills: string[] = [];
 
@@ -246,66 +141,6 @@ export class PixelArtService {
         ...removable,
       ]
     ];
-  }
-
-  /**
-   * Converts a 2D array of colors to an SVG node
-   * @param arr 2D array of colors
-   * @returns SVG node
-   */
-  convertToSvg(arr: string[][]): INode {
-    const width = arr[0].length;
-    const height = arr.length;
-
-    const svg: INode = {
-      name: 'svg',
-      type: 'element',
-      attributes: {
-        xmlns: 'http://www.w3.org/2000/svg',
-        viewBox: `0 0 ${width} ${height}`,
-        width: `${width}`,
-        height: `${height}`,
-      },
-      children: [],
-      value: ''
-    };
-
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const color = arr[y][x];
-        if (color === '00000000') continue;
-
-        // console.log({x, y, width, height, color});
-        const rect: INode = {
-          name: 'rect',
-          type: 'element',
-          attributes: {
-            x: `${x}`,
-            y: `${y}`,
-            width: '1',
-            height: '1',
-            fill: `#${color}`,
-            'shape-rendering': 'crispEdges',
-          },
-          children: [],
-          value: ''
-        };
-        svg.children.push(rect);
-      }
-    }
-
-    return svg;
-  }
-
-  /**
-   * Converts an SVG node to a Base64 string
-   * @param node SVG node
-   * @returns Base64 string
-   */
-  convertToBase64(node: INode): string {
-    const string = stringify(node);
-    const base64 = btoa(string);
-    return `data:image/svg+xml;base64,${base64}`;
   }
 
   /**

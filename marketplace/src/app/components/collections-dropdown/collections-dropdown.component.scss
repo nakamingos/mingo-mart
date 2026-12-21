@@ -8,6 +8,8 @@
 .curated-wrapper {
   position: relative;
   z-index: 1;
+  // For the phone scrollbar's thumb, which follows the list's scrolling (its timeline)
+  timeline-scope: --curated-scroll;
 
   .curated-button {
     display: flex;
@@ -20,10 +22,11 @@
     padding: 0;
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     font-weight: 400;
     color: rgba(var(--black), 1);
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     text-align: left;
 
     background-color: rgba(var(--transferred-color), 1);
@@ -65,8 +68,11 @@
       width: 4rem;
       height: 4rem;
 
+      // Half a pixel above the name's middle: on whole pixels, the nearest it can be
       .arrow-icon {
         --size: 1.5rem;
+        position: relative;
+        top: -.1rem;
       }
     }
 
@@ -90,6 +96,11 @@
     box-shadow: -.3rem .3rem 0 0 rgba(var(--black), 1);
     background-color: rgba(var(--green));
 
+    // Scrolls only when it doesn't fit under the header (a short window, or zoomed in)
+    max-height: calc(100dvh - var(--header-height) - 1rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
     @include trans($duration: .2s);
     transform: translate3d(0, -3.5rem, 0);
     opacity: 0;
@@ -105,8 +116,9 @@
       margin: 0 0 .5rem;
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
-      font-size: 1.2rem;
+      font-size: var(--pixel-font-2px);
       color: rgba(var(--black), 1);
       font-weight: 400;
       text-decoration: none;
@@ -166,8 +178,9 @@
       padding: 1rem .5rem;
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
-      font-size: 1rem;
+      font-size: .75rem;
       color: rgba(var(--black), .6);
     }
   }
@@ -205,6 +218,20 @@
       right: 0;
       left: 0;
       width: 100%;
+      // Scrolls when it's taller than the screen under the header, so every collection can be reached
+      max-height: calc(100dvh - var(--header-height));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-timeline: --curated-scroll block;
+
+      // Touch screens: the pink thumb below instead of theirs, which fades out
+      @media (hover: none) {
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+          display: none;
+        }
+      }
 
       button {
         justify-content: flex-start;
@@ -224,4 +251,46 @@
       }
     }
   }
+}
+
+// Phones and tablets with touch: the dropdown's scrollbar, a pink thumb against the screen's right
+// edge (in the list's .5rem padding), shown and faded with the dropdown (placeThumb())
+.touch-thumb {
+  display: none;
+
+  @media (max-width: 1000px) and (hover: none) {
+    display: block;
+    position: fixed;
+    z-index: 2;
+    top: var(--header-height);
+    right: 0;
+    width: .4rem;
+    background-color: rgba(var(--highlight), 1);
+    pointer-events: none;
+
+    transition: opacity .2s, visibility .2s;
+    opacity: 0;
+    visibility: hidden;
+
+    .curated-wrapper.active & {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    &.fits {
+      display: none;
+    }
+
+    // Moved by the browser with the scrolling itself, so it can't lag behind (--travel: how far it
+    // goes, from placeThumb())
+    @supports (animation-timeline: scroll()) {
+      animation: touch-thumb linear both;
+      animation-timeline: --curated-scroll;
+    }
+  }
+}
+
+@keyframes touch-thumb {
+  from { transform: translateY(0); }
+  to { transform: translateY(var(--travel, 0px)); }
 }

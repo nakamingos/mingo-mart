@@ -5,13 +5,14 @@
 }
 
 .colon {
-  font-size: 2.6rem;
-  padding: 0 0 0 .25rem;
+  font-size: 2rem;
+  // Whole pixels (the 20px text is crisp only on them)
+  padding: 0 0 0 .3rem;
 }
 
 .section {
   position: relative;
-  transform: translateX(.25rem);
+  transform: translateX(.3rem);
 
   display: flex;
   flex-direction: column;
@@ -19,9 +20,11 @@
   justify-content: center;
 
   .label {
+    // 2px under the digits' ink (their capitals reach 2px below their 20px box), on whole pixels
     position: absolute;
-    bottom: -1.25rem;
-    left: .25rem;
+    bottom: -1.5rem;
+    left: .3rem;
+    line-height: 1;
 
     color: rgba(var(--white), .75);
     font-size: 1rem;
@@ -35,15 +38,17 @@
     .digit {
       // box-shadow: 0 0 0 1px rgba(var(--text-color), 1);
 
-      width: 2.2rem;
-      height: 2.6rem;
+      // 20px digits (whole 4px pixels) are 20px wide, the 1 is 12: an even width centres both on
+      // whole pixels, 2px apart
+      width: 1.8rem;
+      height: 2rem;
 
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: visible;
 
-      font-size: 2.6rem;
+      font-size: 2rem;
       text-align: center;
       line-height: 1;
       font-weight: 400;

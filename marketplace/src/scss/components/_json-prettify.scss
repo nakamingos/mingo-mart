@@ -109,8 +109,9 @@
   border-top: .1rem solid rgba(var(--white), .1);
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1rem;
+  font-size: .75rem;
   font-weight: 400;
   cursor: pointer;
   transition: opacity 0.2s;

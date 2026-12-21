@@ -4,6 +4,7 @@
 :host {
   display: block;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: 400;
 }
@@ -13,7 +14,7 @@
   border-top: 2px solid rgba(var(--white), .1);
 
   p {
-    font-size: 1.2rem;
+    font-size: .9rem;
     text-align: center;
     font-weight: 500;
     color: rgba(var(--white), .5);
@@ -27,14 +28,15 @@
     justify-content: space-between;
 
     span {
-      font-size: 1.4rem;
+      font-size: 1.05rem;
       color: rgba(var(--white), 1);
     }
 
     button {
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
-      font-size: 1.2rem;
+      font-size: .9rem;
       font-weight: 400;
       color: rgba(var(--white), .5);
       background: none;
@@ -59,8 +61,9 @@
 
     .bid-item {
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
-      font-size: 1.4rem;
+      font-size: 1.05rem;
       color: rgba(var(--white), 1);
 
       display: flex;
@@ -80,19 +83,22 @@
         display: flex;
         align-items: center;
 
-        span {
+        > span {
           padding-right: 1rem;
         }
 
+        // The bid's transaction: the older out-link icon (/buttons/external_12px.svg), faded
         a {
+          display: flex;
           padding: .5rem;
+          color: rgba(var(--white), .5);
 
-          svg {
+          .out-link-icon {
             display: block;
-
-            path {
-              fill: rgba(var(--white), .5);
-            }
+            width: 12px;
+            height: 12px;
+            background-color: currentColor;
+            mask: url('/buttons/external_12px.svg') center / 12px 12px no-repeat;
           }
         }
 

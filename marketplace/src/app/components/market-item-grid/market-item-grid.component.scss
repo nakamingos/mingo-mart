@@ -21,8 +21,9 @@
 
       .rank {
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
-        font-size: 1.1rem;
+        font-size: .825rem;
         font-weight: normal;
         color: rgba(var(--background), 1);
 
@@ -223,8 +224,8 @@
 
           font-family: var(--secondary-font-stack);
           text-transform: uppercase;
-          font-size: 1.2rem;
-          line-height: 1.5;
+          font-size: var(--pixel-font-2px);
+          line-height: 2;
           font-weight: normal;
 
           padding: 2rem 1rem;

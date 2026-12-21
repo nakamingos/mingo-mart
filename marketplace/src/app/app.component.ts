@@ -28,6 +28,7 @@ import { selectChat, selectUnreadCount } from '@/state/chat/chat.selectors';
 import { asyncScheduler, fromEvent, debounceTime, filter, observeOn, scan, tap, withLatestFrom, map, firstValueFrom } from 'rxjs';
 
 import { environment } from '@environments/environment';
+import { startIconSnapping } from '@/utils/icon-snap';
 
 @Component({
   standalone: true,
@@ -82,6 +83,9 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // The pixel-art icons on whole screen pixels, at any screen scale
+    startIconSnapping();
+
     this.router.events.pipe(
       ////////////////////////
       // Scroll restoration //

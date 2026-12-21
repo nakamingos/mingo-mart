@@ -4,6 +4,7 @@
 :host {
   display: block;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
 }
 
@@ -32,9 +33,14 @@
     align-items: center;
     justify-content: center;
 
+    .close-icon {
+      --size: 1rem;
+    }
+
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.2rem;
+    font-size: .9rem;
     font-weight: normal;
 
     background-color: rgba(var(--green), 1);
@@ -78,7 +84,8 @@
 
   .txn-info {
     h4 {
-      font-size: 1.2rem;
+      font-size: .9rem;
+      line-height: var(--pixel-font-heading-line-height);
       font-weight: normal;
 
       padding: 0 0 .5rem 0;
@@ -86,7 +93,7 @@
     }
 
     p {
-      font-size: 1rem;
+      font-size: .75rem;
       color: rgba(var(--white), .75);
       font-weight: normal;
 
@@ -112,8 +119,9 @@
         align-items: center;
 
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
-        font-size: 1rem;
+        font-size: .75rem;
         color: rgba(var(--green), 1);
         font-weight: normal;
 
@@ -131,8 +139,9 @@
         align-items: center;
 
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
-        font-size: 1rem;
+        font-size: .75rem;
         color: rgba(var(--highlight), 1);
         font-weight: normal;
 
@@ -141,7 +150,7 @@
       }
 
       .timestamp {
-        font-size: 1rem;
+        font-size: .75rem;
         color: rgba(var(--white), .75);
         font-weight: normal;
 

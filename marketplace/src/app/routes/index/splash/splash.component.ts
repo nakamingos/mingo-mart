@@ -43,7 +43,6 @@ export class SplashComponent {
 
   readonly IMAGE_LIMIT = 9;
   readonly MAX_PARALLEL_IMAGES = 5;
-  readonly MAX_IMAGE_SIZE = 2000;
 
   /** The width of each image in the row, in pixels (--inscription-size). */
   readonly IMAGE_WIDTH = 320;
@@ -298,15 +297,9 @@ export class SplashComponent {
       const image = await toBannerPng(fetched);
       if (!image || signal.aborted) return null;
 
-      let src: string;
-      if (image.byteLength > this.MAX_IMAGE_SIZE) {
-        src = this.pixelArtSvc.stripColorsToPngDataUri(image, collection.slug);
-      } else {
-        const pixels = await this.pixelArtSvc.processPixelArtImage(image);
-        const svg = this.pixelArtSvc.convertToSvg(pixels);
-        const stripped = this.pixelArtSvc.stripColors(svg, collection.slug);
-        src = this.pixelArtSvc.convertToBase64(stripped);
-      }
+      // A PNG, scaled up with pixelated: an SVG of a square per pixel showed hairline seams between
+      // the squares on iPhones
+      const src = this.pixelArtSvc.stripColorsToPngDataUri(image, collection.slug);
 
       return { src, type: 'gray', hashId: preview.hashId };
     } catch (error) {
@@ -369,12 +362,9 @@ export class SplashComponent {
       if (images[i].src.startsWith('blob:') && i !== centerIndex) {
         try {
           const buffer = await fetch(images[i].src).then((res) => res.arrayBuffer());
-          const pixelArtImage = await this.pixelArtSvc.processPixelArtImage(buffer);
-          const svg = this.pixelArtSvc.convertToSvg(pixelArtImage);
-          const newImage = this.pixelArtSvc.stripColors(svg, slug);
           images[i] = {
             ...images[i],
-            src: this.pixelArtSvc.convertToBase64(newImage),
+            src: this.pixelArtSvc.stripColorsToPngDataUri(buffer, slug),
             type: 'gray' as const
           };
         } catch (error) {

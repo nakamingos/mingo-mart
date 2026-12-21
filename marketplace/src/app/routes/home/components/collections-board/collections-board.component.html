@@ -60,7 +60,16 @@
               <span class="value">{{ eth(top.value) }}</span>
               <span class="sub">{{ usdOf(top.value) }}</span>
             </span>
-            <span class="thumb" [style.background-color]="background">
+            <!-- The item itself (the row is the collection's link, and links can't nest) -->
+            <span
+              class="thumb item-link"
+              role="link"
+              tabindex="0"
+              [attr.aria-label]="'Top sale: ' + collection.name + ' item'"
+              [style.background-color]="background"
+              (click)="openItem(top.hashId, $event)"
+              (auxclick)="openItem(top.hashId, $event)"
+              (keydown.enter)="openItem(top.hashId, $event)">
               <img [src]="imageUrl(top.sha)" alt="" loading="lazy" />
             </span>
           } @else {

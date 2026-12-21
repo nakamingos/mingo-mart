@@ -44,7 +44,7 @@
             [value]="search()"
             (input)="search.set($any($event.target).value)" />
           @if (search()) {
-            <button class="clear" type="button" aria-label="Clear" (click)="search.set('')">x</button>
+            <button class="clear" type="button" aria-label="Clear" (click)="search.set('')"><i class="close-icon"></i></button>
           }
         </div>
         <!-- WalletConnect Certified wallets only -->

@@ -3,6 +3,7 @@
 
 :host {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   display: block;
   position: fixed;
@@ -51,10 +52,6 @@
       position: relative;
       z-index: 995; // Above the menu panel
       overflow: hidden;
-
-      > svg {
-        display: none;
-      }
 
       .logo-layer {
         position: absolute;
@@ -163,14 +160,20 @@
           align-items: center;
         }
 
+        // Centred on the buttons beside it, not on the page's text line
         a {
+          display: flex;
+          align-items: center;
           text-decoration: none;
 
           app-address {
+            display: block;
             font-family: var(--secondary-font-stack);
+            // As tall as its capitals (12px), so they sit in the middle on whole pixels
+            line-height: 1.2rem;
             text-transform: uppercase;
             color: rgba(var(--header-text), 1);
-            font-size: 1.4rem;
+            font-size: var(--pixel-font-2px);
             font-weight: normal;
             margin: 0 2rem 0 0;
           }
@@ -178,6 +181,7 @@
 
         button {
           font-family: var(--secondary-font-stack);
+          line-height: var(--pixel-font-line-height);
           text-transform: uppercase;
           color: rgba(var(--header-highlight), 1);
           background-color: rgba(var(--header-text), 1);
@@ -185,8 +189,10 @@
           height: 3rem;
 
           &.connect {
-            font-size: 1.4rem;
+            font-size: var(--pixel-font-2px);
             font-weight: 400;
+            // As tall as its capitals (12px), so they sit in the middle on whole pixels
+            line-height: 1.2rem;
           }
 
           &.menu {
@@ -211,17 +217,12 @@
 
           &.points {
             position: relative;
-            font-size: 1.4rem;
+            font-size: var(--pixel-font-2px);
             font-weight: 400;
 
-            svg {
-              width: 1.2rem;
-              height: 1.2rem;
+            .points-icon {
               margin-right: .75rem;
-
-              path {
-                fill: rgba(var(--header-highlight), 1);
-              }
+              background-color: rgba(var(--header-highlight), 1);
             }
           }
 
@@ -234,8 +235,9 @@
             align-items: center;
 
             font-family: var(--secondary-font-stack);
+            line-height: var(--pixel-font-line-height);
             text-transform: uppercase;
-            font-size: 1.2rem;
+            font-size: var(--pixel-font-2px);
 
             color: rgba(var(--base-color), 1);
             background-color: rgba(var(--green), 1);
@@ -287,13 +289,13 @@
             }
 
             .value {
-              font-size: 1.8rem;
+              font-size: 1.35rem;
               padding-right: .5rem;
             }
 
             .label {
               text-align: left;
-              font-size: .8rem;
+              font-size: .6rem;
             }
           }
 
@@ -326,18 +328,24 @@
           width: 2.4rem;
           height: 2.4rem;
 
-          svg {
+          // /buttons/theme_24px.svg: a half-filled circle, turned by the theme
+          .theme-icon {
+            display: block;
+            width: 2.4rem;
+            height: 2.4rem;
+            background-color: rgba(var(--header-text), 1);
+            mask: url('/buttons/theme_24px.svg') center / 2.4rem 2.4rem no-repeat;
             transform: rotate(180deg);
           }
 
           &.light {
-            svg {
+            .theme-icon {
               transform: rotate(0deg);
             }
           }
 
           &.dark {
-            svg {
+            .theme-icon {
               transform: rotate(180deg);
             }
           }
@@ -423,7 +431,7 @@
           button {
 
             &.points {
-              font-size: 1.2rem;
+              font-size: var(--pixel-font-2px);
             }
 
             &.menu {
@@ -439,7 +447,8 @@
 
           a {
             app-address {
-              font-size: 1rem;
+              font-size: .75rem;
+              line-height: var(--pixel-font-line-height);
             }
           }
         }

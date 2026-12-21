@@ -26,8 +26,9 @@
 
   span {
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--text-color), .6);
   }
 }
@@ -300,8 +301,9 @@
   justify-content: center;
   margin: 0;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.2rem;
+  font-size: .9rem;
   color: rgba(var(--text-color), .6);
 }
 
@@ -312,6 +314,7 @@
   padding: 1.5rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--white), 1);
   background-color: rgba(var(--black), 1);
@@ -332,7 +335,7 @@
   }
 
   .name {
-    font-size: 1.2rem;
+    font-size: .9rem;
     font-weight: 400;
     white-space: normal;
   }
@@ -345,13 +348,13 @@
   }
 
   dt {
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--white), .5);
   }
 
   dd {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: .9rem;
     text-align: right;
   }
 }

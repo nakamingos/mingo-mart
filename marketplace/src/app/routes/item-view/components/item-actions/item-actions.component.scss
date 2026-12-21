@@ -254,9 +254,10 @@ button,
 
   p {
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     font-weight: normal;
-    font-size: 1.2rem;
+    font-size: .9rem;
     text-align: right;
     max-width: 12rem;
 

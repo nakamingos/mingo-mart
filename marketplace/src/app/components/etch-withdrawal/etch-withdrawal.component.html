@@ -1,6 +1,6 @@
 @if (visible()) {
   <div class="withdrawal-wrapper">
-    <button class="dismiss" (click)="close()" aria-label="Dismiss">x</button>
+    <button class="dismiss" (click)="close()" aria-label="Dismiss"><i class="close-icon"></i></button>
 
     @if (transactionComplete()) {
       <p>Your ethscriptions are back in your wallet.</p>

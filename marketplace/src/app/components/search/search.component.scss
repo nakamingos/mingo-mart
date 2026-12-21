@@ -3,6 +3,16 @@
 
 :host {
   display: block;
+  min-width: 0;
+  // Half a pixel up (and left beside the header's logo), onto whole pixels: the header centres the 43px
+  // bar in 80px, and the logo's width isn't whole. Its X and history's are pixel art.
+  position: relative;
+  top: -.05rem;
+  left: -.05rem;
+
+  @media (max-width: $mobile) {
+    left: 0;
+  }
 }
 
 form {
@@ -24,8 +34,9 @@ form {
     right: 0;
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.4rem;
+    font-size: var(--pixel-font-2-5px);
     font-weight: normal;
     text-align: center;
     justify-content: center;
@@ -55,14 +66,17 @@ form {
 
     input {
       width: 100%;
+      // Not its own width from the font (wider than a phone's header with Pizzascript at 200%)
+      min-width: 0;
       max-width: 60rem;
       height: 4.3rem;
 
       background-color: rgba(var(--black), .1);
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
-      font-size: 1.4rem;
+      font-size: var(--pixel-font-2px);
       color: rgba(var(--black), 1);
       border-radius: 0;
 
@@ -73,7 +87,7 @@ form {
       &::placeholder {
         font-family: var(--secondary-font-stack);
         text-transform: uppercase;
-        font-size: 1.2rem;
+        font-size: var(--pixel-font-2px);
         font-weight: normal;
         transform: translateY(-1px);
         color: rgba(var(--black), .25);
@@ -108,8 +122,21 @@ form {
     }
 
     .clear {
+      display: flex;
+      align-items: center;
       background: none;
       color: rgba(var(--black), 1);
+
+      // As far in from the bar's right edge as the typed text is from its left (1rem)
+      justify-content: flex-end;
+      padding-right: 1rem;
+
+      // The typed text's size, not Go's; half a pixel up, onto whole pixels in the 43px bar
+      .close-icon {
+        --size: 1rem;
+        position: relative;
+        top: -.05rem;
+      }
     }
 
     img {
@@ -131,10 +158,12 @@ form {
       flex-direction: column;
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
 
       button {
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
       }
 
@@ -148,7 +177,7 @@ form {
         height: 3rem;
 
         h5 {
-          font-size: 1rem;
+          font-size: .75rem;
           font-weight: normal;
           color: rgba(var(--white), .75);
           padding: 0;
@@ -159,7 +188,7 @@ form {
           position: static;
           background: none;
           font-weight: normal;
-          font-size: 1rem;
+          font-size: .75rem;
 
           &.close {
             padding: .25rem;
@@ -181,7 +210,9 @@ form {
         white-space: nowrap;
         text-overflow: ellipsis;
 
-        font-size: 1.2rem;
+        font-size: var(--pixel-font-2px);
+        // Whole-pixel rows (26px), so the X is on whole pixels
+        line-height: 1.6rem;
 
         display: grid;
         grid-template-columns: 1fr 3rem;
@@ -197,8 +228,14 @@ form {
         }
 
         .remove {
-          text-align: center;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           padding: .25rem;
+
+          .close-icon {
+            --size: 1rem;
+          }
           background-color: rgba(var(--black), .1);
         }
       }
@@ -211,7 +248,6 @@ form {
     .input-wrapper {
       input {
         max-width: 100%;
-        font-size: 1.6rem;
       }
     }
   }

@@ -21,16 +21,18 @@ app-market-item-grid {
 
 h2 {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-heading-line-height);
   text-transform: uppercase;
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 400;
   padding: 0 0 2rem 0;
 }
 
 h3 {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-heading-line-height);
   text-transform: uppercase;
-  font-size: 1.2rem;
+  font-size: .9rem;
   font-weight: 400;
   padding: 0 0 1rem 0;
 }
@@ -48,8 +50,9 @@ section {
 
 button {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.6rem;
+  font-size: 1.2rem;
   font-weight: 400;
   color: rgba(var(--text-color), 1);
   background-color: rgba(var(--background), 1);
@@ -60,7 +63,7 @@ button {
 
   &.sign-in,
   &.logout {
-    font-size: 1.2rem;
+    font-size: .9rem;
     color: rgba(var(--background), 1);
     background-color: rgba(var(--highlight), 1);
     border: none;
@@ -77,6 +80,7 @@ button {
     font-size: 1.2rem;
     font-weight: 400;
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-heading-line-height);
     text-transform: uppercase;
     color: rgba(var(--text-color), 1);
   }

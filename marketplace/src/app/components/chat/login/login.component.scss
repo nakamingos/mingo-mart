@@ -3,6 +3,7 @@
 
 :host {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--white), 1);
   font-weight: 400;
@@ -26,11 +27,14 @@
   gap: 1rem;
 
   h2 {
+    // 15px: whole 3px pixels; lines 24px apart, 2 of its pixels between them
     font-size: 1.5rem;
+    line-height: 2.4rem;
     font-weight: 400;
     color: rgba(var(--highlight-text), 1);
     text-align: left;
-    max-width: 18rem;
+    // "Mingo Mart P2P" (192px) on the first line, "Chat (beta)" on the second
+    max-width: 20rem;
   }
 
   img {
@@ -44,9 +48,9 @@
 .footer-wrapper {
   opacity: .65;
   p {
-    font-size: 1rem;
+    font-size: .75rem;
     font-weight: 400;
-    line-height: 1.35;
+    line-height: 1.8;
 
     padding: 0;
     margin: 0 0 1rem;
@@ -58,7 +62,7 @@
     justify-content: center;
     gap: 0.5rem;
 
-    font-size: 1rem;
+    font-size: .75rem;
     font-weight: 400;
     text-decoration: underline;
     color: rgba(var(--white), 1);
@@ -107,7 +111,7 @@
       align-items: center;
       gap: 1rem;
       padding: .6rem 0;
-      font-size: 1.1rem;
+      font-size: .825rem;
       cursor: pointer;
     }
 
@@ -140,9 +144,9 @@
   }
 
   p {
-    font-size: 1.2rem;
+    font-size: .9rem;
     font-weight: 400;
-    line-height: 1.35;
+    line-height: 1.8;
   }
 
   button {
@@ -154,9 +158,16 @@
     }
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     font-weight: 400;
-    font-size: 1.2rem;
+    font-size: .9rem;
+
+    // Connect Wallet: the header's Connect button's size (10px text, 30px tall)
+    &.connect {
+      height: 3rem;
+      font-size: var(--pixel-font-2px);
+    }
 
     // Back: outlined in the chat's own colours
     &.secondary {
@@ -186,23 +197,23 @@
     backdrop-filter: blur(.25rem);
 
     p {
-      font-size: 1rem;
+      font-size: .75rem;
       font-weight: 400;
     }
   }
 
   .form-title-wrapper {
     h2 {
-      font-size: 1.3rem;
+      font-size: .975rem;
       font-weight: 400;
-      line-height: 1.35;
+      line-height: 1.8;
       color: rgba(var(--highlight-text), 1);
     }
 
     h3 {
-      font-size: 1rem;
+      font-size: .75rem;
       font-weight: 400;
-      line-height: 1.35;
+      line-height: 1.8;
     }
   }
 
@@ -219,9 +230,9 @@
       label {
         font-family: var(--secondary-font-stack);
         text-transform: uppercase;
-        font-size: 1rem;
+        font-size: .75rem;
         font-weight: 400;
-        line-height: 1.35;
+        line-height: 1.8;
         padding-bottom: 0.5rem;
       }
 
@@ -237,8 +248,9 @@
 
   .passcode-input {
     text-align: center;
-    font-size: 2.6rem;
+    font-size: 1.95rem;
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
     font-weight: 400;
     padding: .5rem 1rem;
@@ -251,9 +263,9 @@
   .error-message {
     font-family: var(--secondary-font-stack);
     text-transform: uppercase;
-    font-size: 1.2rem;
+    font-size: .9rem;
     font-weight: 400;
-    line-height: 1.35;
+    line-height: 1.8;
     color: rgba(var(--magma), 1);
     padding-bottom: 1rem;
   }
@@ -272,9 +284,10 @@
       }
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       font-weight: 400;
-      font-size: 1.2rem;
+      font-size: .9rem;
     }
   }
 }

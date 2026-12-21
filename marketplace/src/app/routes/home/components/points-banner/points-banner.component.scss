@@ -13,6 +13,7 @@
   padding: 3rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--black), 1);
 
@@ -26,6 +27,7 @@
 
 .heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.5rem;
 }
@@ -72,23 +74,18 @@
   align-items: center;
   gap: .6rem;
   padding: .4rem .8rem;
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
   color: rgba(var(--green), 1);
   background-color: rgba(var(--black), 1);
 
-  svg {
-    width: 1.4rem;
-    height: 1.4rem;
-
-    path {
-      fill: rgba(var(--green), 1);
-    }
+  .points-icon {
+    --size: 1.4rem;
   }
 }
 
 .draft {
   padding: .3rem .6rem;
-  font-size: 1rem;
+  font-size: .75rem;
   background-color: rgba(var(--black), .15);
 }
 
@@ -96,7 +93,8 @@
 h3 {
   margin: 0;
   padding: 0;
-  font-size: 1.6rem;
+  font-size: var(--pixel-font-2-5px);
+  line-height: var(--pixel-font-heading-line-height);
   font-weight: normal;
   color: rgba(var(--green), 1);
 }
@@ -104,8 +102,8 @@ h3 {
 p {
   max-width: 64rem;
   margin: 0;
-  font-size: 1.2rem;
-  line-height: 1.6;
+  font-size: var(--pixel-font-2px);
+  line-height: calc(1.6 * 4 / 3);
 }
 
 // "0.001Ξ fee = 50 buyer + 50 seller"
@@ -114,18 +112,18 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: .8rem;
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
 
   .chip {
     display: flex;
     align-items: baseline;
     gap: .5rem;
     padding: .5rem .8rem;
-    font-size: 1rem;
+    font-size: .75rem;
     background-color: rgba(var(--black), .12);
 
     strong {
-      font-size: 1.4rem;
+      font-size: var(--pixel-font-2px);
       font-weight: normal;
     }
   }
@@ -141,8 +139,9 @@ button {
   border: none;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
   font-weight: 400;
   color: rgba(var(--green), 1);
   background-color: rgba(var(--black), 1);

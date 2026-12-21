@@ -146,8 +146,12 @@
       gap: 1rem;
 
       .numeric-dropdown-trigger-close {
+        display: flex;
         color: rgba(var(--text-color), 1);
-        font-size: 1.8rem;
+
+        .close-icon {
+          --size: 1rem;
+        }
       }
     }
 

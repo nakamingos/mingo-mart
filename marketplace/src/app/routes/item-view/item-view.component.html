@@ -6,7 +6,7 @@
   }">
 
   <button (click)="expandBillboard()">
-    <ng-container *ngTemplateOutlet="expandIcon; context:{ $implicit: billboardExpanded() }" />
+    <i class="expand-icon" [class.collapse]="billboardExpanded()"></i>
   </button>
 </app-market-item-billboard>
 
@@ -182,11 +182,3 @@
     </div>
   }
 </div>
-
-<ng-template #expandIcon let-expanded>
-  @if (billboardExpanded()) {
-    <svg height="21" viewBox="0 0 21 21" width="21" xmlns="http://www.w3.org/2000/svg"><path d="m0 0h9v3h-6v15h15v-6h3v9h-21zm9 12v3h-3v-3zm3-3v3h-3v-3zm3-3v3h-3v-3zm6-6v6h-3v-3h-3v-3z" fill="rgba(var(--background), 1)" fill-rule="evenodd"/></svg>
-  } @else {
-    <svg height="21" viewBox="0 0 21 21" width="21" xmlns="http://www.w3.org/2000/svg"><path d="m0 0h9v3h-6v15h15v-6h3v9h-21zm9 9v3h3v3h-6v-6zm6-3v3h-3v-3zm3-3v3h-3v-3zm3-3v3h-3v-3z" fill="rgba(var(--background), 1)" fill-rule="evenodd"/></svg>
-  }
-</ng-template>

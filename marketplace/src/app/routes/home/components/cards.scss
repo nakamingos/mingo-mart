@@ -87,8 +87,9 @@
   padding: .3rem .6rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1rem;
+  font-size: .75rem;
   color: rgba(var(--black), 1);
 
   // Like the auction card: its light purple, white text, and its pulsing aqua-green square
@@ -173,8 +174,9 @@
 
 .label {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1rem;
+  font-size: .75rem;
   color: rgba(var(--text-color), .5);
 }
 
@@ -192,8 +194,9 @@
   gap: 1rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1rem;
+  font-size: .75rem;
   color: rgba(var(--text-color), .6);
 }
 
@@ -215,8 +218,9 @@
   background: none;
   box-shadow: inset 0 0 0 .3rem rgba(var(--highlight-text), 1);
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.4rem;
+  font-size: var(--pixel-font-2px);
   font-weight: 400;
   color: rgba(var(--highlight-text), 1);
   text-align: center;

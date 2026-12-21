@@ -7,6 +7,7 @@
   height: 100%;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--white), 1);
   font-weight: 400;
@@ -56,7 +57,7 @@
 
     margin-left: 1rem;
 
-    font-size: .8rem;
+    font-size: .6rem;
     font-weight: 400;
 
     a {
@@ -65,7 +66,7 @@
     }
 
     app-address {
-      font-size: 1.4rem;
+      font-size: 1.05rem;
       color: rgba(var(--highlight-text), 1);
     }
   }
@@ -89,6 +90,8 @@
     overflow-x: hidden;
     height: calc(100% - 8rem);
     padding: 1rem 0;
+    // The scrollbar 3px in from the chat window's border (its width), not against it
+    margin-right: .3rem;
 
     > :first-child {
       margin-top: auto;
@@ -114,7 +117,7 @@
         padding: 0 1rem;
 
         .timestamp {
-          font-size: .8rem;
+          font-size: .6rem;
           padding: 0 0 .5rem;
           opacity: .65;
         }
@@ -165,7 +168,7 @@
             background: none;
             border: .2rem solid rgba(var(--green), .25);
             color: rgba(var(--highlight-text), 1);
-            font-size: 1.2rem;
+            font-size: .9rem;
             font-weight: 400;
             margin-bottom: 3rem;
           }
@@ -185,7 +188,7 @@
       background-color: rgba(var(--green), 1);
 
       p {
-        font-size: 1.2rem;
+        font-size: .9rem;
         color: rgba(var(--white), 1);
         font-weight: 400;
 
@@ -216,7 +219,7 @@
     input {
       text-transform: none;
       color: rgba(var(--white), 1);
-      font-size: 1.6rem;
+      font-size: 1.2rem;
       font-weight: 600;
 
       background-color: rgba(var(--white), .05);
@@ -226,7 +229,7 @@
         font-family: var(--secondary-font-stack);
         text-transform: uppercase;
         color: rgba(var(--white), .25);
-        font-size: 1.2rem;
+        font-size: .9rem;
         font-weight: 400;
 
         transform: translateY(-.2rem);
@@ -235,10 +238,11 @@
 
     button {
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       color: rgba(var(--highlight-text), 1);
       background-color: rgba(var(--highlight), 1);
-      font-size: 1.4rem;
+      font-size: 1.05rem;
       font-weight: 400;
 
       :host-context(body[data-theme="light"]) & {

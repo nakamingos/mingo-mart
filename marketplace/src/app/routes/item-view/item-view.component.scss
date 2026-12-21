@@ -28,6 +28,19 @@ app-market-item-billboard {
       opacity: 1;
     }
 
+    // /buttons/expand_21px.svg, or collapse_21px.svg while expanded, in the button's colour
+    .expand-icon {
+      display: block;
+      width: 21px;
+      height: 21px;
+      background-color: currentColor;
+      mask: url('/buttons/expand_21px.svg') center / 21px 21px no-repeat;
+
+      &.collapse {
+        mask-image: url('/buttons/collapse_21px.svg');
+      }
+    }
+
     @media (max-width: $mobile) {
       // display: none;
     }

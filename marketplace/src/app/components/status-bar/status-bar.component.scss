@@ -11,15 +11,45 @@
   bottom: 0;
   right: 0;
 
+  // 40px: as much space under the text as over it (10px), phones too
   height: var(--status-bar-height);
-  padding: 1rem .5rem 1rem 1.5rem;
+  padding: 0 .5rem 0 1.5rem;
 
   background-color: rgba(var(--dark-grey), 1);
 
   @include trans($duration: .2s);
+}
 
-  @media (max-width: $mobile) {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
+// Back to the top of the page, left of the gas price; shown once the page is scrolled down a screen
+.top-button {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  height: 100%;
+  padding: 0 1.5rem 0 0;
+
+  font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
+  text-transform: uppercase;
+  font-size: var(--pixel-font-2px);
+  font-weight: normal;
+  color: rgba(var(--white), .75);
+  background: none;
+
+  // /buttons/double_arrow_up_5x6px.svg, 10 × 12px (2px pixels), lined up with the capitals beside it
+  .top-icon {
+    display: block;
+    flex: none;
+    position: relative;
+    top: -.1rem;
+    width: 1rem;
+    height: 1.2rem;
+    background-color: currentColor;
+    mask: url('/buttons/double_arrow_up_5x6px.svg') center / 1rem 1.2rem no-repeat;
+  }
+
+  &:hover {
+    color: rgba(var(--green), 1);
   }
 }
 
@@ -28,15 +58,16 @@
   flex-direction: column;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
 
   .gas {
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     padding-right: 1rem;
     color: rgba(var(--white), .75);
   }
   .network {
-    font-size: .8rem;
+    font-size: .5rem;
     color: rgba(var(--white), .75);
   }
 }
@@ -48,8 +79,9 @@
   cursor: pointer;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: .8rem;
+  font-size: .5rem;
   font-weight: normal;
   color: rgba(var(--white), .75);
 
@@ -121,12 +153,14 @@
   position: relative;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: 400;
-  font-size: 1.6rem;
+  font-size: var(--pixel-font-2-5px);
   color: rgba(var(--white), 1);
 
-  padding: 1rem;
+  // 40px square, the bar's height, around the 24px icon
+  padding: .8rem;
   margin-left: .5rem;
   background: transparent;
   border: none;
@@ -147,16 +181,16 @@
     color: rgba(var(--black), 1);
     padding: 0 .5rem;
 
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
   }
 
-  svg {
-    width: 2rem;
-    height: 2rem;
-
-    path {
-      fill: rgba(var(--white), 1);
-    }
+  // /buttons/chat_24px.svg at its own size (2px pixels), in the button's colour
+  .chat-icon {
+    display: block;
+    width: 2.4rem;
+    height: 2.4rem;
+    background-color: currentColor;
+    mask: url('/buttons/chat_24px.svg') center / 2.4rem 2.4rem no-repeat;
   }
 
   &.active {
@@ -164,16 +198,6 @@
 
     :host-context(body[data-theme="light"]) & {
       color: rgba(var(--green), 1);
-    }
-
-    svg {
-      path {
-        fill: rgba(var(--highlight-text), 1);
-
-        :host-context(body[data-theme="light"]) & {
-          fill: rgba(var(--green), 1);
-        }
-      }
     }
   }
 }

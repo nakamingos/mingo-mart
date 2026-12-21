@@ -46,8 +46,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     margin: 0;
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-heading-line-height);
     text-transform: uppercase;
-    font-size: 2rem;
+    font-size: 1.5rem;
     font-weight: 400;
     color: rgba(var(--green), 1);
   }
@@ -65,9 +66,10 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     height: 3rem;
     margin-bottom: .5rem;
 
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     font-weight: normal;
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
 
     background-color: rgba(var(--background), 1);
@@ -109,8 +111,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   text-align: left;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.6rem;
+  font-size: var(--pixel-font-2-5px);
   font-weight: 400;
   color: rgba(var(--black), 1);
 
@@ -142,13 +145,10 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   .name {
     flex: 1;
     min-width: 0;
-    // Pixel type sits high in its line: down to the middle, like Curated Collections'
-    position: relative;
-    top: .1rem;
   }
 
   .count {
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     opacity: .6;
   }
 
@@ -163,8 +163,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   flex: none;
   padding-top: .2rem;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
   font-weight: 400;
   opacity: .6;
 }
@@ -201,8 +202,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     padding-right: 5rem;
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.4rem;
+    font-size: var(--pixel-font-2px);
     font-weight: normal;
     color: rgba(var(--white), 1);
     // The QR button's faint white box
@@ -212,7 +214,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     &::placeholder {
       font-family: var(--secondary-font-stack);
       text-transform: uppercase;
-      font-size: 1.2rem;
+      font-size: var(--pixel-font-2px);
       font-weight: normal;
       transform: translateY(-1px);
       color: rgba(var(--white), .5);
@@ -231,11 +233,19 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     height: 100%;
 
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.4rem;
+    font-size: var(--pixel-font-2px);
     font-weight: normal;
     color: rgba(var(--white), 1);
     background: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    .close-icon {
+      --size: 1rem;
+    }
   }
 }
 
@@ -429,8 +439,9 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
   cursor: pointer;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1.4rem;
+  font-size: var(--pixel-font-2px);
   color: rgba(var(--black), 1);
   font-weight: 400;
   background-color: rgba(var(--green), 1);

@@ -14,11 +14,16 @@
   padding: 2rem 1.5rem 0;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--white), 1);
 
   background-color: rgba(var(--bid-color), 1);
   box-shadow: .5rem .5rem 0 0 rgba(var(--transferred-color), 1);
+
+  // For the touch scrollbar's thumb, which follows the list's scrolling (its timeline)
+  position: relative;
+  timeline-scope: --live-scroll;
 
   // Under the table on narrower screens: its own height
   @media (max-width: 1100px) {
@@ -68,21 +73,22 @@
 .tabs {
   display: flex;
   align-items: center;
-  gap: .5rem;
   flex-wrap: wrap;
 
   button {
     display: flex;
     align-items: center;
     gap: .5rem;
-    padding: .5rem 1rem;
+    // The same 7px around the capitals on every side: a line as tall as they are (12px)
+    padding: .7rem;
     margin: 0;
     border: none;
     background: none;
 
     font-family: var(--secondary-font-stack);
+    line-height: 1.2rem;
     text-transform: uppercase;
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     font-weight: 400;
     color: rgba(var(--white), .5);
     cursor: pointer;
@@ -111,18 +117,41 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: auto; // the site's usual width (1rem in Safari, from the site's styles)
-  // Lime, like the selected tab's text, for the thumb and the arrows
-  scrollbar-color: rgba(var(--green), 1) transparent;
+  scrollbar-width: auto; // the site's usual width (1rem, from the site's styles)
 
-  // The same for Safari
+  // Lime, like the selected tab's text, for the thumb and the arrows, on the panel's purple
+  // (Firefox; Chrome and Safari below, square)
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-color: rgba(var(--green), 1) transparent;
+  }
+
   &::-webkit-scrollbar-track,
-  &::-webkit-scrollbar-corner {
-    background: transparent;
+  &::-webkit-scrollbar-corner,
+  &::-webkit-scrollbar-button:start:decrement,
+  &::-webkit-scrollbar-button:end:increment {
+    background-color: transparent;
   }
 
   &::-webkit-scrollbar-thumb {
     background-color: rgba(var(--green), 1);
+  }
+
+  scroll-timeline: --live-scroll block;
+
+  // Touch screens: the thumb below instead of theirs, which fades out
+  @media (hover: none) {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  // iPhones and iPads (the feature query only Safari on them matches): no bounce at the list's ends.
+  // They don't pass a swipe on it to the page either way; Android and desktop still do, so it's
+  // only here.
+  @supports (-webkit-touch-callout: none) {
+    overscroll-behavior-y: none;
   }
 
   // Top Sales and Inscriptions: a gap under the line and above the panel's bottom
@@ -131,17 +160,58 @@
   }
 
   // Live: from just under the line to the panel's bottom, with the scrollbar tucked into the
-  // panel's right side, as the page's is in the window's: as much purple right of the thumb as
-  // under its bottom arrow (Chrome's thumb sits 3px in, its arrow 7px up). Its rows have half the
+  // panel's right side, 3px of purple right of the thumb (the bottom arrow sits 2px up in its
+  // button). Its rows have half the
   // panel's side margins: .75rem on the left, .8rem between the prices and the scrollbar (.live's
   // and .sale's).
   &.edge-to-edge {
-    margin: 0 -1.1rem 0 -.75rem;
+    margin: 0 -1.2rem 0 -.75rem;
 
     .live {
       padding-right: .3rem;
     }
   }
+}
+
+// Touch screens' scrollbar (placeThumb()): a lime thumb against the panel's right edge, clear of the
+// prices
+.touch-thumb {
+  display: none;
+
+  @media (hover: none) {
+    display: block;
+    position: absolute;
+    right: 0;
+    width: .4rem;
+    background-color: rgba(var(--green), 1);
+    pointer-events: none;
+
+    // Moved by the browser with the scrolling itself, so it can't lag behind (--travel: how far
+    // it goes, from placeThumb())
+    @supports (animation-timeline: scroll()) {
+      animation: touch-thumb linear both;
+      animation-timeline: --live-scroll;
+    }
+
+    // TEST (?thumb=main): moved by its top instead, which the browser can only do on the page's
+    // main thread, to see if the bump at the list's ends on iPhones comes from handing the thumb
+    // back from the scrolling thread when the list stops
+    :host(.thumb-main) & {
+      @supports (animation-timeline: scroll()) {
+        animation-name: touch-thumb-top;
+      }
+    }
+  }
+}
+
+@keyframes touch-thumb {
+  from { transform: translateY(0); }
+  to { transform: translateY(var(--travel, 0px)); }
+}
+
+@keyframes touch-thumb-top {
+  from { top: var(--start, 0px); }
+  to { top: calc(var(--start, 0px) + var(--travel, 0px)); }
 }
 
 // time, image, item and collection, wallets, price. The time column: the rows' .75rem margin, then
@@ -167,7 +237,7 @@
   .time {
     padding-left: .75rem;
     text-align: center;
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--white), .5);
   }
 
@@ -199,11 +269,11 @@
   }
 
   .item {
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
   }
 
   .collection {
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--white), .5);
   }
 
@@ -211,7 +281,7 @@
     display: flex;
     align-items: center;
     gap: .5rem;
-    font-size: 1rem;
+    font-size: .75rem;
     text-transform: lowercase;
     color: rgba(var(--white), .5);
 
@@ -221,7 +291,7 @@
   }
 
   .price {
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     text-align: right;
   }
 
@@ -272,7 +342,7 @@
     height: 100%;
     aspect-ratio: auto;
     padding: .6rem;
-    font-size: 1.2rem;
+    font-size: .9rem;
   }
 
   // Like the Top Sales tiles
@@ -329,7 +399,7 @@
 .empty {
   margin: 0;
   padding: 3rem 0;
-  font-size: 1.2rem;
+  font-size: var(--pixel-font-2px);
   text-align: center;
   color: rgba(var(--white), .6);
 }

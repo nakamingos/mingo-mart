@@ -13,11 +13,12 @@
         <img [src]="image" alt="" />
       }
     </span>
+  </div>
 
-    <span class="title">
-      <span class="name">{{ collection_.name }}</span>
-      <span class="chip">{{ count(collection_.supply) }} Items</span>
-    </span>
+  <!-- Under the banner: the name, and its size beside it -->
+  <div class="title">
+    <span class="name">{{ collection_.name }}</span>
+    <span class="chip">{{ count(collection_.supply) }} Items</span>
   </div>
 
   <dl class="stats">

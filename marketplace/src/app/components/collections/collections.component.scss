@@ -9,8 +9,9 @@
 h2 {
   color: rgba(var(--green), 1);
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-heading-line-height);
   text-transform: uppercase;
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 400;
   padding-bottom: 2rem;
 }
@@ -57,8 +58,9 @@ h2 {
       }
 
       .title {
-        font-size: 1.6rem;
+        font-size: var(--pixel-font-2-5px);
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
       }
     }

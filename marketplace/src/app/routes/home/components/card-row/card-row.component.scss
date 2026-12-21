@@ -25,8 +25,9 @@ h3 {
   .draft {
     padding: .3rem .6rem;
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-heading-line-height);
     text-transform: uppercase;
-    font-size: 1rem;
+    font-size: .75rem;
     font-weight: 400;
     color: rgba(var(--text-color), .6);
     background-color: rgba(var(--text-color), .1);
@@ -78,8 +79,9 @@ h3 {
     display: none;
   }
 
+  // Phones: scrolls to the screen's edges, the cards starting at the page's margin (home's 1.5rem)
   @media (max-width: $mobile) {
-    margin: 0 -2rem;
-    padding: 0 2rem;
+    margin: 0 -1.5rem;
+    padding: 0 1.5rem;
   }
 }

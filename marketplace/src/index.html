@@ -6,6 +6,14 @@
   <base href="/">
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // iPhones zoom in on a text box whose text is under 16px when it's tapped, and stay zoomed after. A
+    // maximum scale stops that, and iPhones still let people pinch to zoom (other phones wouldn't, so
+    // only on iPhones and iPads; iPads say they're Macs, but have touch)
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      document.querySelector('meta[name="viewport"]').content += ', maximum-scale=1';
+    }
+  </script>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 
   <link rel="manifest" href="manifest.webmanifest">

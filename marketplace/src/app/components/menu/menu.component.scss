@@ -60,9 +60,10 @@ section {
       margin-bottom: .5rem;
       height: 3rem;
 
-      font-size: 1.2rem;
+      font-size: var(--pixel-font-2px);
       font-weight: normal;
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
 
       background-color: rgba(var(--background), 1);
@@ -116,6 +117,7 @@ section {
         margin-bottom: 1rem;
 
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
         color: rgba(var(--white), 1);
         text-decoration: none;
@@ -140,12 +142,12 @@ section {
             align-items: flex-end;
             justify-content: center;
 
-            font-size: 1.2rem;
+            font-size: var(--pixel-font-2px);
             text-align: right;
           }
 
           .value {
-            font-size: 3rem;
+            font-size: 2.25rem;
             padding: 0 .5rem 0 1rem;
           }
         }
@@ -221,9 +223,10 @@ section {
         width: 100%;
         height: 3rem;
 
-        font-size: 1.2rem;
+        font-size: var(--pixel-font-2px);
         font-weight: normal;
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
 
         background-color: rgba(var(--background), 1);
@@ -258,9 +261,10 @@ section {
       margin-bottom: 3rem;
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       color: rgba(var(--black), 1);
-      font-size: 1.6rem;
+      font-size: var(--pixel-font-2-5px);
 
       background-color: rgba(var(--transferred-color), 1);
       box-shadow: -.3rem .3rem 0 0 rgba(var(--green), 1);
@@ -273,12 +277,6 @@ section {
         .arrow-icon {
           --size: 1.5rem;
         }
-      }
-
-      // Pizzascript's capitals sit high in their line: down a pixel to the middle
-      > span {
-        position: relative;
-        top: .1rem;
       }
 
       &:active {
@@ -294,6 +292,7 @@ section {
       margin-bottom: 3rem;
 
       font-family: var(--secondary-font-stack);
+      line-height: var(--pixel-font-line-height);
       text-transform: uppercase;
       color: rgba(var(--black), 1);
 
@@ -307,9 +306,10 @@ section {
         align-items: center;
         padding-bottom: 1.5rem;
 
-        svg {
-          width: 5rem;
-          height: 5rem;
+        // Black, as its old inline drawing was
+        .points-icon {
+          --size: 5rem;
+          background-color: #000;
         }
       }
 
@@ -322,17 +322,18 @@ section {
         h4 {
           grid-area: title;
 
-          font-size: 1.6rem;
+          font-size: 1.2rem;
+          line-height: var(--pixel-font-heading-line-height);
           font-weight: normal;
           color: rgba(var(--green), 1);
         }
 
         .label {
-          font-size: .8rem;
+          font-size: .6rem;
         }
 
         .value {
-          font-size: 1.6rem;
+          font-size: 1.2rem;
         }
 
         .top-holder {
@@ -392,8 +393,9 @@ section {
 
       h3 {
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-heading-line-height);
         text-transform: uppercase;
-        font-size: 1.2rem;
+        font-size: var(--pixel-font-2px);
         font-weight: normal;
         padding-bottom: 1rem;
       }
@@ -401,7 +403,7 @@ section {
       .no-activity {
         padding: 0;
         margin: 0;
-        font-size: 1.2rem;
+        font-size: var(--pixel-font-2px);
       }
 
       .notifications {
@@ -413,8 +415,9 @@ section {
 
         p {
           font-family: var(--secondary-font-stack);
+          line-height: var(--pixel-font-line-height);
           text-transform: uppercase;
-          font-size: 1.2rem;
+          font-size: var(--pixel-font-2px);
         }
 
         &.scrollbar {
@@ -473,7 +476,7 @@ section {
         padding-right: 1rem;
 
         .label {
-          font-size: 1.2rem;
+          font-size: var(--pixel-font-2px);
         }
 
         .value {
@@ -519,11 +522,11 @@ section {
             align-items: center;
 
             .label {
-              font-size: 1rem;
+              font-size: .75rem;
             }
 
             .value {
-              font-size: 2.4rem;
+              font-size: 2rem;
             }
           }
 

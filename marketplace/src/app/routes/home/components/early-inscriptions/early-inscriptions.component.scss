@@ -65,8 +65,9 @@ h3 {
   height: 3.6rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
-  font-size: 1rem;
+  font-size: .75rem;
   color: rgba(var(--text-color), 1);
   border: 2px solid rgba(var(--highlight), 1);
 
@@ -112,8 +113,9 @@ h3 {
 
   .label {
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--text-color), .5);
   }
 
@@ -146,6 +148,7 @@ h3 {
 
   text-align: right;
   font-family: var(--secondary-font-stack);
-  font-size: 1rem;
+  line-height: var(--pixel-font-line-height);
+  font-size: .75rem;
   color: rgba(var(--text-color), .5);
 }

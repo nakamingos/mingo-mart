@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, model, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, input, model, signal, viewChild } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 
@@ -15,8 +15,12 @@ import { squarify } from '@/utils/treemap';
 import { CollectionPopupDirective } from '../collection-popup/collection-popup.directive';
 import { FloatingComponent } from '../floating/floating.component';
 import { SalePopupComponent } from '../sale-popup/sale-popup.component';
+import { canHover } from '@/utils/can-hover';
 
 export type ActivityTab = 'live' | 'top' | 'inscriptions';
+
+/** Whether the browser can move the touch scrollbar's thumb with the scrolling itself */
+const SCROLL_TIMELINES = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
 
 /** An Inscriptions tile: an item in the collections, or something inscribed outside them */
 export type InscriptionTile =
@@ -37,7 +41,7 @@ export type InscriptionTile =
   templateUrl: './activity-panel.component.html',
   styleUrls: ['./activity-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:scroll)': 'closePopup()' },
+  host: { '(window:scroll)': 'closePopup()', '[class.thumb-main]': 'thumbOnMainThread' },
 })
 export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
 
@@ -60,6 +64,9 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
   /** The mosaic's size, for its tiles' shapes */
   private size = signal({ width: 0, height: 0 });
   private resizeObserver?: ResizeObserver;
+
+  private body = viewChild<ElementRef<HTMLElement>>('body');
+  private thumb = viewChild<ElementRef<HTMLElement>>('thumb');
 
   /** The newest inscriptions, the collections' and outside them: three across, seven down, filling the panel */
   inscriptionTiles = computed<InscriptionTile[]>(() => {
@@ -93,11 +100,21 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       if (this.tab() === 'top') setTimeout(() => this.measure());
     });
+
+    // New rows or another tab change how far the list scrolls
+    effect(() => {
+      this.tab();
+      this.recentSales();
+      setTimeout(() => this.placeThumb());
+    });
   }
 
   ngAfterViewInit(): void {
     if (typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(() => this.measure());
+    this.resizeObserver = new ResizeObserver(() => {
+      this.measure();
+      this.placeThumb();
+    });
     this.resizeObserver.observe(this.el.nativeElement);
   }
 
@@ -107,6 +124,7 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
 
   /** The sale pop-up follows the pointer */
   followPointer(sale: HomeSale, event: MouseEvent): void {
+    if (!canHover()) return;
     this.popup.set({ sale, anchor: { x: event.clientX, top: event.clientY, bottom: event.clientY } });
   }
 
@@ -118,6 +136,61 @@ export class ActivityPanelComponent implements AfterViewInit, OnDestroy {
     this.closePopup();
     this.tab.set(tab);
   }
+
+  /**
+   * The touch scrollbar's thumb: beside the list, as tall as the share of it in view, as far down
+   * as it's scrolled. Hidden when the list fits. (Only shown on touch screens, by the styles.)
+   */
+  placeThumb(): void {
+    const body = this.body()?.nativeElement;
+    const thumb = this.thumb()?.nativeElement;
+    if (!body || !thumb) return;
+
+    const { scrollHeight, clientHeight, offsetTop } = body;
+    const fits = scrollHeight <= clientHeight + 1;
+    const height = Math.max(20, Math.round((clientHeight * clientHeight) / scrollHeight));
+    const travel = clientHeight - height;
+
+    // Only when something changed: restyling the thumb as the scrolling stops made it jump
+    const key = fits ? 'none' : `${offsetTop} ${height} ${travel}`;
+    if (key !== this.thumbKey) {
+      this.thumbKey = key;
+      thumb.style.display = fits ? 'none' : '';
+      if (!fits) {
+        thumb.style.top = `${offsetTop}px`;
+        thumb.style.setProperty('--start', `${offsetTop}px`);
+        thumb.style.height = `${height}px`;
+        thumb.style.setProperty('--travel', `${travel}px`);
+      }
+    }
+
+    if (!fits && !SCROLL_TIMELINES) this.moveThumb();
+  }
+
+  /** The list scrolled: browsers without scroll timelines move the thumb here, once a frame */
+  bodyScrolled(): void {
+    this.closePopup();
+    if (!SCROLL_TIMELINES) this.moveThumb();
+  }
+
+  private moveThumb(): void {
+    if (this.thumbFrame) return;
+    this.thumbFrame = requestAnimationFrame(() => {
+      this.thumbFrame = 0;
+      const body = this.body()?.nativeElement;
+      const thumb = this.thumb()?.nativeElement;
+      if (!body || !thumb || body.scrollHeight <= body.clientHeight) return;
+      const travel = parseFloat(thumb.style.getPropertyValue('--travel')) || 0;
+      const progress = Math.min(1, Math.max(0, body.scrollTop / (body.scrollHeight - body.clientHeight)));
+      thumb.style.transform = `translateY(${progress * travel}px)`;
+    });
+  }
+
+  /** TEST: ?thumb=main moves the touch scrollbar's thumb by its top (see the styles) */
+  thumbOnMainThread = typeof location !== 'undefined' && new URLSearchParams(location.search).get('thumb') === 'main';
+
+  private thumbKey = '';
+  private thumbFrame = 0;
 
   private measure(): void {
     const box = this.el.nativeElement.querySelector<HTMLElement>('.mosaic');

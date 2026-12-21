@@ -16,7 +16,7 @@
     />
 
     @if (searchBox.dirty || searchBox.touched && searchBox.value?.addressInput?.length) {
-      <button class="clear" type="reset" (click)="clearInput()">x</button>
+      <button class="clear" type="reset" aria-label="Clear" (click)="clearInput()"><i class="close-icon"></i></button>
     }
 
     @if (historyActive$ | async) {
@@ -36,7 +36,7 @@
             @for (item of historyItems; track item.value) {
               <div class="item">
                 <div class="value" (click)="selectHistoryItem(item.value)">{{ item.value }}</div>
-                <div class="remove" (click)="removeHistoryItem(historyItems, item)">x</div>
+                <div class="remove" (click)="removeHistoryItem(historyItems, item)"><i class="close-icon"></i></div>
               </div>
             }
           </div>

@@ -1,0 +1,10 @@
+// The Points icon (/buttons/points_icon_7px.svg), in the text's colour; --size sets its size
+.points-icon {
+  --size: 1.2rem;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  background-color: currentColor;
+  mask: url('/buttons/points_icon_7px.svg') center / contain no-repeat;
+}

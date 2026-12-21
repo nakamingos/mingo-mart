@@ -18,7 +18,7 @@
 </div>
 
 <!-- Live's rows scroll edge to edge; the other tabs sit inside the panel's margins -->
-<div class="panel-body" [class.edge-to-edge]="tab() === 'live'" (scroll)="closePopup()">
+<div #body class="panel-body" [class.edge-to-edge]="tab() === 'live'" (scroll)="bodyScrolled()">
   @switch (tab()) {
     @case ('live') {
       <div class="live">
@@ -129,3 +129,6 @@
     />
   </app-floating>
 }
+
+<!-- Touch screens: a scrollbar that stays (theirs fade out), at the panel's right edge -->
+<div #thumb class="touch-thumb" aria-hidden="true"></div>

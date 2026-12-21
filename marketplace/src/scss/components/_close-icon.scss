@@ -1,0 +1,11 @@
+// The site's close X (/buttons/close_5px.svg): 5 x 5 pixel art. --size is its width, a multiple of 5px so
+// its pixels are whole. In the colour of the text around it, unless the place it's in colours it.
+.close-icon {
+  --size: 1.5rem;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  background-color: currentColor;
+  mask: url('/buttons/close_5px.svg') center / contain no-repeat;
+}

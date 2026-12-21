@@ -1,3 +1,10 @@
+@if (showTop()) {
+  <button type="button" class="top-button" aria-label="Back to top" (click)="toTop()">
+    <i class="top-icon"></i>
+    Top
+  </button>
+}
+
 @if ((gasSvc.gas$ | async); as gas) {
   <div class="network-gas">
     <div class="gas">
@@ -40,6 +47,8 @@
 @if ((config$ | async)?.chat) {
   <button
     class="chat-button"
+    appTooltip="Chat"
+    aria-label="Chat"
     [class.active]="chatActive$ | async"
     (click)="toggleChat()">
 
@@ -49,7 +58,7 @@
       }
     }
 
-    <ng-template [ngTemplateOutlet]="chatIcon" />
+    <i class="chat-icon"></i>
   </button>
 }
 
@@ -60,11 +69,6 @@
 @if ((logsActive$ | async); as active) {
   <app-logger />
 }
-
-<ng-template #chatIcon>
-  <svg height="9" viewBox="0 0 11 9" width="11" xmlns="http://www.w3.org/2000/svg"><path d="m2 7v1h3v1h-5v-1h1v-1zm6 0v1h-3v-1zm-5-1v1h-1v-1zm6 0v1h-1v-1zm-7-1v1h-1v-1zm8 0v1h-1v-1zm-9-3v3h-1v-3zm10 0v3h-1v-3zm-9-1v1h-1v-1zm8 0v1h-1v-1zm-8 0v-1h7v1z"/></svg>
-</ng-template>
-
 
 <ng-template #arrowIcon>
   <i class="arrow-icon"></i>

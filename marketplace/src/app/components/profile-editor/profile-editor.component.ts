@@ -60,6 +60,9 @@ export class ProfileEditorComponent {
   inPanel = input(false);
 
   private description = viewChild<ElementRef<HTMLTextAreaElement>>('description');
+  private views = viewChild<ElementRef<HTMLElement>>('views');
+  /** The form's height when the preview opens: the preview keeps it, so the card doesn't change size */
+  viewsHeight = signal<number | null>(null);
 
   /** Switching between editing and the preview: like the side panel's views (not on opening) */
   private switched = signal(false);
@@ -281,6 +284,7 @@ export class ProfileEditorComponent {
     this.pictureFailed.set(false);
     this.bannerFailed.set(false);
     this.switched.set(true);
+    this.viewsHeight.set(this.views()?.nativeElement.getBoundingClientRect().height ?? null);
     this.preview.set({ json, profile: parseProfileJson(json, '') });
   }
 

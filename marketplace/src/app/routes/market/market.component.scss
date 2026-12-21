@@ -77,8 +77,9 @@
         height: 2rem;
 
         font-family: var(--secondary-font-stack);
+        line-height: var(--pixel-font-line-height);
         text-transform: uppercase;
-        font-size: 1.2rem;
+        font-size: .9rem;
         font-weight: normal;
         text-align: center;
       }
@@ -418,21 +419,23 @@ form {
   height: 100%;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
 
   .top-bar {
     padding-bottom: 2rem;
 
     h2 {
-      font-size: 1.4rem;
+      font-size: 1.05rem;
+      line-height: var(--pixel-font-heading-line-height);
       font-weight: normal;
       padding-bottom: .5rem;
     }
 
     .ineligible {
-      font-size: 1rem;
+      font-size: .75rem;
       font-weight: normal;
-      line-height: 1.2;
+      line-height: 1.6;
       padding: .25rem;
 
       background-color: rgba(var(--highlight), 1);
@@ -440,7 +443,7 @@ form {
     }
 
     .description {
-      font-size: 1rem;
+      font-size: .75rem;
       color: rgba(var(--text-color), .75);
       padding: 0;
       margin: 2rem 0 0 0;
@@ -514,20 +517,20 @@ form {
 
     label {
       display: none;
-      font-size: 1.2rem;
+      font-size: .9rem;
       font-weight: normal;
       padding-bottom: .5rem;
     }
 
     input {
-      font-size: 1.6rem;
+      font-size: 1.2rem;
       height: 5rem;
       width: 100%;
 
       &::placeholder {
         font-family: var(--secondary-font-stack);
         text-transform: uppercase;
-        font-size: 1.2rem;
+        font-size: .9rem;
         font-weight: normal;
         transform: translateY(-1px);
       }
@@ -538,7 +541,7 @@ form {
       bottom: 0;
       right: 0;
 
-      font-size: 1rem;
+      font-size: .75rem;
     }
 
     button {
@@ -547,7 +550,7 @@ form {
         top: 0;
         right: 0;
 
-        font-size: 1.2rem;
+        font-size: .9rem;
         font-weight: normal;
         padding: .25rem;
       }
@@ -560,8 +563,9 @@ form {
 
   button {
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.4rem;
+    font-size: 1.05rem;
     font-weight: normal;
   }
 
@@ -572,7 +576,7 @@ form {
     thead {
       tr {
         th {
-          font-size: 1.2rem;
+          font-size: .9rem;
           font-weight: normal;
           padding: 0 1rem;
           text-align: left;
@@ -584,7 +588,7 @@ form {
     tbody {
       tr {
         td {
-          font-size: 1.2rem;
+          font-size: .9rem;
           font-weight: normal;
           padding: 0 1rem;
           // border-bottom: .1rem solid rgba(var(--black), 1);
@@ -630,7 +634,7 @@ form {
     }
 
     .value-wrapper {
-      font-size: 1.2rem;
+      font-size: .9rem;
       font-weight: normal;
       color: rgba(var(--text-color), 1);
 
@@ -643,13 +647,13 @@ form {
       }
 
       .eth {
-        font-size: 1.4rem;
+        font-size: 1.05rem;
         color: rgba(var(--base-color), 1);
         padding: .25rem 0;
       }
 
       .usd {
-        font-size: 1.2rem;
+        font-size: .9rem;
         color: rgba(var(--text-color), .75);
       }
     }
@@ -664,12 +668,12 @@ form {
     padding: 1rem 0;
 
     .label {
-      font-size: 1.2rem;
+      font-size: .9rem;
       font-weight: normal;
     }
 
     .value-wrapper {
-      font-size: 1.2rem;
+      font-size: .9rem;
       font-weight: normal;
       text-align: right;
       color: rgba(var(--base-color), 1);
@@ -679,13 +683,13 @@ form {
       align-items: flex-end;
 
       .eth {
-        font-size: 1.4rem;
+        font-size: 1.05rem;
         color: rgba(var(--base-color), 1);
         padding: .25rem 0;
       }
 
       .usd {
-        font-size: 1.2rem;
+        font-size: .9rem;
         color: rgba(var(--text-color), .75);
       }
     }

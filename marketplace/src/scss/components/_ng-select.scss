@@ -106,8 +106,9 @@
         .ng-input > input,
         .ng-value {
           font-family: var(--secondary-font-stack);
+          line-height: var(--pixel-font-line-height);
           text-transform: uppercase;
-          font-size: 1.6rem;
+          font-size: 1.2rem;
           font-weight: normal;
           color: rgba(var(--black), .25);
         }

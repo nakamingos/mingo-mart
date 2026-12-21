@@ -14,13 +14,13 @@
   padding: 1.2rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   color: rgba(var(--white), 1);
   background-color: rgba(var(--black), 1);
 }
 
-// The banner, blurred as in the template (many banners have the collection's name in them) and
-// faded, with the picture, name and size over its bottom
+// The banner, faded, with the picture over its bottom
 .head {
   position: relative;
   display: flex;
@@ -39,8 +39,6 @@
     object-fit: contain;
     image-rendering: pixelated;
     opacity: .55;
-    filter: blur(.6rem);
-    transform: scale(1.15); // keeps the blur's soft edges outside the header
 
     &.stretch {
       object-fit: fill;
@@ -71,14 +69,13 @@
   }
 }
 
+// Under the banner: the name, its size to the right of it, lined up with the picture above
 .title {
-  position: relative;
-  z-index: 1;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: .5rem;
+  align-items: center;
+  gap: 1rem;
   min-width: 0;
+  padding: 1.2rem 1.3rem 0;
 }
 
 .name {
@@ -86,12 +83,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 1.4rem;
+  font-size: var(--pixel-font-2px);
 }
 
 .chip {
+  flex: none;
   padding: .2rem .5rem;
-  font-size: 1rem;
+  font-size: .75rem;
   color: rgba(var(--white), .75);
   background-color: rgba(var(--white), .12);
 }
@@ -112,7 +110,7 @@
   }
 
   dt {
-    font-size: 1rem;
+    font-size: .75rem;
     color: rgba(var(--white), .5);
   }
 
@@ -122,6 +120,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
   }
 }

@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, input, signal, untracked, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { AsyncPipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 
 import { Store } from '@ngrx/store';
@@ -61,6 +61,19 @@ export class StatusBarComponent {
     private store: Store<GlobalState>,
     public gasSvc: GasService
   ) {}
+
+  /** Shown once the page is scrolled down a screen */
+  showTop = signal(false);
+
+  @HostListener('window:scroll')
+  onScroll(): void {
+    this.showTop.set(window.scrollY > window.innerHeight);
+  }
+
+  toTop(): void {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }
 
   async expandCollapse() {
     const expanded = await firstValueFrom(this.logsActive$);

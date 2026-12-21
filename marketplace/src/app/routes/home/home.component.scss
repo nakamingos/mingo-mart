@@ -20,6 +20,9 @@
   @media (max-width: $mobile) {
     padding-top: 0;
     gap: 4rem;
+    // The header's side margins: from the search box's left edge to the collections button's right
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
   }
 }
 
@@ -183,8 +186,9 @@
     border: none;
     background: none;
     font-family: var(--secondary-font-stack);
+    line-height: var(--pixel-font-line-height);
     text-transform: uppercase;
-    font-size: 1.2rem;
+    font-size: var(--pixel-font-2px);
     font-weight: 400;
     color: rgba(var(--text-color), .5);
     cursor: pointer;

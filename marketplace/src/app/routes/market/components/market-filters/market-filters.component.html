@@ -58,7 +58,7 @@
 
             <div class="numeric-dropdown-trigger-content">
               @if (isNumericFilterActive(key)) {
-                <span class="numeric-dropdown-trigger-close" (click)="removeNumericFilter(key); $event.stopPropagation()">×</span>
+                <span class="numeric-dropdown-trigger-close" (click)="removeNumericFilter(key); $event.stopPropagation()"><i class="close-icon"></i></span>
               }
               <span class="dropdown-arrow" [class.rotated]="isNumericDropdownOpen(key)">
                 ▼

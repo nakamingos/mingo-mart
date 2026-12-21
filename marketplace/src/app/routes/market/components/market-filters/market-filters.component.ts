@@ -349,8 +349,9 @@ export class MarketFiltersComponent implements OnDestroy {
   }
 
   // Toggle individual numeric filter dropdown
+  // Opening one closes the others, as the attribute dropdowns do
   toggleNumericFilter(key: string): void {
-    this.numericDropdownStates[key] = !this.numericDropdownStates[key];
+    this.numericDropdownStates = this.numericDropdownStates[key] ? {} : { [key]: true };
   }
 
   // Check if a specific numeric filter dropdown is open

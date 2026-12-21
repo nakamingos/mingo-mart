@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, signal, ViewChild, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, effect, HostListener, signal, ViewChild, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -130,6 +130,20 @@ export class MenuComponent {
   menuSeen = signal(false);
 
   isStandaloneMarket = environment.standalone;
+
+  /**
+   * The wheel over the panel scrolls the panel, never the page behind it: only what's under the
+   * pointer that can still scroll that way does
+   */
+  @HostListener('wheel', ['$event'])
+  onWheel(event: WheelEvent): void {
+    for (let el = event.target as HTMLElement | null; el && el !== this.el.nativeElement; el = el.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight) continue;
+      const canScroll = event.deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      if (canScroll) return;
+    }
+    event.preventDefault();
+  }
 
   constructor(
     private store: Store<GlobalState>,

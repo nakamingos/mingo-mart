@@ -11,6 +11,7 @@
   padding: 2rem;
 
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: normal;
   color: rgba(var(--black), 1);
@@ -37,18 +38,20 @@ h1, h2, p {
 }
 
 h2 {
-  font-size: 4rem;
+  font-size: 3rem;
+  line-height: var(--pixel-font-heading-line-height);
   color: rgba(var(--green), 1);
   padding-bottom: .5rem;
   text-shadow: .3rem .3rem 0 rgba(var(--black), 1);
 }
 
 p {
-  font-size: 1.2rem;
+  font-size: .9rem;
 }
 
 button {
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: normal;
   min-height: 3.5rem;
@@ -70,9 +73,14 @@ button {
   .x-link {
     margin-top: 1rem;
 
-    svg {
-      width: 1rem;
-      height: 1rem;
+    // The site's X logo (/buttons/x_logo_12px.svg) at its own size, in the link's colour
+    .x-icon {
+      display: block;
+      flex: none;
+      width: 12px;
+      height: 12px;
+      background-color: currentColor;
+      mask: url('/buttons/x_logo_12px.svg') center / 12px 12px no-repeat;
     }
 
     a {
@@ -82,7 +90,7 @@ button {
 
       color: rgba(var(--black), 1);
       text-decoration: underline;
-      font-size: 1.2rem;
+      font-size: .9rem;
     }
   }
 
@@ -105,7 +113,7 @@ button {
   width: 100%;
 
   p {
-    font-size: 1.2rem;
+    font-size: .9rem;
     color: rgba(var(--black), 1);
 
     padding: 0;
@@ -130,10 +138,10 @@ button {
     justify-content: space-between;
     align-items: center;
 
-    font-size: 1.2rem;
+    font-size: .9rem;
 
     .minted {
-      font-size: 1.4rem;
+      font-size: 1.05rem;
       color: rgba(var(--green), 1);
     }
 
@@ -169,7 +177,7 @@ button {
         box-shadow: -.3rem .3rem 0 rgba(var(--black), 1);
         transform: rotate(5deg);
 
-        font-size: 1.8rem;
+        font-size: 1.35rem;
         padding: 1rem 2rem;
 
         pointer-events: none;
@@ -198,7 +206,7 @@ button {
 
       p {
         color: rgba(var(--base-color), 1);
-        font-size: 1.2rem;
+        font-size: .9rem;
 
         span {
           color: rgba(var(--transferred-color), 1);
@@ -238,7 +246,7 @@ button {
 
   .legal {
     p {
-      font-size: 1rem;
+      font-size: .75rem;
     }
 
     &.disabled {

@@ -6,6 +6,7 @@
   display: flex;
   flex-direction: column;
   font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
   text-transform: uppercase;
   font-weight: 400;
   height: 100%;
@@ -20,15 +21,26 @@
   width: 3rem;
   height: 3rem;
 
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
   background: none;
   border: none;
 
+  .close-icon {
+    // Half a pixel up and left: on whole pixels (a 15px X can't sit in the middle of 30px)
+    position: relative;
+    top: -.05rem;
+    left: -.05rem;
+    background-color: rgba(var(--dark-grey), 1);
+  }
+
   &[data-active-view='conversation'],
   &[data-active-view='login'] {
-    svg {
-      path {
-        fill: rgba(var(--highlight-text), 1);
-      }
+    .close-icon {
+      background-color: rgba(var(--highlight-text), 1);
     }
   }
 }
@@ -41,7 +53,8 @@
   padding: 0 1rem;
 
   h2 {
-    font-size: 1.2rem;
+    font-size: .9rem;
+    line-height: var(--pixel-font-heading-line-height);
     font-weight: 400;
   }
 }

@@ -7,6 +7,7 @@ import { TimeagoModule } from 'ngx-timeago';
 
 import { NotificationImageComponent } from '@/components/notifications/notification-image/notification-image.component';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
+import { TippyDirective } from '@/directives/tippy.directive';
 
 import { NotificationPipe } from './notification.pipe';
 
@@ -34,6 +35,7 @@ import { setChat } from '@/state/chat/chat.actions';
     NotificationImageComponent,
 
     WalletAddressDirective,
+    TippyDirective,
 
     NotificationPipe
   ],

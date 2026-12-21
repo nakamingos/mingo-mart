@@ -149,6 +149,13 @@
         padding: 0;
       }
 
+      // After a smart-account error: in the error's colour, beside it
+      .help-button {
+        @include help-button(rgba(var(--highlight), 1));
+        flex: none;
+        margin-left: 1rem;
+      }
+
       .timestamp {
         font-size: .75rem;
         color: rgba(var(--white), .75);

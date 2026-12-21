@@ -58,11 +58,28 @@ export class WalletRoutedTransactionError extends Error {
   }
 }
 
+/**
+ * A transfer to an EIP-7702 smart account reverted: the contract its wallet runs refused the
+ * transaction, so nothing was sent and the item stays where it is.
+ */
+export class SmartAccountRecipientError extends Error {
+  /** Kept by name too, so the notification still knows it (see notification.component) */
+  override name = 'SmartAccountRecipientError';
+
+  constructor() {
+    super('Recipient is a smart account and refused this transfer. The item stayed with you.');
+  }
+}
+
 const marketAddress = environment.marketAddress;
 const marketAddressL2 = environment.marketAddressL2;
 const pointsAddress = environment.pointsAddress;
 const bridgeAddressL2 = environment.bridgeAddressL2;
 const auctionHouseAddress = environment.auctionHouseAddress;
+
+/** Whether a failed call or gas estimate was the transaction reverting (not a rejection or a network error) */
+const isRevert = (err: any): boolean =>
+  /revert/i.test([err?.shortMessage, err?.details, err?.message].filter(Boolean).join(' '));
 
 /** Set in this build's environment: not blank, not the zero address */
 const isConfiguredAddress = (address: string) => !!address && !/^0x0{40}$/i.test(address);
@@ -1045,15 +1062,21 @@ export class Web3Service {
     await this.switchNetwork();
 
     const wallet = await getWalletClient(this.config);
-    const req = await wallet.prepareTransactionRequest({
-      chain: wallet.chain,
-      account: getAccount(this.config).address as `0x${string}`,
-      to: toAddress as `0x${string}`,
-      value: BigInt(0),
-      data: hashId as `0x${string}`,
-    });
-
-    const hash = await wallet.sendTransaction(req);
+    let hash: `0x${string}`;
+    try {
+      const req = await wallet.prepareTransactionRequest({
+        chain: wallet.chain,
+        account: getAccount(this.config).address as `0x${string}`,
+        to: toAddress as `0x${string}`,
+        value: BigInt(0),
+        data: hashId as `0x${string}`,
+      });
+      hash = await wallet.sendTransaction(req);
+    } catch (err) {
+      // A plain transfer only reverts when the recipient runs code that refuses it
+      if (isRevert(err) && await this.isSmartAccount(toAddress)) throw new SmartAccountRecipientError();
+      throw err;
+    }
     await this.ensureSentDirectly(hash, toAddress);
     return hash;
   }

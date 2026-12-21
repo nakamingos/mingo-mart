@@ -114,10 +114,14 @@ export class ConnectWalletComponent {
   private directoryLoading = false;
 
   /**
-   * Every wallet in Search Wallet: our four and More wallets, then the directory. The first page's
-   * wallets are here too, installed ones included, so a search finds any of them.
+   * Every wallet in Search Wallet: our four, then More wallets and the directory, most used first
+   * (rank). The first page's wallets are here too, installed ones included, so a search finds any
+   * of them.
    */
-  private allWallets = computed(() => [...FEATURED_WALLETS, ...MORE_WALLETS, ...this.directory()]);
+  private allWallets = computed(() => [
+    ...FEATURED_WALLETS,
+    ...[...MORE_WALLETS, ...this.directory()].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity)),
+  ]);
 
   /** Search Wallet shows only WalletConnect Certified wallets */
   certifiedOnly = signal(false);

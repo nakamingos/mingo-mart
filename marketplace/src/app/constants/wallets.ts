@@ -16,6 +16,12 @@ export interface Wallet {
   flags?: string[];
   /** WalletConnect Certified (its badge in WalletConnect's list) */
   certified?: boolean;
+  /**
+   * Its place in Search Wallet after our four, most used first: by Google Play installs (Dec 2026;
+   * the app's, for wallets inside an exchange's app). Wallets with no Android app come last.
+   * Ledger, Safe and Trezor are placed by hand after OKX: most of their use is on computers.
+   */
+  rank?: number;
 }
 
 /** Up front, in this order */
@@ -29,32 +35,32 @@ export const FEATURED_WALLETS: Wallet[] = [
 ];
 
 /**
- * First in Search Wallet (phones), before the rest of WalletConnect's Ethereum wallets in
- * public/wallets/directory.json (taken from its list in Dec 2026, with these, Coinbase and Trust
+ * Known wallets we detect when installed, in Search Wallet (phones) by rank among the rest of
+ * WalletConnect's Ethereum wallets in public/wallets/directory.json (taken from its list in Dec 2026, with these, Coinbase and Trust
  * Wallet left out, and ones with no app or web link, gone from the app stores, shut down, or on a
  * chain that's gone). No Coinbase or Trust Wallet (the user's call).
  */
 export const MORE_WALLETS: Wallet[] = [
-  { id: 'zerion', name: 'Zerion', rdns: 'io.zerion.wallet', mobileLink: 'zerion://', flags: ['isZerion'], certified: true },
-  { id: 'uniswap-wallet', name: 'Uniswap Wallet', mobileLink: 'uniswap://', certified: true },
-  { id: 'robinhood-wallet', name: 'Robinhood Wallet', rdns: 'com.robinhood.wallet', mobileLink: 'robinhood-wallet://' },
-  { id: 'safe', name: 'Safe', mobileLink: 'safe://', certified: true },
-  { id: 'trezor-suite', name: 'Trezor Suite', mobileLink: 'https://connect.trezor.io/9/deeplink/', certified: true },
-  { id: 'ledger-wallet', name: 'Ledger Wallet', mobileLink: 'ledgerlive://', certified: true },
-  { id: 'argent', name: 'Argent', mobileLink: 'argent://app/' },
-  { id: 'ambire', name: 'Ambire', rdns: 'com.ambire.wallet', mobileLink: 'ambire://' },
-  { id: 'okx-wallet', name: 'OKX Wallet', rdns: 'com.okex.wallet', mobileLink: 'okex://main', flags: ['isOkxWallet', 'isOKExWallet'], certified: true },
-  { id: 'bitget-wallet', name: 'Bitget Wallet', rdns: 'com.bitget.web3', mobileLink: 'bitkeep://', flags: ['isBitKeep'], certified: true },
-  { id: 'exodus', name: 'Exodus', mobileLink: 'exodus://', flags: ['isExodus'] },
-  { id: 'crypto-com-onchain', name: 'Crypto.com Onchain', rdns: 'com.crypto.wallet', mobileLink: 'dfw://', certified: true },
-  { id: 'kraken-wallet', name: 'Kraken Wallet', rdns: 'com.kraken.wallet', mobileLink: 'krakenwallet://' },
-  { id: 'gemini', name: 'Gemini', webappLink: 'https://keys.gemini.com', certified: true },
-  { id: '1inch-wallet', name: '1inch Wallet', mobileLink: 'oneinch://open/nobodywilleveruseit', flags: ['isOneInchIOSWallet', 'isOneInchAndroidWallet'], certified: true },
-  { id: 'imtoken', name: 'imToken', mobileLink: 'imtokenv2://', flags: ['isImToken'], certified: true },
-  { id: 'zengo-wallet', name: 'Zengo', mobileLink: 'zengo://get.zengo.com/' },
-  { id: 'backpack', name: 'Backpack', rdns: 'app.backpack', mobileLink: 'backpack://', flags: ['isBackpack'] },
+  { id: 'okx-wallet', name: 'OKX Wallet', rank: 4, rdns: 'com.okex.wallet', mobileLink: 'okex://main', flags: ['isOkxWallet', 'isOKExWallet'], certified: true },
+  { id: 'ledger-wallet', name: 'Ledger Wallet', rank: 5, mobileLink: 'ledgerlive://', certified: true },
+  { id: 'safe', name: 'Safe', rank: 6, mobileLink: 'safe://', certified: true },
+  { id: 'trezor-suite', name: 'Trezor Suite', rank: 7, mobileLink: 'https://connect.trezor.io/9/deeplink/', certified: true },
+  { id: 'bitget-wallet', name: 'Bitget Wallet', rank: 10, rdns: 'com.bitget.web3', mobileLink: 'bitkeep://', flags: ['isBitKeep'], certified: true },
+  { id: 'exodus', name: 'Exodus', rank: 22, mobileLink: 'exodus://', flags: ['isExodus'] },
+  { id: 'crypto-com-onchain', name: 'Crypto.com Onchain', rank: 23, rdns: 'com.crypto.wallet', mobileLink: 'dfw://', certified: true },
+  { id: 'gemini', name: 'Gemini', rank: 25, webappLink: 'https://keys.gemini.com', certified: true },
+  { id: 'uniswap-wallet', name: 'Uniswap Wallet', rank: 36, mobileLink: 'uniswap://', certified: true },
+  { id: 'imtoken', name: 'imToken', rank: 41, mobileLink: 'imtokenv2://', flags: ['isImToken'], certified: true },
+  { id: 'zengo-wallet', name: 'Zengo', rank: 45, mobileLink: 'zengo://get.zengo.com/' },
+  { id: '1inch-wallet', name: '1inch Wallet', rank: 56, mobileLink: 'oneinch://open/nobodywilleveruseit', flags: ['isOneInchIOSWallet', 'isOneInchAndroidWallet'], certified: true },
+  { id: 'zerion', name: 'Zerion', rank: 63, rdns: 'io.zerion.wallet', mobileLink: 'zerion://', flags: ['isZerion'], certified: true },
+  { id: 'robinhood-wallet', name: 'Robinhood Wallet', rank: 64, rdns: 'com.robinhood.wallet', mobileLink: 'robinhood-wallet://' },
+  { id: 'backpack', name: 'Backpack', rank: 68, rdns: 'app.backpack', mobileLink: 'backpack://', flags: ['isBackpack'] },
+  { id: 'argent', name: 'Argent', rank: 72, mobileLink: 'argent://app/' },
+  { id: 'kraken-wallet', name: 'Kraken Wallet', rank: 78, rdns: 'com.kraken.wallet', mobileLink: 'krakenwallet://' },
   // Its app lists only Etherlink for WalletConnect; the extension does Ethereum
-  { id: 'temple', name: 'Temple', rdns: 'com.templewallet', mobileLink: 'temple://' },
+  { id: 'temple', name: 'Temple', rank: 147, rdns: 'com.templewallet', mobileLink: 'temple://' },
+  { id: 'ambire', name: 'Ambire', rank: 220, rdns: 'com.ambire.wallet', mobileLink: 'ambire://' },
 ];
 
 /**

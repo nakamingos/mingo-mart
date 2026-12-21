@@ -39,8 +39,7 @@
           </a>
 
           <button class="points" (click)="toggleMenu$.next()">
-            <i class="points-icon"></i>
-            {{ (userPoints$ | async) | number }}
+            <span class="points-sign">₽</span>{{ (userPoints$ | async) | number }}
           </button>
         }
       } @else {

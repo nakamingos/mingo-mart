@@ -51,6 +51,11 @@
           <a class="profile-address" [href]="env.explorerUrl + '/address/' + address" target="_blank">
             [<app-address [address]="address" />]
           </a>
+        } @else if (headerCollection) {
+          <!-- A collection's items it owns: its wallet page (which links on to Etherscan) -->
+          <a [routerLink]="['/', address]">
+            <app-address [address]="address" class="highlight" />
+          </a>
         } @else {
           <a [href]="env.explorerUrl + '/address/' + address" target="_blank">
             <app-address [address]="address" class="highlight" />

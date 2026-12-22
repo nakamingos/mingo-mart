@@ -1,11 +1,12 @@
-import { Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { NgSelectModule } from '@ng-select/ng-select';
-import { firstValueFrom, tap, withLatestFrom } from 'rxjs';
+import { combineLatest, firstValueFrom, startWith, tap, withLatestFrom } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { DataService } from '@/services/data.service';
@@ -39,19 +40,45 @@ export class SearchComponent {
   searchBoxLoading: boolean = false;
   searchBoxError: boolean = false;
 
-  /** Phones: a shorter hint (the box is narrow); shorter still under 395px wide */
+  /** Phones: no "Search:" in the hint (the header's box is narrow there) */
   private phoneQuery = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 800px)') : null;
-  private smallPhoneQuery = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 394.98px)') : null;
-  isPhone = signal(!!this.phoneQuery?.matches);
-  isSmallPhone = signal(!!this.smallPhoneQuery?.matches);
-  private onPhoneChange = (event: MediaQueryListEvent) => this.isPhone.set(event.matches);
-  private onSmallPhoneChange = (event: MediaQueryListEvent) => this.isSmallPhone.set(event.matches);
 
-  hint(): string {
-    if (this.isSmallPhone()) return '0x, ens, eths ID/#';
-    if (this.isPhone()) return '0x, ens, Ethscription id/#';
-    return 'Search: 0x, ens, Ethscription ID or #';
+  /**
+   * The hints, longest first: the box shows the first that fits. In a collection (its grid pages
+   * and its items' pages) a number is the item's number in it; elsewhere an ethscription number.
+   */
+  private static readonly HINTS = {
+    collection: ['Search: 0x, ENS, Ethscription ID or item #', 'Search: 0x, ENS, Eths ID or item #', '0x, ENS, Eths ID or item #', '0x, ENS, eths ID, item#', '0x/ENS/ETHS ID/ITEM#'],
+    other: ['Search: 0x, ens, Ethscription ID or #', '0x, ens, Ethscription id/#', '0x, ens, eths ID/#'],
+  };
+
+  /** The hint that fits the box (set by fitHint) */
+  hint = signal(SearchComponent.HINTS.other[0]);
+  /** On a collection's pages (not a group's, the home page or a profile) */
+  private inCollection = false;
+  private measure?: CanvasRenderingContext2D | null;
+
+  /** The longest hint for this page that fits the box's width, without "Search:" on phones */
+  private fitHint(): void {
+    const input = this.searchInput?.nativeElement as HTMLInputElement | undefined;
+    let hints = SearchComponent.HINTS[this.inCollection ? 'collection' : 'other'];
+    if (this.phoneQuery?.matches) hints = hints.filter((hint) => !hint.startsWith('Search:'));
+    if (!input || !input.clientWidth) {
+      this.hint.set(hints[0]);
+      return;
+    }
+    const style = getComputedStyle(input);
+    // The box's width with no text in it (it drops the clear X's room then: see the styles), and
+    // the last letter's blank column after it (a font pixel: a fifth of its size) can go past
+    const room = input.clientWidth - parseFloat(style.paddingLeft) + parseFloat(style.fontSize) / 5;
+    this.measure ??= document.createElement('canvas').getContext('2d');
+    if (!this.measure) return;
+    this.measure.font = `${style.fontSize} ${style.fontFamily}`;
+    const width = (text: string) => this.measure!.measureText(style.textTransform === 'uppercase' ? text.toUpperCase() : text).width;
+    this.hint.set(hints.find((hint) => width(hint) <= room) ?? hints[hints.length - 1]);
   }
+
+  private queueFit = () => requestAnimationFrame(() => this.fitHint());
 
   theme$ = this.store.select(appStateSelectors.selectTheme);
   searchBox: FormGroup = new FormGroup({
@@ -67,8 +94,17 @@ export class SearchComponent {
     private web3Svc: Web3Service,
     private dataSvc: DataService
   ) {
-    this.phoneQuery?.addEventListener('change', this.onPhoneChange);
-    this.smallPhoneQuery?.addEventListener('change', this.onSmallPhoneChange);
+    // The hint: again when the page's collection, the box's width or the font changes
+    combineLatest([this.store.select(selectMarketSlug), this.store.select(selectCollections), router.events.pipe(startWith(null))])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([marketSlug, collections]) => {
+        this.inCollection = !this.onPageWithoutCollection() && !!marketSlug && !isGroupSlug(marketSlug)
+          && (collections ?? []).some((c) => c.slug === marketSlug);
+        this.queueFit();
+      });
+    window.addEventListener('resize', this.queueFit);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', this.queueFit));
+    document.fonts?.ready.then(this.queueFit);
     router.events.pipe(
       withLatestFrom(this.store.select(appStateSelectors.selectIsSearchResult)),
       tap(([$event, isSearchResult]) => {

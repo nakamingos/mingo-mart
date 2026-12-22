@@ -6,6 +6,11 @@
 
 .colon {
   font-size: 2rem;
+
+  @container (max-width: 30rem) {
+    font-size: 1.5rem;
+  }
+
   // Whole pixels (the 20px text is crisp only on them)
   padding: 0 0 0 .3rem;
 }
@@ -28,6 +33,12 @@
 
     color: rgba(var(--white), .75);
     font-size: 1rem;
+
+    // The smallest phones: Time Remaining's size (7.5px), as far under the digits as the 10px ones
+    @container (max-width: 30rem) {
+      bottom: -1.25rem;
+      font-size: .75rem;
+    }
   }
 
   .value {
@@ -52,6 +63,14 @@
       text-align: center;
       line-height: 1;
       font-weight: 400;
+
+      // The auction card on the smallest phones (its container): 15px digits (whole 3px pixels),
+      // 15px wide and the 1 9px: an odd width centres both on whole pixels
+      @container (max-width: 30rem) {
+        width: 1.3rem;
+        height: 1.5rem;
+        font-size: 1.5rem;
+      }
     }
   }
 }

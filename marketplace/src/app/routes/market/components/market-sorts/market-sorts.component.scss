@@ -54,6 +54,11 @@
       justify-content: space-between;
     }
 
+    // Its own height in this column (the row's 20rem start would be its height here)
+    ng-select {
+      flex: none;
+    }
+
     // Its letters' bottom on the layout buttons' bottom edge
     .label {
       display: flex;

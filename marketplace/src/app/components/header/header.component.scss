@@ -319,6 +319,11 @@
         }
       }
 
+      // Phones only (below)
+      .gap {
+        display: none;
+      }
+
       .theme-switcher {
         padding-right: 2rem;
 
@@ -396,7 +401,7 @@
 
   @media (max-width: $mobile) {
     .inner {
-      grid-template-columns: 4rem 1fr;
+      grid-template-columns: 7.8rem minmax(0, 1fr);
       grid-template-rows: 1fr 1fr;
       grid-template-areas: "logo user-tools" "search search";
       gap: 0;
@@ -425,13 +430,44 @@
         app-collections-dropdown {}
       }
 
+      // Right of the logo, never over it: one row of the theme switch, the address, points and the
+      // menu, with 6px gaps that grow to 2rem where there's room. On a narrower phone the address
+      // shortens (…) once they're all 6px.
       .user-tools {
         padding: 0;
+        min-width: 0;
 
         // border: 1px solid green;
 
+        // Between the logo and the theme switch
+        &::before {
+          content: '';
+        }
+
+        &::before,
+        .gap {
+          display: block;
+          flex: 1 0 .6rem;
+          max-width: 2rem;
+        }
+
+        .theme-switcher {
+          flex: none;
+          padding-right: 0;
+        }
+
         .connect-menu {
-          position: relative;
+          display: contents;
+
+          > a {
+            flex: 0 1 auto;
+            min-width: 0;
+          }
+
+          > button,
+          > .toggle-wrapper {
+            flex: none;
+          }
 
           button {
 
@@ -452,6 +488,11 @@
 
           a {
             app-address {
+              min-width: 0;
+              margin: 0;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
               font-size: .75rem;
               line-height: var(--pixel-font-line-height);
             }

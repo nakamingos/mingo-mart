@@ -27,6 +27,8 @@
         <i class="theme-icon"></i>
       </button>
     </div>
+    <!-- Phones: the gaps, which give way on a narrow one before the address shortens -->
+    <span class="gap" aria-hidden="true"></span>
 
     <div class="connect-menu">
       <!-- {{ connected$ | async | json }} -->
@@ -37,6 +39,7 @@
 
             <app-address [address]="address" />
           </a>
+          <span class="gap" aria-hidden="true"></span>
 
           <button class="points" (click)="toggleMenu$.next()">
             <span class="points-sign">₽</span>{{ (userPoints$ | async) | number }}

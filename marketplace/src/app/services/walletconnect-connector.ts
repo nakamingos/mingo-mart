@@ -48,6 +48,24 @@ export function walletConnect(parameters: WalletConnectParameters) {
 
   /** The pairing link a connect() is waiting on, and how to stop that wait */
   let pendingUri: string | undefined;
+
+  /**
+   * Back on the page after a wallet's app (a phone sleeps a page's connection to WalletConnect's
+   * relay while it's in the background): a fresh connection straight away, so the wallet's answer
+   * (a connection, a signature) comes in now rather than when WalletConnect notices on its own
+   */
+  const reconnectOnReturn = (provider: UniversalProvider) => {
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      const waiting = !!pendingUri || !!provider.session;
+      if (!waiting || Date.now() - hiddenAt < 1000) return;
+      provider.client.core.relayer.restartTransport().catch(() => undefined);
+    });
+  };
   let rejectPending: ((error: Error) => void) | undefined;
 
   return createConnector<UniversalProvider, { cancelPairing(): Promise<void> }>((config) => {
@@ -62,6 +80,7 @@ export function walletConnect(parameters: WalletConnectParameters) {
       }).then((provider) => {
         provider.events.setMaxListeners(Number.POSITIVE_INFINITY);
         provider_ = provider;
+        reconnectOnReturn(provider);
         return provider;
       });
       return providerPromise;

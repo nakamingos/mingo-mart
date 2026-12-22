@@ -249,8 +249,9 @@
       }
     }
   }
-  // "There was an error…": its "error" pink, in both themes
-  &.error .txn-info p strong {
+  // "There was an error…": its "error" pink, in both themes (::ng-deep: the text is set as HTML,
+  // which this component's own styles don't reach)
+  &.error .txn-info p ::ng-deep strong {
     color: rgba(var(--highlight), 1);
   }
 

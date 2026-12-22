@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 
@@ -9,6 +9,7 @@ import { SearchComponent } from '@/components/search/search.component';
 import { CollectionsDropdownComponent } from '@/components/collections-dropdown/collections-dropdown.component';
 
 import { Web3Service } from '@/services/web3.service';
+import { OwnProfileService } from '@/services/own-profile.service';
 
 import { Subject, map, tap, withLatestFrom } from 'rxjs';
 
@@ -70,9 +71,27 @@ export class HeaderComponent {
     this.store.dispatch(appStateActions.setMenuActive({ menuActive: false }));
   }
 
+  /**
+   * Your address: your wallet page, or on it already (by address, or by ENS once its profile is
+   * in), the side panel opened or closed
+   */
+  addressClick(event: MouseEvent, address: string): void {
+    const path = decodeURIComponent(this.router.url.split(/[?#]/)[0]).replace(/^\/|\/$/g, '').toLowerCase();
+    const onOwnPage = path === address.toLowerCase() || !!this.ownProfileSvc.current();
+    // A new tab or window (cmd/ctrl/shift-click) still opens the page
+    if (!onOwnPage || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+      this.closeMenu();
+      return;
+    }
+    event.preventDefault();
+    this.toggleMenu$.next();
+  }
+
   constructor(
     private store: Store<GlobalState>,
     public web3Svc: Web3Service,
+    private router: Router,
+    private ownProfileSvc: OwnProfileService,
   ) {
     this.toggleTheme$.pipe(
       withLatestFrom(this.theme$),

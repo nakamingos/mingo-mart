@@ -32,8 +32,8 @@
       <!-- {{ connected$ | async | json }} -->
       @if ((connected$ | async)) {
         @if ((walletAddress$ | async); as address) {
-          <!-- Your wallet page; already on it, the side panel just closes -->
-          <a [routerLink]="['/', address]" (click)="closeMenu()">
+          <!-- Your wallet page; already on it, it opens and closes the side panel -->
+          <a [routerLink]="['/', address]" (click)="addressClick($event, address)">
 
             <app-address [address]="address" />
           </a>

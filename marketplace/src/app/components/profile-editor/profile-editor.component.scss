@@ -195,6 +195,11 @@
 .footer {
   display: flex;
   gap: 1rem;
+
+  // Phones: Preview, Back and Save on the right
+  @media (max-width: $mobile) {
+    justify-content: flex-end;
+  }
 }
 
 // Like Place Bid: the header's points and side-panel buttons, in either theme

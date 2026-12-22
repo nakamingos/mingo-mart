@@ -146,12 +146,42 @@ export class ProfileEditorComponent {
     private dataSvc: DataService,
     private utilSvc: UtilService,
     private web3Svc: Web3Service,
+    private el: ElementRef<HTMLElement>,
   ) {
     // A saved description, or one typed and not saved yet, shown whole whenever its box appears
     // (opening, and back from the preview)
     effect(() => {
-      if (this.description()) requestAnimationFrame(() => this.fitDescription());
-    });}
+      if (!this.description()) return;
+      requestAnimationFrame(() => {
+        this.fillPanel();
+        this.fitDescription();
+      });
+    });
+  }
+
+  /**
+   * In the side panel on a tall phone: the description box takes the room left under the form, so
+   * Preview (and the preview's Save, which keeps the form's height) sits near the screen's bottom
+   */
+  private fillPanel(): void {
+    const box = this.description()?.nativeElement;
+    if (!box || !this.inPanel()) return;
+    const submit = box.closest('form')?.querySelector('button[type=submit]');
+    if (!submit) return;
+    box.style.minHeight = '';
+
+    // The panel that scrolls it (outside this editor: its own .scroll counts as a scroller, being
+    // overflow-x hidden): how far down its content the button ends, and how tall it shows
+    let scroller: HTMLElement | null = this.el.nativeElement.parentElement;
+    while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const top = scroller ? scroller.getBoundingClientRect().top : 0;
+    const shown = scroller ? scroller.clientHeight : innerHeight;
+    const bottom = submit.getBoundingClientRect().bottom - top + (scroller?.scrollTop ?? 0);
+
+    // The view's 3rem under it, as fitDescription leaves
+    const room = shown - bottom - 30;
+    if (room > 0) box.style.minHeight = `${box.offsetHeight + room}px`;
+  }
 
   ngOnInit(): void {
     const json = this.profile()?.json ?? {};

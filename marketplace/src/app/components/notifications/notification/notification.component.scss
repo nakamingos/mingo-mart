@@ -43,13 +43,9 @@
     font-size: .9rem;
     font-weight: normal;
 
+    // Lime with a pink X, in both themes
     background-color: rgba(var(--green), 1);
     color: rgba(var(--highlight), 1);
-
-    :host-context(body[data-theme="light"]) & {
-      background-color: rgba(var(--highlight), 1);
-      color: rgba(var(--green), 1);
-    }
   }
 
   .single-image {
@@ -149,9 +145,14 @@
         padding: 0;
       }
 
+      // A failed transaction's reason: lime, in both themes
+      span.error {
+        color: rgba(var(--green), 1);
+      }
+
       // After a smart-account error: in the error's colour, beside it
       .help-button {
-        @include help-button(rgba(var(--highlight), 1));
+        @include help-button(rgba(var(--green), 1));
         flex: none;
         margin-left: 1rem;
       }
@@ -248,6 +249,11 @@
       }
     }
   }
+  // "There was an error…": its "error" pink, in both themes
+  &.error .txn-info p strong {
+    color: rgba(var(--highlight), 1);
+  }
+
   &.chat,
   &.mint {
     box-shadow: -.3rem .3rem 0 0 rgba(var(--green), 1);

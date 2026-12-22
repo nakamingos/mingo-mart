@@ -40,7 +40,9 @@ export class TippyDirective implements OnInit, OnChanges {
     });
 
     if (position) this.instance.props.placement = position;
-    if (appendTo) this.instance.props.appendTo = appendTo;
+    // data-append-to="body": on the page itself, above everything (a clickable tip is otherwise put
+    // in its button's parent, where a box that clips or the header can cover it)
+    if (appendTo) this.instance.setProps({ appendTo: (appendTo as unknown) === 'body' ? () => document.body : appendTo });
   }
 
   public ngOnDestroy() {

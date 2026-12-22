@@ -67,7 +67,7 @@ export class SmartAccountRecipientError extends Error {
   override name = 'SmartAccountRecipientError';
 
   constructor() {
-    super('Recipient is a smart account and refused this transfer. The item stayed with you.');
+    super('Recipient is a smart account and refused this transfer.');
   }
 }
 

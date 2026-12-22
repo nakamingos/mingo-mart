@@ -58,7 +58,7 @@
       @for (item of items(); track item.label) {
         <div class="stat">
           <dt>{{ item.label }}</dt>
-          <dd>{{ item.value }}</dd>
+          <dd [appTooltip]="item.usd">{{ item.value }}</dd>
         </div>
       }
     </dl>

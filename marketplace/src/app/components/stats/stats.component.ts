@@ -14,10 +14,17 @@ import { DataService } from '@/services/data.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { TooltipDirective } from '@/directives/tooltip.directive';
 import { InfoCardComponent } from '@/components/info-card/info-card.component';
+import { formatUsd } from '@/utils/format-numbers';
+
+import { Store } from '@ngrx/store';
+import { GlobalState } from '@/models/global-state';
+import * as dataStateSelectors from '@/state/data/data-state.selectors';
 
 interface Stat {
   label: string;
   value: string;
+  /** An ETH amount's worth in USD, for its tooltip */
+  usd?: string;
 }
 
 /**
@@ -56,8 +63,15 @@ export class StatsComponent {
     return prices.length ? Math.min(...prices) : null;
   });
 
+  /** USD per ETH (0 until it's in) */
+  private usd = toSignal(this.store.select(dataStateSelectors.selectUsd), { initialValue: 0 });
+
   items = computed<Stat[]>(() => {
     const stats = this.stats();
+    const usdPerEth = this.usd();
+    // An ETH amount, with its worth in USD for the tooltip once the price is in
+    const ethStat = (label: string, value: number): Stat =>
+      ({ label, value: eth(value), usd: usdPerEth ? formatUsd(value * usdPerEth) : undefined });
     const listings = this.listings();
     const supply = this.collection()?.supply;
     const items: Stat[] = [];
@@ -65,14 +79,14 @@ export class StatsComponent {
     // Each number shows only when there's something to say: no listings, no floor or listed;
     // no sales in a period, no volume for it; a single owner, no owners
     const floor = this.floor();
-    if (floor !== null) items.push({ label: 'Floor Price', value: eth(floor) });
+    if (floor !== null) items.push(ethStat('Floor Price', floor));
 
     if (stats) {
       // A sale in the last day shows 24H in 7D's place
-      if (stats.volume24h > 0) items.push({ label: '24H Volume', value: eth(stats.volume24h) });
-      else if (stats.volume7d > 0) items.push({ label: '7D Volume', value: eth(stats.volume7d) });
-      if (stats.volume30d > 0) items.push({ label: '30D Volume', value: eth(stats.volume30d) });
-      if (stats.volume > 0) items.push({ label: 'Total Volume', value: eth(stats.volume) });
+      if (stats.volume24h > 0) items.push(ethStat('24H Volume', stats.volume24h));
+      else if (stats.volume7d > 0) items.push(ethStat('7D Volume', stats.volume7d));
+      if (stats.volume30d > 0) items.push(ethStat('30D Volume', stats.volume30d));
+      if (stats.volume > 0) items.push(ethStat('Total Volume', stats.volume));
     }
 
     if (listings?.length) {
@@ -99,7 +113,7 @@ export class StatsComponent {
 
   imageBackground = computed(() => normalizeDefaultBackground(this.collection()?.defaultBackground));
 
-  constructor(private dataSvc: DataService, private el: ElementRef<HTMLElement>) {
+  constructor(private dataSvc: DataService, private el: ElementRef<HTMLElement>, private store: Store<GlobalState>) {
     // Another collection: the card closes
     effect(() => {
       this.slug();

@@ -131,8 +131,10 @@
     font-size: 1.6rem;
     outline: none !important;
 
-    &:hover {
-      // No specific hover styling to match ng-select
+    @media (hover: hover) {
+      &:hover {
+        // No specific hover styling to match ng-select
+      }
     }
 
     &.active {

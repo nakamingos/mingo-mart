@@ -17,8 +17,10 @@ pagination-controls {
         background: none;
         color: rgba(var(--text-color), 1);
 
-        &:hover {
-          background: none;
+        @media (hover: hover) {
+          &:hover {
+            background: none;
+          }
         }
       }
 

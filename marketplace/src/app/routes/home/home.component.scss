@@ -82,8 +82,10 @@
     color: rgba(var(--text-color), .5);
     cursor: pointer;
 
-    &:hover {
-      color: rgba(var(--text-color), 1);
+    @media (hover: hover) {
+      &:hover {
+        color: rgba(var(--text-color), 1);
+      }
     }
 
     &.active {
@@ -193,8 +195,10 @@
     color: rgba(var(--text-color), .5);
     cursor: pointer;
 
-    &:hover {
-      color: rgba(var(--text-color), 1);
+    @media (hover: hover) {
+      &:hover {
+        color: rgba(var(--text-color), 1);
+      }
     }
 
     &.active {

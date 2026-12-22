@@ -39,13 +39,15 @@
   color: rgba(var(--text-color), 1);
   text-decoration: none;
 
-  &:hover {
-    .name {
-      color: rgba(var(--highlight-text), 1);
-    }
+  @media (hover: hover) {
+    &:hover {
+      .name {
+        color: rgba(var(--highlight-text), 1);
+      }
 
-    .latest {
-      opacity: 1;
+      .latest {
+        opacity: 1;
+      }
     }
   }
 }
@@ -123,12 +125,14 @@
   gap: .6rem;
   transition: transform .6s ease;
 
-  .row:hover & {
-    transform: translateX(min(0px, 75cqw - 100%));
-    transition: transform 48s linear .3s;
+  @media (hover: hover) {
+    .row:hover & {
+      transform: translateX(min(0px, 75cqw - 100%));
+      transition: transform 48s linear .3s;
 
-    @media (prefers-reduced-motion: reduce) {
-      transform: none;
+      @media (prefers-reduced-motion: reduce) {
+        transform: none;
+      }
     }
   }
 }
@@ -278,17 +282,19 @@
   }
 
   // The banner strip's hover: a small zoom, the same on every tile (the label stays put)
-  &:hover img {
-    top: -2.5%;
-    left: -2.5%;
-    width: 105%;
-    height: 105%;
+  @media (hover: hover) {
+    &:hover img {
+      top: -2.5%;
+      left: -2.5%;
+      width: 105%;
+      height: 105%;
 
-    @media (prefers-reduced-motion: reduce) {
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
+      @media (prefers-reduced-motion: reduce) {
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+      }
     }
   }
 }

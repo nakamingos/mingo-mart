@@ -101,8 +101,10 @@
     color: rgba(var(--white), .5);
     cursor: pointer;
 
-    &:hover {
-      color: rgba(var(--white), 1);
+    @media (hover: hover) {
+      &:hover {
+        color: rgba(var(--white), 1);
+      }
     }
 
     // Like the selected view and range buttons above it in the dark theme (12% white on black),
@@ -278,8 +280,10 @@
     text-transform: lowercase;
     color: rgba(var(--white), .5);
 
-    a:hover {
-      color: rgba(var(--white), 1);
+    @media (hover: hover) {
+      a:hover {
+        color: rgba(var(--white), 1);
+      }
     }
   }
 
@@ -339,8 +343,10 @@
   }
 
   // Like the Top Sales tiles
-  &:hover img {
-    @include hover-zoom;
+  @media (hover: hover) {
+    &:hover img {
+      @include hover-zoom;
+    }
   }
 }
 
@@ -374,17 +380,19 @@
     transition: top .3s ease, left .3s ease, width .3s ease, height .3s ease;
   }
 
-  .tile:hover img {
-    top: -2.5%;
-    left: -2.5%;
-    width: 105%;
-    height: 105%;
+  @media (hover: hover) {
+    .tile:hover img {
+      top: -2.5%;
+      left: -2.5%;
+      width: 105%;
+      height: 105%;
 
-    @media (prefers-reduced-motion: reduce) {
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
+      @media (prefers-reduced-motion: reduce) {
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+      }
     }
   }
 }

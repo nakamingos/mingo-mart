@@ -65,8 +65,10 @@
     -webkit-mask-image: url('/mingomart-logo-hover.svg');
   }
 
-  &:hover .logo-hover {
-    opacity: 1;
+  @media (hover: hover) {
+    &:hover .logo-hover {
+      opacity: 1;
+    }
   }
 }
 

@@ -42,14 +42,16 @@ h3 {
     width: 100%;
   }
 
-  &:hover {
-    .name {
-      color: rgba(var(--highlight), 1);
-    }
+  @media (hover: hover) {
+    &:hover {
+      .name {
+        color: rgba(var(--highlight), 1);
+      }
 
-    .badge {
-      color: rgba(var(--black), 1);
-      background-color: rgba(var(--highlight), 1);
+      .badge {
+        color: rgba(var(--black), 1);
+        background-color: rgba(var(--highlight), 1);
+      }
     }
   }
 }

@@ -41,8 +41,10 @@ button {
   color: rgba(var(--text-color), .5);
   cursor: pointer;
 
-  &:hover:not(:disabled) {
-    color: rgba(var(--text-color), 1);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: rgba(var(--text-color), 1);
+    }
   }
 
   // Tables: shown on, but not a choice

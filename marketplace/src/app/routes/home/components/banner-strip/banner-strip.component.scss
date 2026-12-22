@@ -79,12 +79,14 @@
     background: linear-gradient(to right, rgba(var(--black), 0) 30%, rgba(var(--black), .75));
   }
 
-  &:hover .backdrop {
-    opacity: .8;
-    transform: scale(1.05);
+  @media (hover: hover) {
+    &:hover .backdrop {
+      opacity: .8;
+      transform: scale(1.05);
 
-    @media (prefers-reduced-motion: reduce) {
-      transform: none;
+      @media (prefers-reduced-motion: reduce) {
+        transform: none;
+      }
     }
   }
 

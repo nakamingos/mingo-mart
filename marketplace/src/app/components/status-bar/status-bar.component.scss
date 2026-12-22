@@ -48,8 +48,10 @@
     mask: url('/buttons/double_arrow_up_5x6px.svg') center / 1rem 1.2rem no-repeat;
   }
 
-  &:hover {
-    color: rgba(var(--green), 1);
+  @media (hover: hover) {
+    &:hover {
+      color: rgba(var(--green), 1);
+    }
   }
 }
 

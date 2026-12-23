@@ -3,28 +3,6 @@
 Things we've talked about and decided not to build yet. Nothing here is planned; it's a list to
 come back to.
 
-## Withdraw, then auction or transfer
-
-Today the item page only shows **Send to auction** and **Transfer** while the item is in the
-owner's wallet. For an item that's in escrow (listed or not), the owner has to withdraw it first,
-then come back.
-
-**Idea:** show both actions to the depositor and run them as two steps: withdraw from escrow
-(`withdrawHash`), then the auction deposit or transfer. One notification card and one wallet
-prompt at a time, the way the leftover-deposit clean-up already works
-(`clearStaleDeposit` in the item actions). The form should say up front that it withdraws the item
-first and cancels its listing.
-
-**Things to handle:**
-- On mainnet, the ownership check before sending compares our data with the Ethscriptions API. Right
-  after the withdraw, our data still says the market holds the item, so the flow has to re-check the
-  item once the withdraw lands.
-- The market won't release a deposit until 5 blocks after it was made, so right after a listing the
-  withdraw step has to wait out the cooldown first.
-
-**Already in the code:** the depositor sees **Send to auction**, **Transfer** and (for other markets'
-escrow) **Sell on Mingo Mart** greyed out, each saying "Withdraw it from … first".
-
 ## Wallet activity on the Owned page
 
 A feed of one wallet's activity (what it bought, sold, listed, transferred) on its Owned page

@@ -1,30 +1,44 @@
 @let images = (imageArray$ | async) || defaultImages;
 @let shown = getShownImages(images.length);
 
-<div
-  #imagesWrapper
-  class="images-wrapper"
-  [class.even]="images.length % 2 === 0"
-  [class.mint-mode]="collection()?.isMinting"
-  [class.is-minting]="!!mintImage() && collection()?.isMinting"
-  [class.has-center-image]="!!centerImage()">
+<!-- The banner: stays at the top while the page scrolls over it -->
+<div #imagesWrapper class="banner">
+  <ng-container *ngTemplateOutlet="row; context: { $implicit: false }" />
 
-  @for (
-    image of images;
-    track image.src + image.type + idx;
-    let idx = $index;
-  ) {
-    <div
-      class="image-wrapper"
-      [style.visibility]="shown[idx] ? null : 'hidden'"
-      [class.center]="idx === centerIndex()"
-      [class.scrolls-with-page]="idx === centerIndex() && centerIsAuction()"
-      [class]="image.type"
-      (dblclick)="openImage(image)">
-
-      <img [src]="image.src" width="320" height="320" />
-    </div>
-  }
+  <!-- <app-collection-info [collection]="collection()" /> -->
 </div>
 
-<!-- <app-collection-info [collection]="collection()" /> -->
+<!-- The auctioned item: in the page, so it scrolls with it (and its auction card) as the browser
+     scrolls it, not a frame behind. The same row as the banner's, every other image an empty place. -->
+@if (centerIsAuction()) {
+  <div class="auction-layer">
+    <ng-container *ngTemplateOutlet="row; context: { $implicit: true }" />
+  </div>
+}
+
+<ng-template #row let-auctionLayer>
+  <div
+    class="images-wrapper"
+    [class.even]="images.length % 2 === 0"
+    [class.mint-mode]="collection()?.isMinting"
+    [class.is-minting]="!!mintImage() && collection()?.isMinting"
+    [class.has-center-image]="!!centerImage()">
+
+    @for (
+      image of images;
+      track image.src + image.type + idx;
+      let idx = $index;
+    ) {
+      @let isAuction = idx === centerIndex() && centerIsAuction();
+      <div
+        class="image-wrapper"
+        [style.visibility]="shown[idx] && isAuction === auctionLayer ? null : 'hidden'"
+        [class.center]="idx === centerIndex()"
+        [class]="image.type"
+        (dblclick)="openImage(image)">
+
+        <img [src]="image.src" width="320" height="320" />
+      </div>
+    }
+  </div>
+</ng-template>

@@ -2,7 +2,16 @@
 @use '@scss/abstracts/mixins' as *;
 
 :host {
-  position: relative;
+  // No box of its own: the banner sticks to the top of the whole page (not just of this host), and
+  // the auction layer scrolls with it
+  display: contents;
+}
+
+// The banner stays at the top while the page scrolls over it, and only leaves with the page's end:
+// sticky, it can't outlast the page, so at the bottom of a short page it goes up with the black
+// rather than showing below it (through the footer, which has no background of its own)
+.banner,
+.auction-layer {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -10,8 +19,31 @@
 
   width: 100%;
   height: var(--billboard-height);
+  // The row of images can be wider than the screen: in the page, that would widen the page (phones
+  // would zoom out to fit it)
+  overflow: clip;
+}
+
+.banner {
+  position: sticky;
+  z-index: 1;
+  top: 0;
 
   background-color: rgba(var(--base-color), 1);
+}
+
+// The auctioned item, where it is in the banner's row, over the banner (and under the page, which
+// covers it as it goes up)
+.auction-layer {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+
+  .image-wrapper {
+    pointer-events: auto;
+  }
 }
 
 .images-wrapper {
@@ -83,22 +115,6 @@
         mix-blend-mode: normal;
         transform: translateY(0);
       }
-
-      // The auctioned item rides up with the page (and its auction card); the page covers the
-      // spot it leaves as fast as it leaves it. No transition on transform, or it would lag.
-      &.scrolls-with-page {
-        transform: translateY(calc(var(--page-scroll, 0px) * -1));
-        transition-property: opacity, filter;
-
-        // Moved by the browser with the scroll itself, so it can't fall a frame behind: each pixel
-        // scrolled (up to 2000) moves it a pixel up
-        @supports (animation-timeline: scroll()) {
-          transform: none;
-          animation: scroll-with-page linear both;
-          animation-timeline: scroll(root block);
-          animation-range: 0px 2000px;
-        }
-      }
     }
   }
 }
@@ -108,9 +124,4 @@ app-collection-info {
   z-index: 1;
   bottom: 0;
   left: 0;
-}
-
-@keyframes scroll-with-page {
-  from { transform: translateY(0); }
-  to { transform: translateY(-2000px); }
 }

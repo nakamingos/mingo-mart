@@ -3,14 +3,13 @@
 
 :host {
   display: block;
-  margin-top: var(--billboard-height);
+  // Where the banner's auction layer is placed (see app-splash)
+  position: relative;
 }
 
-app-splash {
-  position: fixed;
-  z-index: 1;
-  top: 0;
-  left: 0;
+// Maintenance: the page starts under the (fixed) maintenance banner, where it would under this one
+:host:has(> app-brb) {
+  margin-top: var(--billboard-height);
 }
 
 app-mint,

@@ -54,7 +54,6 @@ export class SplashComponent {
   readonly defaultImage = { src: '/loadingmingo.gif', type: 'loading' };
   readonly defaultImages: SplashImage[] = Array(this.IMAGE_LIMIT).fill(this.defaultImage);
 
-  private hostElement: HTMLElement = inject(ElementRef).nativeElement;
   private width = signal<number>(document.documentElement.clientWidth);
 
   centerIndex = signal<number>(Math.floor(this.IMAGE_LIMIT / 2));
@@ -73,7 +72,7 @@ export class SplashComponent {
   auctionHashId$ = toObservable(this.auctionHashId);
 
   centerImage = signal<string | null | undefined>(null);
-  /** Whether the center image is the auctioned item (it scrolls with the auction card) */
+  /** Whether the center image is the auctioned item (it scrolls with the auction card, in its own layer) */
   centerIsAuction = signal(false);
 
   /** Every collection by slug: a collection group's previews are from several */
@@ -146,24 +145,12 @@ export class SplashComponent {
     private imageSvc: ImageService,
     private router: Router
   ) {
-    const observer = new ResizeObserver(() => this.width.set(this.hostElement.clientWidth));
-    observer.observe(this.hostElement);
+    // The banner is the page's width (its host has no box of its own: see the stylesheet)
+    const page = document.documentElement;
+    const observer = new ResizeObserver(() => this.width.set(page.clientWidth));
+    observer.observe(page);
 
-    // The banner stays put while the page scrolls over it; the auctioned item moves up with the
-    // page instead, so it travels with its auction card (see .scrolls-with-page). Browsers with
-    // scroll-driven animations move it in step with the scroll themselves; others follow it here,
-    // a frame behind.
-    const followsScroll = !CSS.supports('animation-timeline', 'scroll()');
-    const onScroll = () => this.hostElement.style.setProperty('--page-scroll', `${window.scrollY}px`);
-    if (followsScroll) {
-      onScroll();
-      window.addEventListener('scroll', onScroll, { passive: true });
-    }
-
-    inject(DestroyRef).onDestroy(() => {
-      observer.disconnect();
-      window.removeEventListener('scroll', onScroll);
-    });
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
   }
 
   /**

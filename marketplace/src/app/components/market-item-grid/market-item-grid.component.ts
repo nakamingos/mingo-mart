@@ -82,6 +82,7 @@ const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
   ],
   host:  {
     '[class.selectable]': 'selectable',
+    '[class.hover-select]': 'selectable && hoverSelect && !isTable',
     '[class]': 'viewType',
     '[class.narrow]': 'narrow',
     '[class.hide-prices]': '!showPrices',
@@ -154,6 +155,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   @Input() observe: boolean = false;
 
   @Input() selectable: boolean = false;
+  /**
+   * Selectable outside Select mode: the grids show an item's checkbox while it's hovered (or
+   * checked), and only the checkbox selects, the rest of the card is still the item's link
+   */
+  @Input() hoverSelect: boolean = false;
   @Input() selectAll: boolean = false;
 
   @Input() walletAddress!: string | null | undefined;

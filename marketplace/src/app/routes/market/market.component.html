@@ -169,10 +169,11 @@
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="
-                (selectMultipleActive || (gridDisplay.isTable() && !!(walletAddress$ | async)))
+                (selectMultipleActive || (!!(walletAddress$ | async) && (gridDisplay.isTable() || canHover)))
                 && (((marketType === 'owned')
                 && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)) || marketType === 'listings')
               "
+              [hoverSelect]="!selectMultipleActive || selectOpenedByPick"
               [(selected)]="selected"
               (selectedChange)="selectedChange($event)"
             />

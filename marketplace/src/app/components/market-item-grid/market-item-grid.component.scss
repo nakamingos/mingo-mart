@@ -234,7 +234,8 @@
     }
   }
 
-  &.selectable {
+  // Select mode: the whole card selects, so it gives a little when pressed
+  &.selectable:not(.hover-select) {
     .item {
       &:active {
         .image-wrapper {
@@ -253,6 +254,31 @@
           }
         }
       }
+    }
+  }
+
+  // Outside Select mode (a mouse only): an item's checkbox shows while it's hovered or checked, and
+  // only its corner selects; the rest of the card is the item's link
+  &.hover-select .item {
+    &.selected .image-wrapper {
+      transform: scale(.94);
+    }
+
+    .selector input + label {
+      top: 0;
+      right: 0;
+      left: auto;
+      width: 3rem;
+      height: 3rem;
+
+      &:before {
+        opacity: 0;
+      }
+    }
+
+    &:hover .selector input + label:before,
+    .selector input:checked + label:before {
+      opacity: 1;
     }
   }
 

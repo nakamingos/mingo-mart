@@ -40,6 +40,7 @@ import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 import { groupNumberLabel, marketSorts, walletSorts } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
+import { canHover } from '@/utils/can-hover';
 
 import { environment } from '@environments/environment';
 
@@ -95,6 +96,8 @@ export class MarketComponent {
   isWalletPage = this.route.snapshot.data['walletPage'] === true;
   walletSorts = walletSorts;
   marketSorts = marketSorts;
+  /** A mouse: the grids show an item's checkbox on hover */
+  canHover = canHover();
   groupNumberLabel = groupNumberLabel;
 
   filtersVisible: boolean = false;
@@ -115,6 +118,11 @@ export class MarketComponent {
   selectedValue: string = '';
 
   selectMultipleActive: boolean = false;
+  /**
+   * The Select menu was opened by picking a checkbox (not the Select button): the grids keep
+   * selecting by the checkbox only, the cards still their items' links
+   */
+  selectOpenedByPick: boolean = false;
   selectAll: boolean = false;
 
   isListingBulk: boolean = false;
@@ -733,12 +741,13 @@ export class MarketComponent {
    * @param $event - The selection change event
    */
   selectedChange($event: any): void {
-    // Tables always show the checkboxes: picking one opens the Select menu, and clearing them all
-    // closes it again
-    if (this.gridDisplay.isTable()) {
+    // Tables always show the checkboxes, and the grids on hover: picking one opens the Select menu,
+    // and clearing them all closes it again
+    if (this.gridDisplay.isTable() || this.canHover) {
       const count = Object.keys($event ?? this.selected).length;
       if (count && !this.selectMultipleActive) {
         this.selectMultipleActive = true;
+        this.selectOpenedByPick = true;
         this.filtersVisible = false;
       } else if (!count && this.selectMultipleActive) {
         this.selectMultipleActive = false;
@@ -783,6 +792,7 @@ export class MarketComponent {
    */
   setSelectActive() {
     this.selectMultipleActive = !this.selectMultipleActive;
+    this.selectOpenedByPick = false;
     this.selectAll = false;
     if (!this.selectMultipleActive) {
       this.selected = {};

@@ -1,11 +1,14 @@
 import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
+import { TimeagoModule } from 'ngx-timeago';
+import { formatEther } from 'viem';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
@@ -13,6 +16,7 @@ import { GridDisplay, ViewType } from '@/models/view-types';
 import { MarketItem } from '@/models/db';
 
 import { DataService } from '@/services/data.service';
+import { MarketSortService } from '@/services/market-sort.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { ArtworkContrastDirective } from '@/directives/artwork-contrast.directive';
 
@@ -25,11 +29,35 @@ import { AttributeFilterPipe } from '@/pipes/attribute-filter';
 import { ImageUrlPipe } from '@/pipes/image-url.pipe';
 import { RankPipe } from '@/pipes/rank.pipe';
 import { SortOption } from '@/models/sorts.model';
+import { formatEth, formatUsd } from '@/utils/format-numbers';
 
 import { environment } from '@environments/environment';
 
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
+import { selectIsMobile } from '@/state/app/app-state.selectors';
 import * as marketStateActions from '@/state/market/market-state.actions';
+import * as marketStateSelectors from '@/state/market/market-state.selectors';
+
+/** A table column after the item: its heading, and the sorts its heading switches between (the
+ * first click picks the first) */
+export interface TableColumn {
+  key: 'offered' | 'rank' | 'floor' | 'cost' | 'received';
+  label: string;
+  sorts: [SortOption, SortOption];
+  /** The ascending one of the two, for the heading's arrow */
+  ascending: SortOption;
+  width: string;
+}
+
+const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
+  offered: { key: 'offered', label: 'Offered Price', sorts: [SortOption.PRICE_LOW, SortOption.PRICE_HIGH], ascending: SortOption.PRICE_LOW, width: '12rem' },
+  // Rank 1 first is "Rank High"
+  rank: { key: 'rank', label: 'Rank', sorts: [SortOption.RANK_HIGH, SortOption.RANK_LOW], ascending: SortOption.RANK_HIGH, width: '8rem' },
+  floor: { key: 'floor', label: 'Floor Price', sorts: [SortOption.FLOOR_LOW, SortOption.FLOOR_HIGH], ascending: SortOption.FLOOR_LOW, width: '11rem' },
+  cost: { key: 'cost', label: 'Cost', sorts: [SortOption.COST_LOW, SortOption.COST_HIGH], ascending: SortOption.COST_LOW, width: '12rem' },
+  // Newest first
+  received: { key: 'received', label: 'Received', sorts: [SortOption.RECENTLY_RECEIVED, SortOption.OLDEST_RECEIVED], ascending: SortOption.OLDEST_RECEIVED, width: '13rem' },
+};
 
 @Component({
   selector: 'app-market-item-grid',
@@ -50,6 +78,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     AttributeFilterPipe,
     ImageUrlPipe,
     RankPipe,
+    TimeagoModule,
   ],
   host:  {
     '[class.selectable]': 'selectable',
@@ -63,6 +92,7 @@ import * as marketStateActions from '@/state/market/market-state.actions';
     '[style.grid-template-columns]': 'screenColumnsTemplate()',
     '[style.--mosaic-columns]': 'mosaicColumns()',
     '[class.gallery]': 'isGallery',
+    '[style.--table-columns]': 'isTable ? tableTemplate() : null',
   },
   templateUrl: './market-item-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -128,6 +158,12 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
 
   @Input() walletAddress!: string | null | undefined;
 
+  /**
+   * The sorts this page offers (its Sort menu's): a table heading whose sorts are among them can be
+   * clicked to sort by it. Null: no heading sorts.
+   */
+  @Input() sortOptions: SortOption[] | null = null;
+
   @Output() selectedChange = new EventEmitter<{ [string: MarketItem['hashId']]: MarketItem }>();
   @Input() selected: { [string: MarketItem['hashId']]: MarketItem } = {};
 
@@ -143,6 +179,84 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
 
   usd$ = this.store.select(dataStateSelectors.selectUsd);
   collections$ = this.store.select(dataStateSelectors.selectCollections);
+
+  private usd = toSignal(this.usd$, { initialValue: 0 });
+  private isMobile = toSignal(this.store.select(selectIsMobile), { initialValue: false });
+
+  /**
+   * Each collection's floor in wei, from the page's listings (as the stats bar works it out:
+   * bundles don't count). The wallet page's items bring their own (collectionFloor).
+   */
+  private listingFloors = toSignal(this.store.select(marketStateSelectors.selectListings), { initialValue: null });
+  floorBySlug = computed(() => {
+    const floors = new Map<string, bigint>();
+    for (const item of this.listingFloors() ?? []) {
+      if (!item.listing && (item.externalListing?.bundleSize ?? 1) > 1) continue;
+      const value = (item.listing ?? item.externalListing)?.minValue;
+      if (!value || value === '0') continue;
+      const wei = BigInt(value);
+      const floor = floors.get(item.slug);
+      if (floor === undefined || wei < floor) floors.set(item.slug, wei);
+    }
+    return floors;
+  });
+
+  get isTable(): boolean {
+    return this.display === 'table' || this.display === 'compact-table';
+  }
+
+  /** The table's columns after the item, as they apply to this page and its sort */
+  get tableColumns(): TableColumn[] {
+    const owned = this.marketType === 'owned';
+    const rankSorted = this.activeSort === SortOption.RANK_HIGH || this.activeSort === SortOption.RANK_LOW;
+    // Cost only where the owner's purchases are known, and one of these items was bought
+    const hasCost = owned && !!this.marketItemData?.some((item) => item.cost && item.cost !== '0');
+    // Phones: the price, and the rank when sorted by it
+    if (this.isMobile()) return [TABLE_COLUMNS.offered, ...(rankSorted ? [TABLE_COLUMNS.rank] : [])];
+    return [
+      TABLE_COLUMNS.offered,
+      ...(rankSorted ? [TABLE_COLUMNS.rank] : []),
+      TABLE_COLUMNS.floor,
+      ...(hasCost ? [TABLE_COLUMNS.cost] : []),
+      ...(owned ? [TABLE_COLUMNS.received] : []),
+    ];
+  }
+
+  /** The image, the item's number, then each column */
+  tableTemplate(): string {
+    return ['var(--row-image)', 'minmax(0, 1fr)', ...this.tableColumns.map((column) => column.width)].join(' ');
+  }
+
+  /** Whether a heading can sort: both its sorts are on this page's Sort menu */
+  canSortBy(sorts: SortOption[]): boolean {
+    return !!this.sortOptions && sorts.every((sort) => this.sortOptions!.includes(sort));
+  }
+
+  /** A heading's click: its first sort, or the other one if it's already sorted by the first */
+  sortBy(sorts: SortOption[]): void {
+    if (!this.canSortBy(sorts)) return;
+    const activeSort = sorts[0] === this.activeSort && sorts[1] ? sorts[1] : sorts[0];
+    if (activeSort === this.activeSort) return;
+    this.marketSortSvc.setSort(activeSort);
+  }
+
+  /** Its collection's floor in wei, or null */
+  floorOf(item: MarketItem): string | null {
+    if (item.collectionFloor) return item.collectionFloor;
+    const floor = this.floorBySlug().get(item.slug);
+    return floor === undefined ? null : floor.toString();
+  }
+
+  /** A wei amount as the home page's table shows it, "Ξ0.0042"; null for none */
+  eth(wei: string | null | undefined): string | null {
+    return wei && wei !== '0' ? formatEth(Number(formatEther(BigInt(wei)))) : null;
+  }
+
+  /** Its worth in USD, "$12.40", once the price is in */
+  usdOf(wei: string | null | undefined): string {
+    const usd = this.usd();
+    return wei && wei !== '0' && usd ? formatUsd(Number(formatEther(BigInt(wei))) * usd) : '';
+  }
 
   showLoadMore: boolean = false;
   ranksActive = signal(false);
@@ -333,6 +447,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     private store: Store<GlobalState>,
     private el: ElementRef,
     public dataSvc: DataService,
+    private marketSortSvc: MarketSortService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {

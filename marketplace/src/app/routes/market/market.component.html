@@ -145,7 +145,7 @@
             @if (marketType === 'all' && marketItemData.loaded && !marketItemData.total) {
               <div class="empty-grid">
                 <p>No {{ gridCollection?.pluralName || 'items' }} match these filters.</p>
-                <a class="highlight" [routerLink]="[]">Clear filters</a>
+                <a class="highlight" [routerLink]="[]" [queryParams]="{ sort: marketSortSvc.currentParam() }">Clear filters</a>
               </div>
             } @else {
             <app-market-item-grid
@@ -153,6 +153,7 @@
               [marketType]="marketType"
               [narrow]="!!showComments"
               [activeSort]="(activeSort$ | async)!"
+              [sortOptions]="isWalletPage ? walletSorts : marketSorts[marketType]"
               [limit]="250"
               [traitFilters]="(activeTraitFilters$ | async)"
               [marketItemData]="marketItemData.data"
@@ -168,7 +169,7 @@
               [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="
-                selectMultipleActive
+                (selectMultipleActive || (gridDisplay.isTable() && !!(walletAddress$ | async)))
                 && (((marketType === 'owned')
                 && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)) || marketType === 'listings')
               "

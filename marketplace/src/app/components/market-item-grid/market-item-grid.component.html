@@ -2,7 +2,37 @@
 
   @let data = marketItemData |
   attributeFilter : traitFilters : slug : (collections$ | async) |
-  sort: activeSort : marketType;
+  sort: activeSort : marketType : floorBySlug();
+
+  <!-- Tables: a heading per column; one whose sorts the page offers sorts by it -->
+  @if (isTable && viewType === 'market') {
+    <div class="table-head" role="row">
+      <!-- Over the image and the number: no heading -->
+      <span class="cell item-head" role="columnheader"></span>
+      @for (column of tableColumns; track column.key) {
+        <span class="cell number" role="columnheader">
+          <ng-container *ngTemplateOutlet="heading; context: { label: column.label, sorts: column.sorts, ascending: column.ascending }" />
+        </span>
+      }
+    </div>
+  }
+
+  <ng-template #heading let-label="label" let-sorts="sorts" let-ascending="ascending">
+    @if (canSortBy(sorts)) {
+      @let active = sorts.includes(activeSort);
+      <button
+        type="button"
+        class="sort-heading"
+        [class.active]="active"
+        [class.ascending]="active && activeSort === ascending"
+        [class.descending]="active && activeSort !== ascending"
+        (click)="sortBy(sorts)">
+        {{ label }}<span class="sort-icon" aria-hidden="true"></span>
+      </button>
+    } @else {
+      {{ label }}
+    }
+  </ng-template>
 
   @if (data) {
     @for (
@@ -109,7 +139,78 @@
           />
         </div>
 
-        @if (showLabels && viewType === 'market') {
+        @if (isTable && viewType === 'market') {
+          <!-- The item's number (and the other market it's at), then each column; "—" for none -->
+          <span class="cell item-cell">
+            <span>#{{ marketItem.groupNumber ?? marketItem.tokenId }}</span>
+            @let tableVenue = marketItem.listing ? null : (
+              marketItem.externalListing?.venue
+              ?? (marketType === 'owned' ? (marketItem.escrowVenue ?? marketItem.wrap?.venue) : null)
+            );
+            @if (tableVenue) {
+              <app-venue-logo [venue]="tableVenue" />
+            }
+          </span>
+
+          @for (column of tableColumns; track column.key) {
+            <span class="cell number">
+              @switch (column.key) {
+                @case ('offered') {
+                  @let listing = marketItem.listing ?? marketItem.externalListing;
+                  @let auction = marketItem.auction;
+                  @if (!marketItem.listing && (marketItem.externalListing?.bundleSize ?? 1) > 1) {
+                    <!-- Listed with other items in one vault: the price is for all of them -->
+                    <span class="value">Bundle</span>
+                    <span class="sub">{{ eth(listing?.minValue) }}</span>
+                  } @else if (listing && eth(listing.minValue)) {
+                    <span class="value">{{ eth(listing.minValue) }}</span>
+                    <span class="sub">{{ usdOf(listing.minValue) }}</span>
+                  } @else if (auction) {
+                    <!-- Before the first bid, the reserve (if any) is what it will take -->
+                    @let showReserve = auction.amount === '0' && !!auction.reservePrice && auction.reservePrice !== '0';
+                    @let price = showReserve ? auction.reservePrice : auction.amount;
+                    @if (eth(price)) {
+                      <span class="value">{{ eth(price) }}</span>
+                      <span class="sub">@if (showReserve) {Reserve · }{{ usdOf(price) }}</span>
+                    } @else {
+                      <span class="value muted">—</span>
+                    }
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+                @case ('rank') {
+                  @let rankData = marketItem | rank;
+                  @if (rankData.value || rankData.value === 0) {
+                    <span class="rank-wrapper" [style.background-color]="rankData.color">
+                      <span class="rank">{{ rankData.value }}</span>
+                    </span>
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+                @case ('floor') {
+                  <span class="value" [class.muted]="!eth(floorOf(marketItem))">{{ eth(floorOf(marketItem)) ?? '—' }}</span>
+                }
+                @case ('cost') {
+                  @if (eth(marketItem.cost)) {
+                    <span class="value">{{ eth(marketItem.cost) }}</span>
+                    <span class="sub">{{ usdOf(marketItem.cost) }}</span>
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+                @case ('received') {
+                  @if (marketItem.receivedAt) {
+                    <span class="value" [title]="marketItem.receivedAt | date : 'medium'">{{ marketItem.receivedAt | timeago : true }}</span>
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+              }
+            </span>
+          }
+        } @else if (showLabels && viewType === 'market') {
 
           @if (activeSort === 'rank-high' || activeSort === 'rank-low') {
             @if (marketItem | rank; as rankData) {

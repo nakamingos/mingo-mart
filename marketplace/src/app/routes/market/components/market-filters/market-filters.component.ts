@@ -20,6 +20,8 @@ import { GlobalState, TraitFilter } from '@/models/global-state';
 
 import * as appStateActions from '@/state/app/app-state.actions';
 import { setActiveTraitFilters } from '@/state/market/market-state.actions';
+import { MarketSortService } from '@/services/market-sort.service';
+import { SORT_PARAM } from '@/constants/sorts';
 import { selectActiveTraitFilters } from '@/state/market/market-state.selectors';
 
 @Component({
@@ -77,6 +79,7 @@ export class MarketFiltersComponent implements OnDestroy {
     public attributesSvc: AttributesService,
     private location: Location,
     private router: Router,
+    private marketSortSvc: MarketSortService,
     private route: ActivatedRoute,
     private actions$: Actions,
   ) {
@@ -203,7 +206,9 @@ export class MarketFiltersComponent implements OnDestroy {
 
   selectFilter($event: any): void {
     const filters = { ...this.activeTraitFilters };
-    let urlParams = new HttpParams();
+    // The page's sort stays in the URL with them
+    const sortParam = this.marketSortSvc.currentParam();
+    let urlParams = sortParam ? new HttpParams().set(SORT_PARAM, sortParam) : new HttpParams();
     Object.keys(filters).forEach((key) => {
       const value = filters[key];
 
@@ -385,7 +390,11 @@ export class MarketFiltersComponent implements OnDestroy {
 
   clearFilters() {
     const activeParams = this.route.snapshot.queryParams;
-    const newParams = activeParams.address ? { address: activeParams.address } : {};
+    const sortParam = this.marketSortSvc.currentParam();
+    const newParams = {
+      ...(activeParams.address ? { address: activeParams.address } : {}),
+      ...(sortParam ? { [SORT_PARAM]: sortParam } : {}),
+    };
 
     // Reset range filters
     Object.keys(this.rangeFilters).forEach(key => {

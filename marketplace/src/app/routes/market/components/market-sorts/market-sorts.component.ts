@@ -11,7 +11,7 @@ import { SortOption } from '@/models/sorts.model';;
 import { GlobalState } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
 import { marketSorts, sortLabels } from '@/constants/sorts';
-import { setActiveSort } from '@/state/market/market-state.actions';
+import { MarketSortService } from '@/services/market-sort.service';
 
 @Component({
   standalone: true,
@@ -44,6 +44,7 @@ export class MarketSortsComponent {
 
   constructor(
     private store: Store<GlobalState>,
+    private marketSortSvc: MarketSortService,
   ) {
     effect(() => {
       const marketType = this.marketType();
@@ -64,6 +65,6 @@ export class MarketSortsComponent {
    * @param $event - The sort option selected by the user
    */
   setSort($event: SortOption): void {
-    this.store.dispatch(setActiveSort({ activeSort: $event }));
+    this.marketSortSvc.setSort($event);
   }
 }

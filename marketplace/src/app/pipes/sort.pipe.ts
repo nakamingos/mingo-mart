@@ -18,13 +18,15 @@ export class SortPipe implements PipeTransform {
    */
   transform(
     value: MarketItem[] | null,
-    ...args: [SortOption, MarketType]
+    ...args: [SortOption, MarketType, Map<string, bigint>?]
   ): MarketItem[] | null {
     if (!value?.length) return null;
     if (!args) return value;
 
     const sort = args[0];
     const marketType = args[1];
+    // Collections' floors from the page's listings, for items that don't bring their own
+    const floors = args[2];
 
     if (marketType === 'all') return value;
 
@@ -118,7 +120,7 @@ export class SortPipe implements PipeTransform {
       const isLowToHigh = sort === SortOption.FLOOR_LOW;
       // By collection: collections without a floor last, a tie by name, then by token ID
       sorted = sorted.sort((a, b) =>
-        this.floorComparison(a, b, isLowToHigh) || a.slug.localeCompare(b.slug) || this.numberComparison(a, b)
+        this.floorComparison(a, b, isLowToHigh, floors) || a.slug.localeCompare(b.slug) || this.numberComparison(a, b)
       );
     }
 
@@ -178,10 +180,10 @@ export class SortPipe implements PipeTransform {
     return isLowToHigh ? aValue - bValue : bValue - aValue;
   };
 
-  /** The wallet page: compare two items by their collections' floors; no floor goes last */
-  private floorComparison = (a: MarketItem, b: MarketItem, isLowToHigh: boolean) => {
-    const aFloor = Number(a.collectionFloor || '0');
-    const bFloor = Number(b.collectionFloor || '0');
+  /** Compare two items by their collections' floors; no floor goes last */
+  private floorComparison = (a: MarketItem, b: MarketItem, isLowToHigh: boolean, floors?: Map<string, bigint>) => {
+    const aFloor = Number(a.collectionFloor || floors?.get(a.slug) || 0);
+    const bFloor = Number(b.collectionFloor || floors?.get(b.slug) || 0);
     if (!aFloor && !bFloor) return 0;
     if (!aFloor) return 1;
     if (!bFloor) return -1;

@@ -38,7 +38,8 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as marketStateSelectors from '@/state/market/market-state.selectors';
 import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
-import { groupNumberLabel, walletSorts } from '@/constants/sorts';
+import { groupNumberLabel, marketSorts, walletSorts } from '@/constants/sorts';
+import { MarketSortService } from '@/services/market-sort.service';
 
 import { environment } from '@environments/environment';
 
@@ -93,6 +94,7 @@ export class MarketComponent {
    */
   isWalletPage = this.route.snapshot.data['walletPage'] === true;
   walletSorts = walletSorts;
+  marketSorts = marketSorts;
   groupNumberLabel = groupNumberLabel;
 
   filtersVisible: boolean = false;
@@ -207,6 +209,7 @@ export class MarketComponent {
     private fb: FormBuilder,
     private route: ActivatedRoute,
     public gridDisplay: GridDisplayService,
+    public marketSortSvc: MarketSortService,
   ) {}
 
   /**
@@ -730,6 +733,20 @@ export class MarketComponent {
    * @param $event - The selection change event
    */
   selectedChange($event: any): void {
+    // Tables always show the checkboxes: picking one opens the Select menu, and clearing them all
+    // closes it again
+    if (this.gridDisplay.isTable()) {
+      const count = Object.keys($event ?? this.selected).length;
+      if (count && !this.selectMultipleActive) {
+        this.selectMultipleActive = true;
+        this.filtersVisible = false;
+      } else if (!count && this.selectMultipleActive) {
+        this.selectMultipleActive = false;
+        this.selectAll = false;
+        this.deselected = [];
+      }
+    }
+
     this.selectedValue = Object.values(this.selected).reduce(
       (acc: number, item: MarketItem) => acc += Number((item.listing ?? item.externalListing)?.minValue || '0'),
     0).toString();

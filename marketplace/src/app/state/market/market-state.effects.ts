@@ -21,7 +21,7 @@ import { Web3Service } from '@/services/web3.service';
 import { MarketState, MarketType } from '@/models/market.state';
 
 import { MarketItem, Event } from '@/models/db';
-import { defaultSort, marketSorts, walletDefaultSort } from '@/constants/sorts';
+import { SORT_PARAM, defaultSort, defaultSortFor, marketSorts, sortsFor, walletDefaultSort } from '@/constants/sorts';
 import { SortOption } from '@/models/sorts.model';
 import { Collection } from '@/models/data.state';
 
@@ -84,8 +84,13 @@ export class MarketStateEffects {
         actions.push(marketStateActions.setMarketSlug({ marketSlug: null, loadMarketData: false }));
       }
 
-      actions.push(marketStateActions.setActiveTraitFilters({ traitFilters: queryParams }));
-      actions.push(marketStateActions.setActiveSort({ activeSort: isWalletPage ? walletDefaultSort : defaultSort[marketType] }));
+      // ?sort= is the page's sort (when it's one the page offers), not an attribute filter
+      const { [SORT_PARAM]: sortParam, ...traitFilters } = queryParams ?? {};
+      const activeSort = sortsFor(isWalletPage, marketType).includes(sortParam)
+        ? sortParam as SortOption
+        : defaultSortFor(isWalletPage, marketType);
+      actions.push(marketStateActions.setActiveTraitFilters({ traitFilters }));
+      actions.push(marketStateActions.setActiveSort({ activeSort }));
       return actions;
     })
   ));

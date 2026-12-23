@@ -12,6 +12,8 @@ export const marketSorts: MarketSorts = {
     SortOption.RANK_HIGH,
     SortOption.RECENTLY_LISTED,
     SortOption.ID,
+    SortOption.FLOOR_HIGH,
+    SortOption.FLOOR_LOW,
     SortOption.LAST_SALE_HIGH,
     SortOption.LAST_SALE_LOW,
     SortOption.RECENTLY_TRANSFERRED,
@@ -28,6 +30,8 @@ export const marketSorts: MarketSorts = {
     SortOption.ID,
     SortOption.RECENTLY_RECEIVED,
     SortOption.OLDEST_RECEIVED,
+    SortOption.FLOOR_HIGH,
+    SortOption.FLOOR_LOW,
     SortOption.COST_HIGH,
     SortOption.COST_LOW,
     SortOption.RECENTLY_CREATED,
@@ -60,6 +64,8 @@ export const marketSorts: MarketSorts = {
     SortOption.RANK_LOW,
     SortOption.RANK_HIGH,
     SortOption.ID,
+    SortOption.FLOOR_HIGH,
+    SortOption.FLOOR_LOW,
     SortOption.LAST_SALE_HIGH,
     SortOption.LAST_SALE_LOW,
     SortOption.RECENTLY_TRANSFERRED,
@@ -111,6 +117,19 @@ export const walletSorts: SortOption[] = [
 ];
 
 export const walletDefaultSort = SortOption.RECENTLY_RECEIVED;
+
+/** The query parameter a grid page keeps its sort in (?sort=floor-high), unless it's the default */
+export const SORT_PARAM = 'sort';
+
+/** The sorts a grid page offers: the wallet page's, or its market type's */
+export function sortsFor(isWalletPage: boolean, marketType: MarketType): SortOption[] {
+  return isWalletPage ? walletSorts : (marketSorts[marketType] ?? []);
+}
+
+/** A grid page's sort when the URL doesn't name one */
+export function defaultSortFor(isWalletPage: boolean, marketType: MarketType): SortOption {
+  return isWalletPage ? walletDefaultSort : defaultSort[marketType];
+}
 
 export const defaultSort: Record<MarketType, SortOption> = {
   listings: SortOption.PRICE_LOW,

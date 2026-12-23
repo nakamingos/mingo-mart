@@ -1,6 +1,8 @@
 @if ((walletAddress$ | async); as address) {
-  @if (item(); as item) {
-    @if (item.isSupported && !disabled()) {
+  <!-- Held as it was through a transaction and its cooldown (shown): the indexers can disagree
+       for a moment then (no consensus, disabled), which mustn't take the buttons away -->
+  @if (shown(); as item) {
+    @if (item.isSupported && (!disabled() || isHeld())) {
 
       <!-- In escrow (ours or another market's) for this wallet, or wrapped in an Emblem vault it
            holds: what it could do once it's back in the wallet shows greyed out, saying how -->
@@ -459,6 +461,7 @@
 <ng-template #cooldown let-item>
   @if ((isCooling$ | async) && !item.nft) {
     <div class="cooldown-wrapper">
+      <!-- The market's: no moving a deposit out for 5 blocks from the one it was made in -->
       <p>{{ web3Svc.minCooldown }} Block cooldown</p>
       <img src="/loader-mingo.gif" width="40" height="40" alt="">
     </div>

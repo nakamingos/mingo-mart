@@ -1,11 +1,11 @@
-import { Component, ElementRef, input, QueryList, signal, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, effect, ElementRef, input, linkedSignal, QueryList, signal, untracked, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 import { Store } from '@ngrx/store';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, combineLatest, concat, distinctUntilChanged, filter, firstValueFrom, from, map, of, shareReplay, switchMap, timer } from 'rxjs';
 import { signTypedData } from '@wagmi/core';
 
@@ -129,6 +129,26 @@ export class ItemActionsComponent {
     )),
   );
 
+  /** This item's cooldown is on (after its transaction confirmed, until the market allows the next) */
+  cooling = toSignal(this.isCooling$, { initialValue: false });
+  private pending = toSignal(this.pendingTx$);
+
+  /**
+   * The item as the actions show it: with a form open (escrow, sell, transfer…), held as it was
+   * from the wallet prompt to the end of the cooldown. The indexer has the transaction within
+   * seconds, and the buttons and the open form (with the cooldown over it) would otherwise change
+   * under it straight away. Without one (withdraw, delist, buy), the buttons update at once.
+   */
+  private held = computed(() => (!!this.pending() || this.cooling()) && Object.values(this.actionsState()).some(Boolean));
+  shown = linkedSignal<{ item: MarketItem; held: boolean }, MarketItem>({
+    source: () => ({ item: this.item(), held: this.held() }),
+    computation: ({ item, held }, previous) =>
+      held && previous && previous.value.hashId === item.hashId ? previous.value : item,
+  });
+
+  /** The actions show the item as it was, not as it is now (a hold is on and it has changed) */
+  isHeld = computed(() => this.shown() !== this.item());
+
   /** Asks the auction house again, e.g. once a send to auction the wallet wrapped has landed */
   private recheckLeftoverAuction$ = new BehaviorSubject<void>(undefined);
 
@@ -199,7 +219,17 @@ export class ItemActionsComponent {
     public web3Svc: Web3Service,
     private utilSvc: UtilService,
     public dataSvc: DataService,
-  ) {}
+  ) {
+    // When a cooldown ends, the forms close: the item has moved on, and a form left marked open
+    // would hold the buttons at the next transaction, or open again when its button comes back.
+    // (Not when a wallet prompt is turned down: that form stays, to try again.)
+    let wasCooling = false;
+    effect(() => {
+      const cooling = this.cooling();
+      if (wasCooling && !cooling) untracked(() => this.closeAll());
+      wasCooling = cooling;
+    });
+  }
 
   /**
    * Opens the sell form for listing an item for sale
@@ -419,7 +449,6 @@ export class ItemActionsComponent {
         hash: receipt.transactionHash,
       };
 
-      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
       this.clearAll();
     } catch (err) {
       console.log(err);
@@ -544,7 +573,6 @@ export class ItemActionsComponent {
         hash: receipt.transactionHash,
       };
 
-      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
 
@@ -611,7 +639,6 @@ export class ItemActionsComponent {
         hash: receipt.transactionHash,
       };
 
-      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
 
@@ -673,7 +700,6 @@ export class ItemActionsComponent {
         hash: receipt.transactionHash,
       };
 
-      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
       notification = {
@@ -727,7 +753,6 @@ export class ItemActionsComponent {
       };
       this.store.dispatch(upsertNotification({ notification }));
 
-      this.store.dispatch(addCooldown({ cooldown: { [hashId]: Number(receipt.blockNumber) }}));
     } catch (err) {
       console.log(err);
       notification = {

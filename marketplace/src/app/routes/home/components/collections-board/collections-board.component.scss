@@ -21,8 +21,12 @@
   border-bottom: 1px solid rgba(var(--text-color), .1);
 }
 
+// Its line level with the Live panel's beside it (the panel's 2rem padding, its tabs, the header's
+// 1rem and 2px line: 62px down); the rows gave up a pixel each for it. Its labels level with
+// the panel's tabs (the 1rem and 2px under them, less what's under the labels).
 .head {
-  height: 4.9rem;
+  height: 6.2rem;
+  padding-top: .9rem;
 
   span {
     font-family: var(--secondary-font-stack);
@@ -35,7 +39,7 @@
 
 // On hover, the collection's name turns lime (pink in the light theme) and its faded sales brighten
 .row {
-  height: 5.8rem;
+  height: 5.7rem;
   color: rgba(var(--text-color), 1);
   text-decoration: none;
 

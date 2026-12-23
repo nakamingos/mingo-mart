@@ -20,6 +20,11 @@
  * it skips the attribute/collection writes and existence checks, and accepts several
  * metadata files at once (comma-separated --metadata, or --all-metadata for ./metadata/*.json)
  * so shared log queries and block replays happen once.
+ *
+ * --transfer-feed (with --catch-up and --from-block): instead of asking the Ethscriptions API about
+ * every item (one request each: hours for every collection, and the API throttles it), reads its
+ * transfers feed, newest first, back to --from-block, and keeps the collections' items. A few pages
+ * for a few days. New inscriptions show there as their first transfer.
  */
 
 import * as fs from 'fs';
@@ -90,12 +95,15 @@ const SUPPORTED_MARKET_EVENTS = new Set([
   'HashOffered',
 ]);
 
-// EtherPhunks lists, delists and sells on-chain; ESIP-2 transfers (escrow withdrawals, sale
-// transfers) are included as a backup to the Ethscriptions API transfer history.
+// EtherPhunks lists, delists and sells on-chain (since its V2_2 upgrade, listing and delisting
+// with the ...ByOwner events); ESIP-2 transfers (escrow withdrawals, sale transfers) are included
+// as a backup to the Ethscriptions API transfer history.
 const SUPPORTED_ETHERPHUNKS_MARKET_EVENTS = new Set([
   'PhunkOffered',
   'PhunkBought',
   'PhunkNoLongerForSale',
+  'PhunkOfferedByOwner',
+  'PhunkNoLongerForSaleByOwner',
   'ethscriptions_protocol_TransferEthscriptionForPreviousOwner',
 ]);
 
@@ -202,6 +210,7 @@ interface HybridBackfillOptions {
   strict: boolean;
   force: boolean;
   catchUp: boolean;
+  transferFeed: boolean;
   apiCache?: string;
   stopAfterSales: number;
   fromBlock?: number;
@@ -252,6 +261,7 @@ function parseArgs(): HybridBackfillOptions {
     strict: true,
     force: false,
     catchUp: false,
+    transferFeed: false,
     stopAfterSales: 0,
     logChunkSize: DEFAULT_LOG_CHUNK_SIZE,
     reindexDelayMs: DEFAULT_REINDEX_DELAY_MS,
@@ -314,6 +324,8 @@ function parseArgs(): HybridBackfillOptions {
     } else if (arg === '--catch-up') {
       options.catchUp = true;
       options.force = true;
+    } else if (arg === '--transfer-feed') {
+      options.transferFeed = true;
     } else if (arg === '--all-metadata') {
       options.metadata = readdirSync('./metadata')
         .filter((file) => file.endsWith('.json'))
@@ -807,6 +819,53 @@ async function ensureCollection(
   console.log(`Created collection "${metadata.slug}"`);
 }
 
+/**
+ * The collections' transfers from --from-block on, from the Ethscriptions API's transfers feed
+ * (every ethscription's, newest first), in place of fetchEthscriptionData's per-item requests
+ */
+async function fetchTransfersFromFeed(
+  hashIds: Set<string>,
+  fromBlock: number,
+  apiBaseUrl: string,
+): Promise<Awaited<ReturnType<typeof fetchEthscriptionData>>> {
+  console.log(`\nReading the Ethscriptions API transfers feed back to block ${fromBlock}...`);
+  const transfers: EthscriptionTransfer[] = [];
+  let pageKey: string | undefined;
+  let pages = 0;
+  let seen = 0;
+  for (;;) {
+    const url = `${apiBaseUrl}/ethscription_transfers?max_results=100${pageKey ? `&page_key=${encodeURIComponent(pageKey)}` : ''}`;
+    let data: any;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        data = await response.json();
+        break;
+      } catch (error) {
+        if (attempt >= 5) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+      }
+    }
+    pages++;
+    const page: EthscriptionTransfer[] = data.result ?? [];
+    let reachedStart = false;
+    for (const transfer of page) {
+      if (Number(transfer.block_number) < fromBlock) {
+        reachedStart = true;
+        break;
+      }
+      seen++;
+      if (hashIds.has(transfer.ethscription_transaction_hash.toLowerCase())) transfers.push(transfer);
+    }
+    if (pages % 10 === 0) console.log(`  Feed: ${pages} pages, ${seen} transfers, back to block ${page[page.length - 1]?.block_number}`);
+    if (reachedStart || !data.pagination?.has_more || !page.length) break;
+    pageKey = data.pagination.page_key;
+  }
+  console.log(`Read ${seen} transfers in ${pages} pages: ${transfers.length} of the collections' items`);
+  return { creations: [], transfers, shaMismatches: [], missingCreations: [] };
+}
+
 async function fetchEthscriptionData(
   items: CollectionItem[],
   apiBaseUrl: string,
@@ -846,7 +905,8 @@ async function fetchEthscriptionData(
 
     while (retries < API_MAX_RETRIES && !success) {
       try {
-        const response = await fetch(`${apiBaseUrl}/ethscriptions/${ethscriptionHash}`);
+        // A request that never answers would hold up its whole batch: retried after 15s instead
+        const response = await fetch(`${apiBaseUrl}/ethscriptions/${ethscriptionHash}`, { signal: AbortSignal.timeout(15_000) });
         if (!response.ok) {
           if (retries < API_MAX_RETRIES - 1) {
             await new Promise((resolve) => setTimeout(resolve, 1000 * (retries + 1)));
@@ -1795,7 +1855,17 @@ async function main() {
 
     // The Ethscriptions API pass is slow for many items; --api-cache saves/reuses its results.
     let apiData: Awaited<ReturnType<typeof fetchEthscriptionData>>;
-    if (options.apiCache && existsSync(options.apiCache)) {
+    if (options.transferFeed) {
+      if (!options.catchUp || options.fromBlock === undefined) {
+        console.error('Error: --transfer-feed needs --catch-up and --from-block');
+        process.exit(1);
+      }
+      apiData = await fetchTransfersFromFeed(
+        new Set(itemsToProcess.map((item) => item.id.toLowerCase())),
+        options.fromBlock,
+        options.apiBaseUrl,
+      );
+    } else if (options.apiCache && existsSync(options.apiCache)) {
       apiData = JSON.parse(readFileSync(options.apiCache, 'utf8'));
       console.log(`Loaded Ethscriptions API data from cache ${options.apiCache} (${apiData.creations.length} creations, ${apiData.transfers.length} transfers)`);
     } else {
@@ -1865,7 +1935,7 @@ async function main() {
       ...transfers.map((tx) => Number(tx.block_number)),
     ];
 
-    if (!apiBlockNumbers.length) {
+    if (!apiBlockNumbers.length && options.fromBlock === undefined) {
       console.error('Could not determine a collection block range from the Ethscriptions API data');
       process.exit(1);
     }

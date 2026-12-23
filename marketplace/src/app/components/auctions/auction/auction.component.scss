@@ -47,7 +47,9 @@
   padding-bottom: 1rem;
   margin-bottom: .5rem;
 
-  .left {
+  // Its own two columns only: the prev button's arrow is an .arrow-icon.left, which this would
+  // otherwise make a 100%-wide flex box (no width at all in its button)
+  > .left {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -56,7 +58,7 @@
     width: 100%;
   }
 
-  .right {
+  > .right {
     display: flex;
     align-items: center;
     justify-content: flex-end;

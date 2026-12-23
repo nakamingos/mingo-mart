@@ -9,7 +9,8 @@
 .narrow {
   display: flex;
   align-items: center;
-  gap: var(--button-gap);
+  // 4px; stacked on Select (your wallet page on phones) two of them and the gap are Select's width
+  gap: var(--view-buttons-gap, .4rem);
 }
 
 .narrow {

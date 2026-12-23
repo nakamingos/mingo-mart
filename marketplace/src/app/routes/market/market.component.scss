@@ -196,7 +196,7 @@
 
       button {
         position: relative;
-        margin: 0;
+        margin-left: .5rem;
         font-size: 1.4rem;
         background-color: rgba(var(--button-background), 1);
         color: rgba(var(--button-color), 1);
@@ -237,7 +237,6 @@
       .actions-group {
         display: flex;
         align-items: center;
-        gap: var(--button-gap);
       }
 
       &.disabled {
@@ -251,7 +250,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--button-gap);
+    gap: 1rem;
 
     button {
       margin: 0;
@@ -352,6 +351,8 @@
         grid-area: view;
         justify-self: end;
         margin: 0;
+        // Right above Select: its two buttons and their gap make Select's width
+        --view-buttons-gap: var(--button-gap);
       }
 
       .select-buttons {
@@ -406,6 +407,16 @@
 
         .actions-group {
           width: 100%;
+
+          // Your own items' actions (List, Transfer, Escrow, Withdraw): the same gap as the view
+          // buttons above Select
+          &:not(.buy-side) {
+            gap: var(--button-gap);
+
+            button {
+              margin: 0;
+            }
+          }
 
           &.buy-side {
             display: flex;

@@ -18,7 +18,8 @@ $mobile: 800px;
   --pixel-font-line-height: calc(1.15 * 4 / 3);
   --pixel-font-heading-line-height: calc(4 / 3);
 
-  // Between buttons side by side: two 3.6rem view buttons and this make a Select button's width
+  // Between the two view buttons when they sit right above Select (your wallet page on phones):
+  // the two 3.6rem buttons and this make Select's width
   --button-gap: .48rem;
 
   --header-height: 8rem;

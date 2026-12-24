@@ -46,6 +46,12 @@ main {
 
   @include trans($duration: .3s);
 
+  // Phones: its own layer from the start. It only overlaps the sticky banner once the page scrolls,
+  // and some phone browsers (Phantom's) then drew the banner over its background and text.
+  @media (hover: none) {
+    will-change: transform;
+  }
+
   &.minting {
     transform: translateY(-15rem);
   }

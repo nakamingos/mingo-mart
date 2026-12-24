@@ -70,8 +70,9 @@
             z-index: 2;
 
             border: none;
-            // Black in both themes (dark tables: green, below); pink when checked
-            box-shadow: 0 0 0 .3rem rgba(var(--black), 1);
+            // True black in both themes, darker than --black, which vanishes on dark items (dark tables:
+            // green, below); pink when checked
+            box-shadow: 0 0 0 .3rem #000000;
             background-color: rgba(var(--background), .3);
 
             width: 1.4rem;

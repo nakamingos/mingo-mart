@@ -225,8 +225,9 @@ export class MarketComponent {
   ) {}
 
   /**
-   * Call before opening or closing the Select menu: the grid stays where it is on the screen, and
-   * what's above it moves instead (the page scrolls by however much that changed)
+   * Call before a pick opens or closes the Select menu: the grid stays where it is on the screen, and
+   * what's above it moves instead (the page scrolls by however much that changed). Not for the Select
+   * button itself: that stays under the cursor, and the grid moves.
    */
   private holdGrid(): void {
     const gridTop = () => this.el.nativeElement.querySelector('.grid-area-wrapper')?.getBoundingClientRect().top;
@@ -889,7 +890,6 @@ export class MarketComponent {
    * Clears any existing selections when disabling multiple selection
    */
   setSelectActive() {
-    this.holdGrid();
     this.selectMultipleActive = !this.selectMultipleActive;
     this.selectOpenedByPick = false;
     this.selectAll = false;

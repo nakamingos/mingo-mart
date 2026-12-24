@@ -190,7 +190,8 @@
                   }
                 }
                 @case ('floor') {
-                  <span class="value" [class.muted]="!eth(floorOf(marketItem))">{{ eth(floorOf(marketItem)) ?? '—' }}</span>
+                  @let floor = eth(floorOf(marketItem));
+                  <span class="value" [class.muted]="!floor">{{ floor ?? '—' }}</span>
                 }
                 @case ('cost') {
                   @if (eth(marketItem.cost)) {

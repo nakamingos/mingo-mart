@@ -181,7 +181,7 @@ export class MarketComponent {
   marketType$ = this.store.select(marketStateSelectors.selectMarketType)
   activeMarketRouteData$ = this.store.select(marketStateSelectors.selectActiveMarketRouteData).pipe(
     tap(() => {
-      this.clearSelectedAndClose();
+      this.clearSelectedAndClose(false);
     })
   );
 
@@ -221,7 +221,27 @@ export class MarketComponent {
     private route: ActivatedRoute,
     public gridDisplay: GridDisplayService,
     public marketSortSvc: MarketSortService,
+    private el: ElementRef<HTMLElement>,
   ) {}
+
+  /**
+   * Call before opening or closing the Select menu: the grid stays where it is on the screen, and
+   * what's above it moves instead (the page scrolls by however much that changed)
+   */
+  private holdGrid(): void {
+    const gridTop = () => this.el.nativeElement.querySelector('.grid-area-wrapper')?.getBoundingClientRect().top;
+    const before = gridTop();
+    if (before === undefined) return;
+    // The browser's own version of this holds whatever is at the top of the screen instead
+    const root = document.documentElement;
+    root.style.setProperty('overflow-anchor', 'none');
+    // The change is on the page by then, and not painted yet
+    requestAnimationFrame(() => {
+      const after = gridTop();
+      if (after !== undefined) window.scrollBy({ top: after - before, behavior: 'instant' });
+      requestAnimationFrame(() => root.style.removeProperty('overflow-anchor'));
+    });
+  }
 
   /**
    * Executes a batch action on selected items
@@ -822,10 +842,12 @@ export class MarketComponent {
     if (this.gridDisplay.isTable() || this.canHover) {
       const count = Object.keys($event ?? this.selected).length;
       if (count && !this.selectMultipleActive) {
+        this.holdGrid();
         this.selectMultipleActive = true;
         this.selectOpenedByPick = true;
         this.filtersVisible = false;
       } else if (!count && this.selectMultipleActive) {
+        this.holdGrid();
         this.selectMultipleActive = false;
         this.selectAll = false;
         this.deselected = [];
@@ -867,6 +889,7 @@ export class MarketComponent {
    * Clears any existing selections when disabling multiple selection
    */
   setSelectActive() {
+    this.holdGrid();
     this.selectMultipleActive = !this.selectMultipleActive;
     this.selectOpenedByPick = false;
     this.selectAll = false;
@@ -880,8 +903,10 @@ export class MarketComponent {
   /**
    * Clears all selected items and closes the selection mode
    * Resets the actions state to default values
+   * @param holdGrid - Off when the page itself is changing
    */
-  clearSelectedAndClose() {
+  clearSelectedAndClose(holdGrid = true) {
+    if (holdGrid && this.selectMultipleActive) this.holdGrid();
     this.selectMultipleActive = false;
     this.selectAll = false;
     this.selected = {};

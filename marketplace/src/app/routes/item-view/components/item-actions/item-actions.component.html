@@ -139,8 +139,8 @@
         </button>
       }
 
-      <!-- Transfer -->
-      @if ((item.owner | lowercase) === (address | lowercase)) {
+      <!-- Transfer: the item, or (wrapped) its wrapper token, which takes it along -->
+      @if ((item.owner | lowercase) === (address | lowercase) || isWrapHolder) {
         <button class="transfer" [class.active]="actionsState().transfer" (click)="transferAction()">
           <span>Transfer</span>
           <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'transferHash' }" />
@@ -383,7 +383,12 @@
     <ng-container *ngTemplateOutlet="cooldown; context:{ $implicit: item }" />
 
     <div class="form-group">
-      <label i18n for="transfer-address">Transfer to address</label>
+      <!-- A wrapped bundle: its wrapper token holds them all, so they all go -->
+      @if ((item.wrap?.bundleSize ?? 1) > 1) {
+        <label for="transfer-address">Transfer bundle ({{ item.wrap.bundleSize }} items) to address</label>
+      } @else {
+        <label i18n for="transfer-address">Transfer to address</label>
+      }
       <input #transferAddressInput type="text" id="transfer-address" [formControl]="transferAddress"
         placeholder="0x or .ens" role="presentation" autocomplete="off" />
     </div>

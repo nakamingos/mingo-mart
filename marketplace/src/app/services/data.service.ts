@@ -313,11 +313,21 @@ export class DataService {
       || row?.prevOwner?.toLowerCase() === address
       || shown.has(row?.hashId?.toLowerCase());
 
+    // This wallet's own transaction on one of them completing: re-fetch while the indexer catches
+    // up (a wrapper's transfer changes no ethscription row, so the realtime changes miss it)
+    const ownTransaction$ = this.actions$.pipe(
+      ofType(upsertNotification),
+      filter(({ notification }) => notification.type === 'complete'
+        && [notification.hashId, ...(notification.hashIds ?? [])].some((hashId) => !!hashId && shown.has(hashId.toLowerCase()))),
+      switchMap(() => timer(2000, 4000).pipe(take(3))),
+    );
+
     return merge(
       fetchAndRemember$,
-      merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug))).pipe(
-        filter(concerns),
-        debounceTime(3000),
+      merge(
+        merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug))).pipe(filter(concerns), debounceTime(3000)),
+        ownTransaction$,
+      ).pipe(
         switchMap(() => fetchAndRemember$),
       ),
     );
@@ -1316,6 +1326,7 @@ export class DataService {
             prev?.hashId === curr?.hashId &&
             prev?.consensus === curr?.consensus &&
             prev?.owner === curr?.owner &&
+            prev?.wrap?.owner === curr?.wrap?.owner &&
             prev?.listing?.minValue === curr?.listing?.minValue
           )
         );

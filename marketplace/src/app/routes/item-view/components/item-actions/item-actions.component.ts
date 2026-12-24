@@ -7,7 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngrx/store';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, catchError, combineLatest, concat, distinctUntilChanged, filter, firstValueFrom, from, map, of, shareReplay, switchMap, timer } from 'rxjs';
-import { signTypedData } from '@wagmi/core';
+import { getAccount, signTypedData } from '@wagmi/core';
 
 import { MarketItem } from '@/models/db';
 import { GlobalState, Notification } from '@/models/global-state';
@@ -23,7 +23,7 @@ import { addCooldown } from '@/state/app/app-state.actions';
 import { selectNotifications } from '@/state/notification/notification.selectors';
 import { setCreateConversationWithAddress } from '@/state/chat/chat.actions';
 
-import { getEmblemUnwrapUrl, getEventVenueLabel, getOpenSeaItemUrl } from '@/constants/event-venues';
+import { getEmblemUnwrapUrl, getEventVenueLabel, getOpenSeaItemUrl, wrapperToTransfer } from '@/constants/event-venues';
 import { ExternalEscrowVenue, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 
 import { environment } from '@environments/environment';
@@ -683,9 +683,15 @@ export class ItemActionsComponent {
       this.closeTransfer();
       this.store.dispatch(upsertNotification({ notification }));
 
-      await this.checkConsenus(item);
-
-      const hash = await this.web3Svc.transferHash(hashId, toAddress);
+      // Wrapped, and this wallet holds the wrapper: the wrapper token goes, and the item with it
+      const wrapper = wrapperToTransfer(item.wrap, getAccount(this.web3Svc.config).address);
+      let hash: string | undefined;
+      if (wrapper) {
+        hash = await this.web3Svc.transferWrapper(wrapper.contract, wrapper.tokenId, toAddress);
+      } else {
+        await this.checkConsenus(item);
+        hash = await this.web3Svc.transferHash(hashId, toAddress);
+      }
       notification = {
         ...notification,
         type: 'pending',

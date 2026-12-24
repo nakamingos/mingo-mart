@@ -33,6 +33,19 @@ const eventVenueLogos: Partial<Record<EventVenue, string>> = {
 /** Emblem's ethscriptions wrapper (an ERC-721): OpenSea's "ethscriptions" collection */
 export const EMBLEM_VAULT_WRAPPER_ADDRESS = '0x8c3c0274c33f263f0a55d129cfc8eaa3667a9e8b';
 
+/**
+ * A wrapped item's wrapper token, when `wallet` holds it: what transferring the item transfers (the
+ * wrapper, and every item in it). Null when it isn't wrapped, or the wallet isn't its holder.
+ */
+export function wrapperToTransfer(
+  wrap: { venue: EventVenue; owner: string | null; tokenId?: string; contract?: string } | null | undefined,
+  wallet: string | null | undefined,
+): { contract: string; tokenId: string } | null {
+  if (!wrap?.tokenId || !wrap.owner || !wallet || wrap.owner.toLowerCase() !== wallet.toLowerCase()) return null;
+  const contract = wrap.contract ?? (wrap.venue === 'emblem-vault' ? EMBLEM_VAULT_WRAPPER_ADDRESS : null);
+  return contract ? { contract, tokenId: wrap.tokenId } : null;
+}
+
 /** Where the holder of an Emblem vault (wrapper token) can unwrap it, on Emblem's site */
 export function getEmblemUnwrapUrl(wrapperTokenId: string): string {
   return `https://emblemvault.ai/wrap/lookup?vault=${wrapperTokenId}`;

@@ -12,7 +12,7 @@ import { localhost, mainnet, sepolia } from 'viem/chains';
 import type { Chain, Transport } from 'viem';
 
 import { getBlockNumber, getCode, getEnsAddress, getEnsAvatar, getEnsName, getTransaction, getTransactionReceipt, multicall, readContract, simulateContract, watchBlockNumber, watchContractEvent } from 'viem/actions';
-import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEventReturnType, bytesToHex, decodeFunctionData, formatEther, isAddress, keccak256, numberToBytes, parseEther, stringToBytes, toHex, zeroAddress, http } from 'viem';
+import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEventReturnType, bytesToHex, decodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, numberToBytes, parseEther, stringToBytes, toHex, zeroAddress, http } from 'viem';
 
 import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData, createConfig, connect, Connector, watchConnectors, injected } from '@wagmi/core';
 
@@ -1079,6 +1079,37 @@ export class Web3Service {
     }
     await this.ensureSentDirectly(hash, toAddress);
     return hash;
+  }
+
+  /**
+   * Transfers a wrapped item's wrapper token (e.g. an Emblem vault): every item in it goes with it.
+   * safeTransferFrom, so it won't go to a contract that can't hold it. A plain NFT transfer, so
+   * smart-account wallets are fine here.
+   * @param contract The wrapper token's contract
+   * @param tokenId The wrapper token
+   * @param toAddress The recipient address
+   * @returns Promise resolving to the transaction hash if successful
+   */
+  async transferWrapper(contract: string, tokenId: string, toAddress: string): Promise<string | undefined> {
+    if (!contract || !tokenId) throw new Error('No wrapper');
+    if (!toAddress) throw new Error('No address provided');
+
+    await this.switchNetwork();
+
+    const chainId = getChainId(this.config);
+    const walletClient = await getWalletClient(this.config, { chainId });
+    const publicClient = getPublicClient(this.config, { chainId });
+    if (!publicClient) throw new Error('No public client');
+
+    const account = walletClient?.account?.address as `0x${string}`;
+    const { request } = await publicClient.simulateContract({
+      address: contract as `0x${string}`,
+      abi: erc721Abi,
+      functionName: 'safeTransferFrom',
+      args: [account, toAddress as `0x${string}`, BigInt(tokenId)],
+      account,
+    });
+    return await walletClient?.writeContract(request);
   }
 
   /**

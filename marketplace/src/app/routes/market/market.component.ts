@@ -1,4 +1,5 @@
 import { Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormArray, FormBuilder, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -40,6 +41,7 @@ import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 import { groupNumberLabel, marketSorts, walletSorts } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
+import { wrapperToTransfer } from '@/constants/event-venues';
 import { canHover } from '@/utils/can-hover';
 
 import { environment } from '@environments/environment';
@@ -141,6 +143,8 @@ export class MarketComponent {
   globalConfig$ = this.store.select(appStateSelectors.selectConfig);
   activeCollection$ = this.store.select(dataStateSelectors.selectActiveCollection);
   walletAddress$ = this.store.select(appStateSelectors.selectWalletAddress);
+  /** The connected wallet, as the page shows it (who holds a wrapped item's wrapper) */
+  private walletAddress = toSignal(this.walletAddress$);
 
   // ?address= on a collection's Owned page; the path on the wallet page, where it can be an ENS name
   routeParamAddress$ = combineLatest([this.route.paramMap, this.route.queryParams]).pipe(
@@ -268,14 +272,18 @@ export class MarketComponent {
     this.isTransferingBulk = true;
     this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
 
-    const { inEscrow, notInEscrow, invalid } = await this.checkSelected();
-    this.deselected = [ ...inEscrow, ...invalid ];
+    const { inEscrow, notInEscrow, invalid, wrapped } = await this.checkSelected();
+    const wallet = this.walletAddress();
+    const wrappers = wrapped.filter((item: MarketItem) => !!wrapperToTransfer(item.wrap, wallet));
+    this.deselected = [ ...inEscrow, ...invalid.filter((item: MarketItem) => !wrappers.includes(item)) ];
 
-    const formArray = this.fb.array(notInEscrow.map((item: MarketItem) => this.fb.group({
+    const formArray = this.fb.array([...notInEscrow, ...wrappers].map((item: MarketItem) => this.fb.group({
       tokenId: [item.tokenId],
       hashId: [item.hashId],
       sha: [item.sha],
       listPrice: [''],
+      // Wrapped: its wrapper token is what's sent
+      wrapper: [wrapperToTransfer(item.wrap, wallet)],
     }))) as FormArray;
 
     this.bulkActionsForm.setControl('transferItems', formArray);
@@ -362,10 +370,81 @@ export class MarketComponent {
   async submitBatchTransfer(): Promise<void> {
 
     if (!this.bulkActionsForm.value.transferItems) return;
-    const hashIds = this.bulkActionsForm.value.transferItems.map((item: any) => item.hashId);
+    const items = this.bulkActionsForm.value.transferItems as { hashId: string; wrapper: { contract: string; tokenId: string } | null }[];
+    const hashIds = items.filter((item) => !item.wrapper).map((item) => item.hashId);
+    // Each wrapper token once, with the selected items in it (a bundle's can be several)
+    const wrappers = new Map<string, { contract: string; tokenId: string; hashIds: string[] }>();
+    for (const { hashId, wrapper } of items) {
+      if (!wrapper) continue;
+      const key = `${wrapper.contract}:${wrapper.tokenId}`.toLowerCase();
+      if (!wrappers.has(key)) wrappers.set(key, { ...wrapper, hashIds: [] });
+      wrappers.get(key)!.hashIds.push(hashId);
+    }
 
-    if (!hashIds?.length) return;
+    if (!hashIds.length && !wrappers.size) return;
     if (!this.transferAddress.value) return;
+
+    this.closeSlideout();
+    let toAddress: string | null = this.transferAddress.value;
+    try {
+      toAddress = await this.web3Svc.verifyAddressOrEns(toAddress);
+    } catch {
+      toAddress = null;
+    }
+
+    let allDone = hashIds.length ? await this.transferHashesInBatch(hashIds, toAddress) : true;
+
+    // Then the wrappers, one transaction each (the contract has no batch transfer). Turning one
+    // down in the wallet stops the rest.
+    for (const wrapper of wrappers.values()) {
+      const result = await this.transferWrapper(wrapper, toAddress);
+      if (result !== 'done') allDone = false;
+      if (result === 'rejected') break;
+    }
+
+    // Kept for another try if any of it didn't go through
+    if (allDone) this.clearSelectedAndClose();
+  }
+
+  /** One wrapper token's transfer, with its own notification */
+  private async transferWrapper(
+    wrapper: { contract: string; tokenId: string; hashIds: string[] },
+    toAddress: string | null,
+  ): Promise<'done' | 'failed' | 'rejected'> {
+    const isBatch = wrapper.hashIds.length > 1;
+    let notification: Notification = {
+      id: this.utilSvc.createIdFromString('transferWrapper' + wrapper.contract + wrapper.tokenId),
+      timestamp: Date.now(),
+      type: 'wallet',
+      function: 'transferHash',
+      hashId: wrapper.hashIds[0],
+      ...(isBatch ? { hashIds: wrapper.hashIds, isBatch: true } : {}),
+    };
+    this.store.dispatch(upsertNotification({ notification }));
+
+    try {
+      if (!toAddress) throw new Error('Invalid address');
+      const hash = await this.web3Svc.transferWrapper(wrapper.contract, wrapper.tokenId, toAddress);
+      if (!hash) throw new Error('Transaction failed');
+
+      notification = { ...notification, type: 'pending', hash };
+      this.store.dispatch(upsertNotification({ notification }));
+
+      const receipt = await this.web3Svc.pollReceipt(hash);
+      notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
+      this.store.dispatch(upsertNotification({ notification }));
+      return 'done';
+    } catch (err: any) {
+      console.log(err);
+      notification = { ...notification, type: 'error', detail: err };
+      this.store.dispatch(upsertNotification({ notification }));
+      const rejected = err?.name === 'UserRejectedRequestError' || err?.cause?.name === 'UserRejectedRequestError';
+      return rejected ? 'rejected' : 'failed';
+    }
+  }
+
+  /** The ordinary items' transfer: all of them in one transaction, with one notification. True once done. */
+  private async transferHashesInBatch(hashIds: string[], toAddress: string | null): Promise<boolean> {
 
     let notification: Notification = {
       id: this.utilSvc.createIdFromString('transferHash' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
@@ -378,11 +457,8 @@ export class MarketComponent {
     };
 
     this.store.dispatch(upsertNotification({ notification }));
-    this.closeSlideout();
 
     try {
-      let toAddress: string | null = this.transferAddress.value;
-      toAddress = await this.web3Svc.verifyAddressOrEns(toAddress);
       if (!toAddress) throw new Error('Invalid address');
 
       const hash = await this.web3Svc.batchTransferHashes(hashIds, toAddress);
@@ -402,7 +478,7 @@ export class MarketComponent {
         hash: receipt.transactionHash,
       };
       this.store.dispatch(upsertNotification({ notification }));
-      this.clearSelectedAndClose();
+      return true;
     } catch (err) {
       console.log(err);
       notification = {
@@ -411,6 +487,7 @@ export class MarketComponent {
         detail: err,
       };
       this.store.dispatch(upsertNotification({ notification }));
+      return false;
     }
   }
 
@@ -770,8 +847,8 @@ export class MarketComponent {
     Object.values(this.selected).forEach((item: MarketItem) => {
       // console.log({item});
       if (item.wrap) {
-        // Wrapped: the holder has the wrapper, not the item, so nothing here can move it.
-        return;
+        // Wrapped: the holder has the wrapper token, not the item; transferring it moves the item
+        if (wrapperToTransfer(item.wrap, this.walletAddress())) this.actionsState.canTransfer = true;
       } else if (item.escrowVenue) {
         // Held by another market: withdrawing it from there is the only bulk action.
         if (getExternalEscrowByVenue(item.escrowVenue)?.canWithdraw) this.actionsState.canWithdraw = true;
@@ -849,7 +926,7 @@ export class MarketComponent {
    */
   async checkSelected(
     removeOwnedItems = false
-  ): Promise<{ notInEscrow: MarketItem[], inEscrow: MarketItem[], invalid: MarketItem[], inVenueEscrow: MarketItem[] }> {
+  ): Promise<{ notInEscrow: MarketItem[], inEscrow: MarketItem[], invalid: MarketItem[], inVenueEscrow: MarketItem[], wrapped: MarketItem[] }> {
 
     let selected = Object.values(this.selected);
     let invalid: MarketItem[] = [];
@@ -870,6 +947,12 @@ export class MarketComponent {
     invalid = [...invalid, ...consensusInvalid];
     selected = selected.filter((item: MarketItem) => item.consensus !== false);
 
+    // Wrapped (the item sits at its vault): only its wrapper token can move it, so it's in no
+    // ordinary action; Transfer sends the wrappers its holder has (see transferSelected)
+    const wrapped = selected.filter((item: MarketItem) => !!item.wrap);
+    invalid = [...invalid, ...wrapped];
+    selected = selected.filter((item: MarketItem) => !item.wrap);
+
     const inEscrow = selected.filter(
       (item: MarketItem) => item.owner.toLowerCase() === environment.marketAddress.toLowerCase()
     );
@@ -886,7 +969,7 @@ export class MarketComponent {
     );
 
     // console.log({ notInEscrow, inEscrow, invalid });
-    return { notInEscrow, inEscrow, invalid, inVenueEscrow };
+    return { notInEscrow, inEscrow, invalid, inVenueEscrow, wrapped };
   }
 
   /**

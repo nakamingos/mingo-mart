@@ -73,7 +73,7 @@
                 aria-label="Profile info"
                 appTooltip="Profile Info"
                 (click)="toggleInfo($event)">
-                <span class="icon" style="--icon: url(/buttons/info_24px.svg)"></span>
+                <span class="icon" style="--icon: url(/buttons/info_12px.svg)"></span>
               </button>
             }
             <ng-container [ngTemplateOutlet]="profileLinks" [ngTemplateOutletContext]="{ $implicit: wallet }" />
@@ -129,7 +129,7 @@
   }
   @if (p.website) {
     <a class="link" [href]="p.website" target="_blank" rel="noopener nofollow" aria-label="Website" appTooltip="Website">
-      <span class="icon" style="--icon: url(/buttons/external_24px.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/external_12px.svg)"></span>
     </a>
   }
 </ng-template>

@@ -14,7 +14,7 @@
             aria-label="Collection info"
             appTooltip="Collection Info"
             (click)="toggleInfo($event)">
-            <span class="icon" style="--icon: url(/buttons/info_24px.svg)"></span>
+            <span class="icon" style="--icon: url(/buttons/info_12px.svg)"></span>
           </button>
         }
         <ng-container [ngTemplateOutlet]="linkIcons" [ngTemplateOutletContext]="{ $implicit: current }" />
@@ -69,7 +69,7 @@
 <ng-template #linkIcons let-c>
   @if (c.website) {
     <a class="link" [href]="c.website" target="_blank" rel="noopener" aria-label="Website" appTooltip="Website">
-      <span class="icon" style="--icon: url(/buttons/external_24px.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/external_12px.svg)"></span>
     </a>
   }
   @if (xUrl(c.twitter); as x) {
@@ -79,7 +79,7 @@
   }
   @if (c.discord) {
     <a class="link" [href]="c.discord" target="_blank" rel="noopener" aria-label="Discord" appTooltip="Discord">
-      <span class="icon" style="--icon: url(/buttons/discord_logo_24px.svg)"></span>
+      <span class="icon" style="--icon: url(/buttons/discord_logo_12px.svg)"></span>
     </a>
   }
 </ng-template>

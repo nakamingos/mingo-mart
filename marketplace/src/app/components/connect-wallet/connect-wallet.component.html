@@ -10,14 +10,14 @@
 
         @if (!phone) {
           <button type="button" class="wallet" (click)="openScan()">
-            <span class="glyph" style="--icon: url('/buttons/qrcode_24px.svg')"></span>
+            <span class="glyph" style="--icon: url('/buttons/qrcode_12px.svg')"></span>
             <span class="name">WalletConnect</span>
             <ng-container [ngTemplateOutlet]="arrowIcon" />
           </button>
         } @else {
           <!-- Phones: the rest of our list and WalletConnect's, to open in their app (a computer's QR code works with any) -->
           <button type="button" class="wallet" (click)="view.set('more')">
-            <span class="glyph" style="--icon: url('/buttons/search_wallet_24px.svg')"></span>
+            <span class="glyph" style="--icon: url('/buttons/search_wallet_12px.svg')"></span>
             <span class="name">Search Wallet</span>
             <span class="count">{{ moreCount() }}</span>
             <ng-container [ngTemplateOutlet]="arrowIcon" />

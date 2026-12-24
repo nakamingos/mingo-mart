@@ -1,18 +1,18 @@
-// The site's out-link icon (/buttons/external_24px.svg), in the text's colour, at sizes where its pixels land
-// on the screen's: 9px (the art at half size, a pixel a block) and .large 18px (full size). The
-// art sits 3 of its 24 units in from each edge, so it's shifted out to the box's.
+// The site's out-link icon (/buttons/external_12px.svg), in the text's colour, at sizes where its pixels land
+// on the screen's: 9px (a pixel a block) and .large 18px (two). The art (9 of its 12 pixels) sits
+// 2 pixels in from its left and top, so it's shifted out to the box's.
 .external-icon {
   display: inline-block;
   flex: none;
   width: 9px;
   height: 9px;
   background-color: currentColor;
-  mask: url('/buttons/external_24px.svg') -1.5px -1.5px / 12px 12px no-repeat;
+  mask: url('/buttons/external_12px.svg') -2px -2px / 12px 12px no-repeat;
 
   &.large {
     width: 18px;
     height: 18px;
-    mask-position: -3px -3px;
+    mask-position: -4px -4px;
     mask-size: 24px 24px;
   }
 }

@@ -87,7 +87,7 @@
           padding-right: 1rem;
         }
 
-        // The bid's transaction: the older out-link icon (/buttons/external_12px.svg), faded
+        // The bid's transaction: the older out-link icon (/buttons/external_6px.svg), faded
         a {
           display: flex;
           padding: .5rem;
@@ -98,7 +98,7 @@
             width: 12px;
             height: 12px;
             background-color: currentColor;
-            mask: url('/buttons/external_12px.svg') center / 12px 12px no-repeat;
+            mask: url('/buttons/external_6px.svg') center / 12px 12px no-repeat;
           }
         }
 

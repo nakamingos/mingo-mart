@@ -186,20 +186,20 @@
     font-size: var(--pixel-font-2px);
   }
 
-  // /buttons/chat_24px.svg at its own size (2px pixels), in the button's colour
+  // /buttons/chat_12px.svg at its own size (2px pixels), in the button's colour
   .chat-icon {
     display: block;
     width: 2.4rem;
     height: 2.4rem;
     background-color: currentColor;
-    mask: url('/buttons/chat_24px.svg') center / 2.4rem 2.4rem no-repeat;
+    mask: url('/buttons/chat_12px.svg') center / 2.4rem 2.4rem no-repeat;
   }
 
-  // Hovered: /buttons/chat_hover_24px.svg, the bubble with lines of text in it
+  // Hovered: /buttons/chat_hover_12px.svg, the bubble with lines of text in it
   @media (hover: hover) {
     &:hover .chat-icon {
-      mask-image: url('/buttons/chat_hover_24px.svg');
-      -webkit-mask-image: url('/buttons/chat_hover_24px.svg');
+      mask-image: url('/buttons/chat_hover_12px.svg');
+      -webkit-mask-image: url('/buttons/chat_hover_12px.svg');
     }
   }
 

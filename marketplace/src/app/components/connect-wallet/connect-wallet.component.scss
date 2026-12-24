@@ -188,7 +188,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     transform: translateY(-50%);
     pointer-events: none;
     background-color: rgba(var(--white), .5);
-    mask: url('/buttons/search_wallet_24px.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/search_wallet_12px.svg') center / 24px 24px no-repeat;
   }
 
   &:focus-within .search-icon {
@@ -281,7 +281,7 @@ $slide-ease: cubic-bezier(0.85, 0, 0.30, 1.01);
     width: 24px;
     height: 24px;
     background-color: currentColor;
-    mask: url('/buttons/qrcode_24px.svg') center / 24px 24px no-repeat;
+    mask: url('/buttons/qrcode_12px.svg') center / 24px 24px no-repeat;
   }
 }
 

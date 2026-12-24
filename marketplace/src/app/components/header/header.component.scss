@@ -338,13 +338,13 @@
           width: 2.4rem;
           height: 2.4rem;
 
-          // /buttons/theme_24px.svg: a half-filled circle, turned by the theme
+          // /buttons/theme_8px.svg: a half-filled circle, turned by the theme
           .theme-icon {
             display: block;
             width: 2.4rem;
             height: 2.4rem;
             background-color: rgba(var(--header-text), 1);
-            mask: url('/buttons/theme_24px.svg') center / 2.4rem 2.4rem no-repeat;
+            mask: url('/buttons/theme_8px.svg') center / 2.4rem 2.4rem no-repeat;
             transform: rotate(180deg);
           }
 

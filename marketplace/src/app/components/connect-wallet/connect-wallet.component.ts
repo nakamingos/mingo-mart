@@ -92,11 +92,11 @@ export class ConnectWalletComponent {
     const installedMore = MORE_WALLETS.map((w) => this.option(w)).filter((o) => o.connector);
     const others: WalletOption[] = [...installed.values()]
       .filter((c) => !ours.includes(c.id) && c.id !== 'injected')
-      .map((c) => ({ wallet: { id: c.id, name: c.name }, icon: c.icon ?? '', glyph: '/buttons/wallet_24px.svg', connector: c }));
+      .map((c) => ({ wallet: { id: c.id, name: c.name }, icon: c.icon ?? '', glyph: '/buttons/wallet_12px.svg', connector: c }));
     // A wallet browser we don't know (ones we know are on their own buttons, by option())
     const browser = this.browser();
     if (browser && !browser.wallet) {
-      others.push({ wallet: { id: 'injected', name: 'Browser wallet' }, icon: '', glyph: '/buttons/wallet_24px.svg', connector: browser.connector });
+      others.push({ wallet: { id: 'injected', name: 'Browser wallet' }, icon: '', glyph: '/buttons/wallet_12px.svg', connector: browser.connector });
     }
     return [
       ...featured.filter((o) => o.connector),

@@ -76,6 +76,24 @@
     mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
     -webkit-mask: url('/mingomart-text.svg') no-repeat center / 100% 100%;
   }
+
+  // Under 425px: the logo on a line of its own above the tabs (on the right, where it was), so the
+  // tabs have the whole width and stay on one line
+  @media (max-width: 424px) {
+    flex-wrap: wrap;
+    row-gap: .5rem;
+
+    .logo {
+      order: -1;
+      margin-left: auto;
+      top: 0;
+    }
+
+    .tabs {
+      flex: 1 0 100%;
+      flex-wrap: nowrap;
+    }
+  }
 }
 
 .tabs {
@@ -127,6 +145,12 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  // iPhones and iPads (the feature query only Safari on them matches): no bounce at the list's ends.
+  // They don't pass a swipe on it to the page either way; Android does once the list is at its end
+  // (nicer than stopping), so it keeps the page's: not the no-overscroll mixin.
+  @supports (-webkit-touch-callout: none) {
+    overscroll-behavior-y: none;
+  }
   scrollbar-width: auto; // the site's usual width (1rem, from the site's styles)
 
   // The site's thumb colour (lime, pink in light mode) on the panel's purple (Firefox; Chrome and
@@ -157,12 +181,6 @@
     }
   }
 
-  // iPhones and iPads (the feature query only Safari on them matches): no bounce at the list's ends.
-  // They don't pass a swipe on it to the page either way; Android and desktop still do, so it's
-  // only here.
-  @supports (-webkit-touch-callout: none) {
-    overscroll-behavior-y: none;
-  }
 
   // Top Sales and Inscriptions: a gap under the line and above the panel's bottom
   &:not(.edge-to-edge) {

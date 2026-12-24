@@ -515,6 +515,7 @@ form {
     padding-bottom: 2rem;
 
     overflow-y: scroll;
+    @include no-overscroll(y);
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
 
@@ -733,6 +734,11 @@ form {
 
   &.transfer {
     height: auto;
+
+    // An address, not a price: the size the item page's transfer box types in
+    .form-group input {
+      font-size: 2rem;
+    }
   }
 
   &.escrow {

@@ -12,6 +12,10 @@ html {
   box-sizing: border-box;
   // The page itself: no bounce at its top and bottom on touch screens (see the mixin)
   @include no-overscroll(y);
+  // Except resting at its top, so phones' pull to refresh works (see AppComponent)
+  &.at-top {
+    overscroll-behavior-y: auto;
+  }
   // Set font size
   font-size: 62.5%;
   font-weight: normal;

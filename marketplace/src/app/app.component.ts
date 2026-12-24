@@ -1,4 +1,4 @@
-import { Component, HostListener, Inject, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { Component, HostListener, Inject, NgZone, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { NavigationEnd, NavigationStart, Router, RouterModule } from '@angular/router';
 
@@ -74,6 +74,7 @@ export class AppComponent implements OnInit {
     public web3Svc: Web3Service,
     public themeSvc: ThemeService,
     private router: Router,
+    private zone: NgZone,
     canonicalLink: CanonicalLinkService,
   ) {
     canonicalLink.start();
@@ -136,6 +137,19 @@ export class AppComponent implements OnInit {
         this.setStatusBarVisible();
       })
     ).subscribe();
+
+    // Phones' pull to refresh needs the page's overscroll, which is off so it doesn't bounce (see
+    // _base.scss): on while the page rests at its top. Only once the scrolling stops, so a fling
+    // up to the top doesn't bounce there.
+    const root = this.document.documentElement;
+    const setAtTop = () => root.classList.toggle('at-top', window.scrollY <= 0);
+    setAtTop();
+    // Outside Angular: nothing on the page to update on each scroll
+    this.zone.runOutsideAngular(() => fromEvent(window, 'scroll', { passive: true }).pipe(
+      tap(() => { if (window.scrollY > 0) root.classList.remove('at-top'); }),
+      debounceTime(150),
+      tap(setAtTop),
+    ).subscribe());
 
     // scroll event
     // fromEvent(window, 'scroll').pipe(

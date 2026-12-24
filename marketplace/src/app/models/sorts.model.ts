@@ -9,6 +9,7 @@ export enum SortOption {
   RANK_LOW = 'rank-low',
   ID = 'id',
   RECENTLY_LISTED = 'recently-listed',
+  OLDEST_LISTED = 'oldest-listed',
   RECENTLY_RECEIVED = 'recently-received',
   OLDEST_RECEIVED = 'oldest-received',
   COST_HIGH = 'cost-high',

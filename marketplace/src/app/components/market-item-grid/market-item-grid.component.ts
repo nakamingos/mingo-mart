@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
@@ -7,7 +7,6 @@ import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
-import { TimeagoModule } from 'ngx-timeago';
 import { formatEther } from 'viem';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
@@ -20,6 +19,7 @@ import { MarketSortService } from '@/services/market-sort.service';
 import { normalizeDefaultBackground } from '@/constants/background-color';
 import { ArtworkContrastDirective } from '@/directives/artwork-contrast.directive';
 
+import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 
 import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
@@ -30,6 +30,7 @@ import { ImageUrlPipe } from '@/pipes/image-url.pipe';
 import { RankPipe } from '@/pipes/rank.pipe';
 import { SortOption } from '@/models/sorts.model';
 import { formatEth, formatUsd } from '@/utils/format-numbers';
+import { formatShortAgo, formatShortDate } from '@/utils/format-time';
 
 import { environment } from '@environments/environment';
 
@@ -41,22 +42,29 @@ import * as marketStateSelectors from '@/state/market/market-state.selectors';
 /** A table column after the item: its heading, and the sorts its heading switches between (the
  * first click picks the first) */
 export interface TableColumn {
-  key: 'offered' | 'rank' | 'floor' | 'cost' | 'received';
+  key: 'offered' | 'price' | 'rank' | 'floor' | 'cost' | 'received' | 'lastSale' | 'owner' | 'listed';
   label: string;
-  sorts: [SortOption, SortOption];
+  /** None: it never sorts */
+  sorts: [SortOption, SortOption] | [];
   /** The ascending one of the two, for the heading's arrow */
-  ascending: SortOption;
+  ascending?: SortOption;
   width: string;
 }
 
 const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
   offered: { key: 'offered', label: 'Offered Price', sorts: [SortOption.PRICE_LOW, SortOption.PRICE_HIGH], ascending: SortOption.PRICE_LOW, width: '12rem' },
+  // The same, on the collection pages
+  price: { key: 'price', label: 'Price', sorts: [SortOption.PRICE_LOW, SortOption.PRICE_HIGH], ascending: SortOption.PRICE_LOW, width: '12rem' },
+  lastSale: { key: 'lastSale', label: 'Last Sale', sorts: [SortOption.LAST_SALE_HIGH, SortOption.LAST_SALE_LOW], ascending: SortOption.LAST_SALE_LOW, width: '12rem' },
+  owner: { key: 'owner', label: 'Owner', sorts: [], width: '16rem' },
+  // Newest first
+  listed: { key: 'listed', label: 'Listed', sorts: [SortOption.RECENTLY_LISTED, SortOption.OLDEST_LISTED], ascending: SortOption.OLDEST_LISTED, width: '9rem' },
   // Rank 1 first is "Rank High"
   rank: { key: 'rank', label: 'Rank', sorts: [SortOption.RANK_HIGH, SortOption.RANK_LOW], ascending: SortOption.RANK_HIGH, width: '8rem' },
   floor: { key: 'floor', label: 'Floor Price', sorts: [SortOption.FLOOR_LOW, SortOption.FLOOR_HIGH], ascending: SortOption.FLOOR_LOW, width: '11rem' },
   cost: { key: 'cost', label: 'Cost', sorts: [SortOption.COST_LOW, SortOption.COST_HIGH], ascending: SortOption.COST_LOW, width: '12rem' },
   // Newest first
-  received: { key: 'received', label: 'Received', sorts: [SortOption.RECENTLY_RECEIVED, SortOption.OLDEST_RECEIVED], ascending: SortOption.OLDEST_RECEIVED, width: '13rem' },
+  received: { key: 'received', label: 'Received', sorts: [SortOption.RECENTLY_RECEIVED, SortOption.OLDEST_RECEIVED], ascending: SortOption.OLDEST_RECEIVED, width: '9rem' },
 };
 
 @Component({
@@ -71,6 +79,7 @@ const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
     WaIntersectionObserver,
 
     VenueLogoComponent,
+    WalletAddressDirective,
 
     WeiToEthPipe,
     FormatCashPipe,
@@ -78,7 +87,6 @@ const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
     AttributeFilterPipe,
     ImageUrlPipe,
     RankPipe,
-    TimeagoModule,
   ],
   host:  {
     '[class.selectable]': 'selectable',
@@ -94,6 +102,7 @@ const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
     '[style.--mosaic-columns]': 'mosaicColumns()',
     '[class.gallery]': 'isGallery',
     '[style.--table-columns]': 'isTable ? tableTemplate() : null',
+    '[style.--table-min-width]': 'isTable ? tableMinWidth() : null',
   },
   templateUrl: './market-item-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -215,16 +224,26 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   get tableColumns(): TableColumn[] {
     const owned = this.marketType === 'owned';
     const rankSorted = this.activeSort === SortOption.RANK_HIGH || this.activeSort === SortOption.RANK_LOW;
+    if (!owned) {
+      // A collection's (or group's) For Sale, Auctions and All. Phones: only the price.
+      if (this.isMobile()) return [TABLE_COLUMNS.price];
+      return [
+        ...(rankSorted ? [TABLE_COLUMNS.rank] : []),
+        TABLE_COLUMNS.price,
+        TABLE_COLUMNS.lastSale,
+        TABLE_COLUMNS.owner,
+        TABLE_COLUMNS.listed,
+      ];
+    }
     // Cost only where the owner's purchases are known, and one of these items was bought
-    const hasCost = owned && !!this.marketItemData?.some((item) => item.cost && item.cost !== '0');
-    // Phones: the price, and the rank when sorted by it
-    if (this.isMobile()) return [TABLE_COLUMNS.offered, ...(rankSorted ? [TABLE_COLUMNS.rank] : [])];
+    const hasCost = !!this.marketItemData?.some((item) => item.cost && item.cost !== '0');
     return [
       TABLE_COLUMNS.offered,
       ...(rankSorted ? [TABLE_COLUMNS.rank] : []),
-      TABLE_COLUMNS.floor,
+      // Only where the page mixes collections (it offers the floor sorts): in one, it's the same for all
+      ...(this.canSortBy(TABLE_COLUMNS.floor.sorts) ? [TABLE_COLUMNS.floor] : []),
       ...(hasCost ? [TABLE_COLUMNS.cost] : []),
-      ...(owned ? [TABLE_COLUMNS.received] : []),
+      TABLE_COLUMNS.received,
     ];
   }
 
@@ -233,9 +252,25 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     return ['var(--row-image)', 'minmax(0, 1fr)', ...this.tableColumns.map((column) => column.width)].join(' ');
   }
 
+  /** Phones: the width every column needs (the table scrolls sideways when the screen is narrower) */
+  tableMinWidth(): string {
+    const widths = ['var(--select-column, 0rem)', 'var(--row-image)', '8rem', ...this.tableColumns.map((column) => column.width)];
+    return `calc(${widths.join(' + ')} + ${this.tableColumns.length + 1} * var(--table-gap))`;
+  }
+
+  /** When it was listed, here or on another market, or its auction started; null for neither */
+  listedAt(item: MarketItem): string | null {
+    return (item.listing ?? item.externalListing)?.createdAt ?? item.auction?.startTime ?? null;
+  }
+
+  /** A time column's: "2m ago", or on phones the date, "12/24/26" */
+  when(date: Date | string): string {
+    return this.isMobile() ? formatShortDate(date) : formatShortAgo(date);
+  }
+
   /** Whether a heading can sort: both its sorts are on this page's Sort menu */
   canSortBy(sorts: SortOption[]): boolean {
-    return !!this.sortOptions && sorts.every((sort) => this.sortOptions!.includes(sort));
+    return !!this.sortOptions && !!sorts.length && sorts.every((sort) => this.sortOptions!.includes(sort));
   }
 
   /** A heading's click: its first sort, or the other one if it's already sorted by the first */
@@ -253,9 +288,11 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     return floor === undefined ? null : floor.toString();
   }
 
-  /** A wei amount as the home page's table shows it, "Ξ0.0042"; null for none */
+  /** A wei amount as the home page's table shows it, "Ξ0.0042" ("<Ξ0.0001" if it's less); null for none */
   eth(wei: string | null | undefined): string | null {
-    return wei && wei !== '0' ? formatEth(Number(formatEther(BigInt(wei)))) : null;
+    if (!wei || wei === '0') return null;
+    const formatted = formatEth(Number(formatEther(BigInt(wei))));
+    return formatted === 'Ξ0' ? '<Ξ0.0001' : formatted;
   }
 
   /** Its worth in USD, "$12.40", once the price is in */
@@ -292,7 +329,24 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     this.updateGallery();
   };
 
+  /**
+   * Tables on phones: the pinned headings move sideways with the rows. Only for browsers without
+   * scroll-driven animations (iPhones before iOS 26): the stylesheet does it elsewhere, without the
+   * lag this has.
+   */
+  private onScroll = (event: Event) => {
+    const rows = event.target as HTMLElement;
+    if (!rows.classList?.contains('items')) return;
+    const head = (this.el.nativeElement as HTMLElement).querySelector(':scope > .table-head-wrapper');
+    if (head) head.scrollLeft = rows.scrollLeft;
+  };
+
   ngAfterViewInit(): void {
+    // Outside Angular: nothing to update on each scroll. (Scroll events don't bubble, so captured.)
+    if (!CSS.supports('animation-timeline: --rows')) {
+      this.zone.runOutsideAngular(() => this.el.nativeElement.addEventListener('scroll', this.onScroll, { capture: true, passive: true }));
+    }
+
     if (typeof ResizeObserver === 'undefined') return;
     // Only width matters: reacting to the grid's own height change could flip back and forth
     this.resizeObserver = new ResizeObserver(([entry]) => {
@@ -308,6 +362,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
+    this.el.nativeElement.removeEventListener('scroll', this.onScroll, { capture: true });
     cancelAnimationFrame(this.galleryFrame);
   }
 
@@ -335,7 +390,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       return;
     }
     const host = this.el.nativeElement as HTMLElement;
-    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .item[data-gallery-id]'));
+    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .items > .item[data-gallery-id]'));
     const width = host.clientWidth;
     if (!items.length || width <= 0) return;
 
@@ -411,7 +466,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     }
 
     // Item height beyond its square image (labels), measured from items on the page
-    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .item:not(.more)')).slice(0, 50);
+    const items = Array.from(host.querySelectorAll<HTMLElement>(':scope > .items > .item:not(.more)')).slice(0, 50);
     if (!items.length) return; // wait for items to measure
     const labelHeight = Math.max(0, ...items.map((item) => item.getBoundingClientRect().height - item.getBoundingClientRect().width));
 
@@ -452,6 +507,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   constructor(
     private store: Store<GlobalState>,
     private el: ElementRef,
+    private zone: NgZone,
     public dataSvc: DataService,
     private marketSortSvc: MarketSortService,
   ) {}
@@ -579,7 +635,7 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   childrenLength() {
-    return [...this.el.nativeElement.children].filter((child: HTMLElement) => !child.classList.contains('more')).length;
+    return (this.el.nativeElement as HTMLElement).querySelectorAll(':scope > .items > .item:not(.more)').length;
   }
 
   private getDefaultBackground(marketItem?: MarketItem): string | null | undefined {

@@ -9,8 +9,7 @@ import { FitDropdownDirective } from '@/directives/fit-dropdown.directive';
 
 import { SortOption } from '@/models/sorts.model';;
 import { GlobalState } from '@/models/global-state';
-import { MarketType } from '@/models/market.state';
-import { marketSorts, sortLabels } from '@/constants/sorts';
+import { menuSort, sortLabels } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
 
 @Component({
@@ -28,12 +27,11 @@ import { MarketSortService } from '@/services/market-sort.service';
 })
 export class MarketSortsComponent {
 
-  marketType = input.required<MarketType>();
   activeSort = input.required<SortOption>();
   /** Off for collections without ranks: no rank sorts */
   hasRanks = input<boolean>(true);
-  /** In place of the market type's usual sorts (the wallet page's) */
-  sortOptions = input<SortOption[] | null>(null);
+  /** The page's sorts (see sortsFor) */
+  sortOptions = input.required<SortOption[]>();
   /** In place of "Token ID" (a collection group's pages sort by ethscription number) */
   numberLabel = input<string | null>(null);
 
@@ -47,15 +45,14 @@ export class MarketSortsComponent {
     private marketSortSvc: MarketSortService,
   ) {
     effect(() => {
-      const marketType = this.marketType();
       const activeSort = this.activeSort();
       const hasRanks = this.hasRanks();
       const sortOptions = this.sortOptions();
 
       untracked(() => {
         const rankSorts = [SortOption.RANK_LOW, SortOption.RANK_HIGH];
-        this.sorts.set((sortOptions ?? marketSorts[marketType]).filter((sort) => hasRanks || !rankSorts.includes(sort)));
-        this.activeSortOption.set(activeSort || null);
+        this.sorts.set(sortOptions.filter((sort) => menuSort(sort) === sort && (hasRanks || !rankSorts.includes(sort))));
+        this.activeSortOption.set(activeSort ? menuSort(activeSort) : null);
       });
     });
   }

@@ -4,16 +4,19 @@
   attributeFilter : traitFilters : slug : (collections$ | async) |
   sort: activeSort : marketType : floorBySlug();
 
-  <!-- Tables: a heading per column; one whose sorts the page offers sorts by it -->
+  <!-- Tables: a heading per column; one whose sorts the page offers sorts by it. Pinned under the
+       site's header while the table scrolls by. -->
   @if (isTable && viewType === 'market') {
-    <div class="table-head" role="row">
-      <!-- Over the image and the number: no heading -->
-      <span class="cell item-head" role="columnheader"></span>
-      @for (column of tableColumns; track column.key) {
-        <span class="cell number" role="columnheader">
-          <ng-container *ngTemplateOutlet="heading; context: { label: column.label, sorts: column.sorts, ascending: column.ascending }" />
-        </span>
-      }
+    <div class="table-head-wrapper">
+      <div class="table-head" role="row">
+        <!-- Over the image and the number: no heading -->
+        <span class="cell item-head" role="columnheader"></span>
+        @for (column of tableColumns; track column.key) {
+          <span class="cell number" role="columnheader">
+            <ng-container *ngTemplateOutlet="heading; context: { label: column.label, sorts: column.sorts, ascending: column.ascending }" />
+          </span>
+        }
+      </div>
     </div>
   }
 
@@ -34,6 +37,8 @@
     }
   </ng-template>
 
+  <!-- Of the grid itself, except in tables on phones, where it scrolls sideways -->
+  <div class="items">
   @if (data) {
     @for (
       marketItem of data;
@@ -71,6 +76,7 @@
       </div>
     </div>
   }
+  </div>
 
   <ng-template #marketItemTemplate let-marketItem let-i="index">
     <!-- Listed: the listed colour. In For Sale, every listing, wherever it is (other markets' show their
@@ -155,7 +161,8 @@
           @for (column of tableColumns; track column.key) {
             <span class="cell number">
               @switch (column.key) {
-                @case ('offered') {
+                @case ('offered')
+                @case ('price') {
                   @let listing = marketItem.listing ?? marketItem.externalListing;
                   @let auction = marketItem.auction;
                   @if (!marketItem.listing && (marketItem.externalListing?.bundleSize ?? 1) > 1) {
@@ -201,9 +208,38 @@
                     <span class="value muted">—</span>
                   }
                 }
+                @case ('lastSale') {
+                  @if (eth(marketItem.lastSale)) {
+                    <span class="value">{{ eth(marketItem.lastSale) }}</span>
+                    <span class="sub">{{ usdOf(marketItem.lastSale) }}</span>
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+                @case ('owner') {
+                  @let holder = marketItem.holder ?? marketItem.owner;
+                  @if (holder) {
+                    <!-- ENS names are looked up for the rows on screen only -->
+                    @defer (on viewport) {
+                      <app-address class="value owner-name" [address]="holder" />
+                    } @placeholder {
+                      <span class="value owner-name">{{ holder.slice(0, 5) }}...{{ holder.slice(-5) }}</span>
+                    }
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
+                @case ('listed') {
+                  @let listedAt = this.listedAt(marketItem);
+                  @if (listedAt) {
+                    <span class="value" [title]="listedAt | date : 'medium'">{{ when(listedAt) }}</span>
+                  } @else {
+                    <span class="value muted">—</span>
+                  }
+                }
                 @case ('received') {
                   @if (marketItem.receivedAt) {
-                    <span class="value" [title]="marketItem.receivedAt | date : 'medium'">{{ marketItem.receivedAt | timeago : true }}</span>
+                    <span class="value" [title]="marketItem.receivedAt | date : 'medium'">{{ when(marketItem.receivedAt) }}</span>
                   } @else {
                     <span class="value muted">—</span>
                   }

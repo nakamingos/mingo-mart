@@ -14,6 +14,8 @@ export interface MarketItem {
   createdAt: string
   owner: string
   prevOwner: string | null
+  /** Whose it is: a market's depositor or a vault's wrapper holder, not the contract holding it (For Sale, Auctions, All) */
+  holder?: string | null
   sha: string
 
   imageUri?: string | null

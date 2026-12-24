@@ -39,7 +39,7 @@ import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as marketStateSelectors from '@/state/market/market-state.selectors';
 import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
-import { groupNumberLabel, marketSorts, walletSorts } from '@/constants/sorts';
+import { groupNumberLabel, sortsFor } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
 import { wrapperToTransfer } from '@/constants/event-venues';
 import { canHover } from '@/utils/can-hover';
@@ -96,8 +96,7 @@ export class MarketComponent {
    * collection, so no attribute filters.
    */
   isWalletPage = this.route.snapshot.data['walletPage'] === true;
-  walletSorts = walletSorts;
-  marketSorts = marketSorts;
+  sortsFor = sortsFor;
   /** A mouse: the grids show an item's checkbox on hover */
   canHover = canHover();
   groupNumberLabel = groupNumberLabel;

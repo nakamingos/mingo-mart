@@ -458,6 +458,7 @@ export class DataService {
           // A listing on another market Mingo Mart can buy from, or on OpenSea (the database only returns those)
           externalListing: item.ethscription.externalListing ?? null,
           lastSale: item.ethscription.lastSale ?? null,
+          holder: item.ethscription.holder ?? null,
           lastSoldAt: item.ethscription.lastSoldAt ?? null,
           lastTransferredAt: item.ethscription.lastTransferredAt ?? null,
           // A collection group's items: their place in ethscription number order, and their number

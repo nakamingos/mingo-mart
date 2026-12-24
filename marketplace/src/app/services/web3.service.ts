@@ -1745,12 +1745,22 @@ export class Web3Service {
    */
   async getEnsFromAddress(address: string | null | undefined): Promise<string | null> {
     if (!address) return null;
+    const key = address.toLowerCase();
+    let name = this.ensNames.get(key);
+    if (!name) {
+      name = getEnsName(this.l1Client, { address: address as `0x${string}` });
+      this.ensNames.set(key, name);
+    }
     try {
-      return await getEnsName(this.l1Client, { address: address as `0x${string}` });
+      return await name;
     } catch (err) {
+      this.ensNames.delete(key); // try again next time
       return null;
     }
   }
+
+  /** ENS lookups by lowercase address, kept for the session (a table shows one owner many times) */
+  private readonly ensNames = new Map<string, Promise<string | null>>();
 
   /**
    * Gets the avatar associated with an ENS name

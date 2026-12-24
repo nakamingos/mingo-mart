@@ -7,6 +7,11 @@
   align-content: start;
   grid-template-columns: repeat(16, calc(100% / 16));
 
+  // The items are the grid's own (tables: a block)
+  .items {
+    display: contents;
+  }
+
   .item {
     position: relative;
     width: 100%;
@@ -433,13 +438,26 @@
     display: block;
     --row-image: 6.4rem;
     --row-padding: .6rem;
+    --table-gap: 1.125rem;
 
     .table-head,
     .item .item-link {
       display: grid;
       grid-template-columns: var(--table-columns);
       align-items: center;
-      column-gap: 1.125rem;
+      column-gap: var(--table-gap);
+    }
+
+    .items {
+      display: block;
+    }
+
+    // Over the rows' checkboxes, under the site's header
+    .table-head-wrapper {
+      position: sticky;
+      top: var(--header-height);
+      z-index: 5;
+      background-color: rgba(var(--background), 1);
     }
 
     .table-head {
@@ -559,6 +577,13 @@
           }
         }
 
+        .owner-name {
+          display: block;
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
         .muted {
           color: rgba(var(--text-color), .4);
         }
@@ -620,9 +645,40 @@
     }
 
     @media (max-width: $mobile) {
+      // Every column, scrolling sideways to the ones that don't fit
+      --table-gap: .75rem;
+
+      .items {
+        overflow-x: auto;
+        @include no-overscroll(x);
+      }
+
+      .table-head-wrapper {
+        overflow: hidden;
+      }
+
+      // The headings move with the rows' sideways scrolling, by the browser itself, so they never
+      // trail it (see onScroll for browsers that can't)
+      @supports (animation-timeline: --rows) {
+        timeline-scope: --rows;
+
+        .items {
+          scroll-timeline: --rows x;
+        }
+
+        .table-head-wrapper {
+          container-type: inline-size;
+        }
+
+        .table-head {
+          animation: table-head-scroll linear both;
+          animation-timeline: --rows;
+        }
+      }
+
       .table-head,
-      .item .item-link {
-        column-gap: .75rem;
+      .item:not(.more) {
+        min-width: var(--table-min-width);
       }
     }
   }
@@ -638,5 +694,12 @@
   &.hide-prices .item .labels-wrapper .price,
   &.hide-details .item .labels-wrapper {
     display: none;
+  }
+}
+
+// From the first column to the last: as far as the rows can scroll
+@keyframes table-head-scroll {
+  to {
+    transform: translateX(calc(100cqw - 100%));
   }
 }

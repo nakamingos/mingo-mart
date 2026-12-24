@@ -36,10 +36,9 @@
               [class.wallet-select]="isWalletPage && marketType === 'owned' && !!(walletAddress$ | async) && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)">
               <div class="left">
                 <app-market-sorts
-                  [marketType]="marketType"
                   [activeSort]="(activeSort$ | async)!"
                   [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
-                  [sortOptions]="isWalletPage ? walletSorts : null"
+                  [sortOptions]="sortsFor(isWalletPage, marketType, isGroupPage)"
                   [numberLabel]="isGroupPage ? groupNumberLabel : null"
                 />
                 <app-grid-display-toggle [fewItems]="fewItems" />
@@ -153,7 +152,7 @@
               [marketType]="marketType"
               [narrow]="!!showComments"
               [activeSort]="(activeSort$ | async)!"
-              [sortOptions]="isWalletPage ? walletSorts : marketSorts[marketType]"
+              [sortOptions]="sortsFor(isWalletPage, marketType, isGroupPage)"
               [limit]="250"
               [traitFilters]="(activeTraitFilters$ | async)"
               [marketItemData]="marketItemData.data"

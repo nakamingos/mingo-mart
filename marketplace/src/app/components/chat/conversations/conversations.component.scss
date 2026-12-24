@@ -167,6 +167,7 @@
 
   flex: 1 1 auto;
   overflow: auto;
+  @include no-overscroll(y);
   overflow-x: hidden;
 
   min-height: 0;

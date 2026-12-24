@@ -99,6 +99,7 @@
     // Scrolls only when it doesn't fit under the header (a short window, or zoomed in)
     max-height: calc(100dvh - var(--header-height) - 1rem);
     overflow-y: auto;
+    @include no-overscroll(y);
     overscroll-behavior: contain;
 
     @include trans($duration: .2s);
@@ -221,6 +222,7 @@
       // Scrolls when it's taller than the screen under the header, so every collection can be reached
       max-height: calc(100dvh - var(--header-height));
       overflow-y: auto;
+      @include no-overscroll(y);
       overscroll-behavior: contain;
       scroll-timeline: --curated-scroll block;
 

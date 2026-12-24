@@ -188,6 +188,7 @@
     padding: 2rem 1rem .5rem;
     max-height: 300px;
     overflow-y: auto;
+    @include no-overscroll(y);
 
     .range-filter {
       margin-bottom: 2rem;

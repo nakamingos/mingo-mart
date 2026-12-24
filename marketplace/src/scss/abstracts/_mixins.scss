@@ -121,3 +121,13 @@
   // It only has one weight, so anything bolder is blurry
   font-weight: normal;
 }
+
+/// Touch screens: no bounce (iPhones) or stretch (Android) when a scroller reaches its end, on the
+/// axis it scrolls ('x' or 'y'); a swipe there stays in it rather than moving the page on. Only that
+/// axis, so the other still passes to the page (an up-and-down swipe on a sideways row scrolls the
+/// page). Not with a mouse: no bounce there, and the wheel moving on to the page is handy.
+@mixin no-overscroll($axis: y) {
+  @media (hover: none) {
+    overscroll-behavior-#{$axis}: none;
+  }
+}

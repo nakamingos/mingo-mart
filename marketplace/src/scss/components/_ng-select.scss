@@ -1,4 +1,5 @@
 @use '../abstracts/variables' as *;
+@use '../abstracts/mixins' as *;
 
 .ng-select.ng-select-single .ng-select-container .ng-value-container .ng-input {
   top: 0;
@@ -160,6 +161,8 @@
   }
 
   .ng-dropdown-panel-items {
+    @include no-overscroll(y);
+
     .ng-option {
       background: none;
       color: rgba(var(--text-color), 1);

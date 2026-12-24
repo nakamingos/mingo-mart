@@ -38,6 +38,7 @@
   height: 100%;
 
   overflow-y: scroll;
+  @include no-overscroll(y);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 

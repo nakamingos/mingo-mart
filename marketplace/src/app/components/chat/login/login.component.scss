@@ -101,6 +101,7 @@
     width: 100%;
     max-height: 20rem;
     overflow-y: auto;
+    @include no-overscroll(y);
     margin: 0 0 1rem;
     padding: 0;
     list-style: none;

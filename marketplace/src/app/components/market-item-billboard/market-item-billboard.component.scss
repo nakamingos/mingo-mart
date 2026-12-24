@@ -65,6 +65,7 @@
       height: calc(100% - var(--header-height));
       max-width: calc(var(--inscription-size) + 12rem);
       overflow-y: auto;
+      @include no-overscroll(y);
 
       display: flex;
       align-items: flex-start;

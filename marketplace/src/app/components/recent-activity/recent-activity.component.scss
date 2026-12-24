@@ -80,6 +80,7 @@ section {
   .events-items {
     display: flex;
     overflow-y: auto;
+    @include no-overscroll(x);
     grid-gap: 3rem;
     padding: 0 3rem 2rem;
 
@@ -277,6 +278,7 @@ section {
     .events-items {
       display: flex;
       overflow-y: scroll;
+      @include no-overscroll(x);
 
       grid-gap: 2rem;
       padding: 0 2rem 2rem;

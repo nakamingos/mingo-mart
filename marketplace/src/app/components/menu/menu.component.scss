@@ -25,6 +25,7 @@
     height: 100%;
 
     overflow-y: scroll;
+    @include no-overscroll(y);
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
 
@@ -49,6 +50,7 @@ section {
   // Scrolls only when its view doesn't fit (scroll would let phones bounce it when it does)
   overflow-x: hidden;
   overflow-y: auto;
+  @include no-overscroll(y);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 
@@ -411,6 +413,7 @@ section {
         min-height: 0;
 
         overflow-y: auto;
+        @include no-overscroll(y);
         @include scrollbars();
 
         p {

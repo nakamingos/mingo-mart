@@ -68,6 +68,7 @@
   width: 100%;
   height: calc(100% - 3rem);
   overflow: auto;
+  @include no-overscroll(y);
 
   padding: .5rem 2rem .5rem .5rem;
 

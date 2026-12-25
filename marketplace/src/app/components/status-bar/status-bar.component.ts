@@ -1,4 +1,4 @@
-import { Component, effect, input, signal, untracked, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { Component, DestroyRef, NgZone, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { AsyncPipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 
 import { Store } from '@ngrx/store';
@@ -60,7 +60,13 @@ export class StatusBarComponent {
   constructor(
     private store: Store<GlobalState>,
     public gasSvc: GasService
-  ) {}
+  ) {
+    // Outside Angular: on every scroll event, it would check the whole site for changes.
+    // Setting showTop still updates the bar.
+    const onScroll = () => this.onScroll();
+    inject(NgZone).runOutsideAngular(() => window.addEventListener('scroll', onScroll, { passive: true }));
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('scroll', onScroll));
+  }
 
   /** Shown once the page is scrolled down a screen */
   showTop = signal(false);
@@ -69,8 +75,7 @@ export class StatusBarComponent {
    * Shown once the page is scrolled down a screen, or on phones as soon as the home page's Live panel
    * comes into view
    */
-  @HostListener('window:scroll')
-  onScroll(): void {
+  private onScroll(): void {
     const scrolled = window.scrollY;
     const livePanel = window.matchMedia('(max-width: 800px)').matches
       ? document.querySelector('app-activity-panel')

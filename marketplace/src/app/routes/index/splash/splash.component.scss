@@ -20,7 +20,8 @@
   width: 100%;
   height: var(--billboard-height);
   // The row of images can be wider than the screen: in the page, that would widen the page (phones
-  // would zoom out to fit it)
+  // would zoom out to fit it). Hidden: for iPhones before iOS 16, which don't know clip.
+  overflow: hidden;
   overflow: clip;
 }
 
@@ -28,6 +29,12 @@
   position: sticky;
   z-index: 1;
   top: 0;
+
+  // iPhones before iOS 16: scrolls away with the page. They can't draw the page fast enough to keep it
+  // covered, so it showed through on fast scrolls.
+  @supports not (container-type: inline-size) {
+    position: relative;
+  }
 
   background-color: rgba(var(--base-color), 1);
 }
@@ -60,7 +67,8 @@
     height: var(--inscription-size);
 
     opacity: 1;
-    filter: blur(0px);
+    // Not blur(0px): it looks the same, but the browser can still draw each image through the filter
+    filter: none;
     @include trans($duration: .2s);
 
     img {
@@ -88,7 +96,7 @@
   &.mint-mode {
     .image-wrapper {
       opacity: 1;
-      filter: blur(0px);
+      filter: none;
     }
   }
 
@@ -99,7 +107,7 @@
 
       &.mint {
         opacity: 1;
-        filter: blur(0px);
+        filter: none;
       }
     }
   }
@@ -111,7 +119,7 @@
 
       &.center {
         opacity: 1;
-        filter: blur(0px);
+        filter: none;
         mix-blend-mode: normal;
         transform: translateY(0);
       }

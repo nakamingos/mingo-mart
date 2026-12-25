@@ -9,8 +9,8 @@ $mobile: 800px;
 
   --primary-font-stack: 'Montserrat', sans-serif;
   --secondary-font-stack: 'Pizzascript', sans-serif;
-  // Pizzascript sizes whose pixels are whole screen pixels (one of its pixels is .2 of the font size, with
-  // its 200% size-adjust): 2px pixels, and 2.5px ones (whole on 2x screens)
+  // Pizzascript sizes whose pixels are whole screen pixels (one of its pixels is .2 of the font size, as
+  // the file is twice its original size): 2px pixels, and 2.5px ones (whole on 2x screens)
   --pixel-font-2px: 1rem;
   --pixel-font-2-5px: 1.25rem;
   // Pizzascript's font sizes are 3/4 of the 150% days', so the line heights it inherited (the page's 1.15,

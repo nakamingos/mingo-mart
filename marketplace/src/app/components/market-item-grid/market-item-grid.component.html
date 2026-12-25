@@ -83,7 +83,7 @@
          logo); in Owned and All, Mingo Mart's -->
     <div
       class="item"
-      (waIntersectionObservee)="onIntersection($event)"
+      [appInView]="observe ? itemInView : null"
       [class.selected]="selected[marketItem.hashId]"
       [attr.data-index]="i"
       [attr.data-gallery-id]="isGallery ? marketItem.hashId : null"

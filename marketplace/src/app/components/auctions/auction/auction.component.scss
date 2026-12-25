@@ -196,7 +196,7 @@
       font-size: 2rem;
 
       // The smallest phones: 15px (whole 3px pixels), so the bid and the timer fit side by side
-      @container (max-width: 30rem) {
+      @include small-auction-card {
         font-size: 1.5rem;
       }
 
@@ -217,7 +217,7 @@
       max-width: 11rem;
 
       // The smallest phones: only as wide as it needs, so the timer has the room
-      @container (max-width: 30rem) {
+      @include small-auction-card {
         width: auto;
       }
     }

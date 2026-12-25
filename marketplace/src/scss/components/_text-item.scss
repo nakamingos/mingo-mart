@@ -13,7 +13,12 @@ pre.text-item {
   overflow: hidden;
 
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: clamp(.7rem, 7cqi, 1.8rem);
+  // For iPhones before iOS 16, which don't know cqi (in a @supports, as the build's minifier drops the
+  // first of two font-sizes)
+  font-size: .8rem;
+  @supports (font-size: 1cqi) {
+    font-size: clamp(.7rem, 7cqi, 1.8rem);
+  }
   line-height: 1.35;
   text-align: center;
   text-transform: none;

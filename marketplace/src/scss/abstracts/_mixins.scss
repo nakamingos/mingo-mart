@@ -131,3 +131,17 @@
     overscroll-behavior-#{$axis}: none;
   }
 }
+
+/// The auction card on the smallest phones: by the card's own width, or in browsers that can't
+/// (iPhones before iOS 16) by the screen's that gives it
+@mixin small-auction-card() {
+  @container (max-width: 30rem) {
+    @content;
+  }
+
+  @supports not (container-type: inline-size) {
+    @media (max-width: 380px) {
+      @content;
+    }
+  }
+}

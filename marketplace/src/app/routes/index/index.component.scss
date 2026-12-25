@@ -48,8 +48,11 @@ main {
 
   // Phones: its own layer from the start. It only overlaps the sticky banner once the page scrolls,
   // and some phone browsers (Phantom's) then drew the banner over its background and text.
+  // Not iPhones before iOS 16: their banner isn't sticky (see app-splash).
   @media (hover: none) {
-    will-change: transform;
+    @supports (container-type: inline-size) {
+      will-change: transform;
+    }
   }
 
   &.minting {

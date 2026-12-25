@@ -4,10 +4,11 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');
 
+// Twice the original's size, in the file itself (600 units per em rather than 1200): size-adjust: 200%
+// did it before, but iPhones only know it from iOS 17, and showed the text at half its size
 @font-face {
   font-family: 'Pizzascript';
-  src: url('/fonts/Pizzascript10px-Regular-1.200.woff2') format('woff2');
+  src: url('/fonts/Pizzascript10px-Regular-1.200-200pct.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
-  size-adjust: 200%;
 }

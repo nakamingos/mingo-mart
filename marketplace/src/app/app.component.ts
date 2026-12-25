@@ -87,8 +87,9 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // The pixel-art icons on whole screen pixels, at any screen scale
-    startIconSnapping();
+    // The pixel-art icons on whole screen pixels, at any screen scale. Outside Angular: its listeners
+    // would have the whole site checked for changes on every scroll event.
+    this.zone.runOutsideAngular(() => startIconSnapping());
 
     this.router.events.pipe(
       ////////////////////////

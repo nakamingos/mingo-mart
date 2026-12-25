@@ -74,7 +74,14 @@ export function startIconSnapping(): void {
   new MutationObserver(() => queue(true)).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', () => queue(true));
   // Anything scrolling (the page, a panel) can leave icons between screen pixels: lined up again
-  document.addEventListener('scroll', () => queue(false), { capture: true, passive: true });
+  // (once it stops on touch screens: every frame is a lot of work for old phones).
+  const touch = matchMedia('(hover: none)');
+  let settled: ReturnType<typeof setTimeout> | undefined;
+  document.addEventListener('scroll', () => {
+    if (!touch.matches) return queue(false);
+    clearTimeout(settled);
+    settled = setTimeout(() => queue(false), 150);
+  }, { capture: true, passive: true });
   document.addEventListener('transitionend', () => queue(false), true);
   document.addEventListener('animationend', () => queue(false), true);
 
@@ -92,6 +99,9 @@ export function startIconSnapping(): void {
 
 /** The icons fitted last time, and where their art's grid starts in each (CSS pixels) */
 let fitted: { icon: HTMLElement; originX: number; originY: number }[] = [];
+
+/** How far each icon is nudged now (CSS pixels); none if it isn't */
+const nudges = new WeakMap<HTMLElement, [number, number]>();
 
 /** Up to the next 1/64px, the step the browser stores sizes in (a hair under would lose a pixel) */
 function up64(value: number): number {
@@ -196,19 +206,26 @@ function resizeAll(dpr: number): void {
   });
 }
 
-/** Each fitted icon nudged so its art's grid starts on a screen pixel */
+/**
+ * Each fitted icon nudged so its art's grid starts on a screen pixel. Only icons whose nudge changes
+ * are touched: any change makes the browser draw that part of the page again.
+ */
 function alignAll(dpr: number): void {
   fitted = fitted.filter(({ icon }) => icon.isConnected);
-  for (const { icon } of fitted) icon.style.translate = '';
   const rects = fitted.map(({ icon }) => icon.getBoundingClientRect());
   fitted.forEach(({ icon, originX, originY }, i) => {
     const { x, y, width } = rects[i];
     if (!width) return;
-    const artX = (x + originX) * dpr;
-    const artY = (y + originY) * dpr;
-    const dx = (Math.round(artX) - artX) / dpr;
-    const dy = (Math.round(artY) - artY) / dpr;
-    if (Math.abs(dx) > 1e-3 || Math.abs(dy) > 1e-3) icon.style.translate = `${dx}px ${dy}px`;
+    const [nowX, nowY] = nudges.get(icon) ?? [0, 0];
+    // Where it is without its nudge
+    const artX = (x - nowX + originX) * dpr;
+    const artY = (y - nowY + originY) * dpr;
+    let dx = (Math.round(artX) - artX) / dpr;
+    let dy = (Math.round(artY) - artY) / dpr;
+    if (Math.abs(dx) <= 1e-3 && Math.abs(dy) <= 1e-3) dx = dy = 0;
+    if (Math.abs(dx - nowX) <= 1e-3 && Math.abs(dy - nowY) <= 1e-3) return;
+    nudges.set(icon, [dx, dy]);
+    icon.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
   });
 }
 

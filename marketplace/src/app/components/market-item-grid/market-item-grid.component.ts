@@ -6,7 +6,7 @@ import { RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
-import { WaIntersectionObserver } from '@ng-web-apis/intersection-observer';
+import { InViewDirective } from '@/directives/in-view.directive';
 import { formatEther } from 'viem';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
@@ -82,7 +82,7 @@ const PHONE_RANK_COLUMNS: TableColumn[] = [
     LazyImageModule,
     ArtworkContrastDirective,
     NgxPaginationModule,
-    WaIntersectionObserver,
+    InViewDirective,
 
     VenueLogoComponent,
     WalletAddressDirective,
@@ -597,31 +597,22 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     this.selectedChange.emit(this.selected);
   }
 
-  onIntersection($event: IntersectionObserverEntry[]): void {
-    if (!this.observe || !this.marketItemData) return;
+  /** Near the end of the rendered items: renders more. (Called outside Angular: see appInView) */
+  itemInView = (item: HTMLElement): void => {
+    if (!this.marketItemData) return;
 
-    $event.forEach((entry) => {
-      if (entry.isIntersecting) {
+    const index = Number(item.dataset['index']) + 1;
+    const rendered = this.childrenLength();
+    const atEnd = index >= rendered - 50;
+    const limit = !atEnd ? this.limit : this.limit >= this.total ? this.total : rendered + 250;
+    const showLoadMore = this.hasMoreToLoad();
+    if (limit === this.limit && showLoadMore === this.showLoadMore) return;
 
-        const target = entry.target as HTMLElement;
-        const index = Number(target.dataset.index) + 1;
-        const limit = this.limit;
-
-        // console.log({
-        //   children: this.childrenLength(),
-        //   index,
-        //   limit,
-        //   total: this.total,
-        // });
-
-        if (index >= (this.childrenLength() - 50)) {
-          this.limit = this.limit >= this.total ? this.total : this.childrenLength() + 250;
-        }
-
-        this.showLoadMore = this.hasMoreToLoad();
-      }
+    this.zone.run(() => {
+      this.limit = limit;
+      this.showLoadMore = showLoadMore;
     });
-  }
+  };
 
   loadMore() {
     if (this.marketType === 'all') {

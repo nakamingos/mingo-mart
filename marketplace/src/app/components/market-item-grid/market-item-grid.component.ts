@@ -67,6 +67,12 @@ const TABLE_COLUMNS: Record<TableColumn['key'], TableColumn> = {
   received: { key: 'received', label: 'Received', sorts: [SortOption.RECENTLY_RECEIVED, SortOption.OLDEST_RECEIVED], ascending: SortOption.OLDEST_RECEIVED, width: '9rem' },
 };
 
+/** A collection's table on phones, sorted by rank */
+const PHONE_RANK_COLUMNS: TableColumn[] = [
+  { ...TABLE_COLUMNS.rank, width: '5.5rem' },
+  { ...TABLE_COLUMNS.price, width: '9.5rem' },
+];
+
 @Component({
   selector: 'app-market-item-grid',
   standalone: true,
@@ -225,8 +231,9 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     const owned = this.marketType === 'owned';
     const rankSorted = this.activeSort === SortOption.RANK_HIGH || this.activeSort === SortOption.RANK_LOW;
     if (!owned) {
-      // A collection's (or group's) For Sale, Auctions and All. Phones: only the price.
-      if (this.isMobile()) return [TABLE_COLUMNS.price];
+      // A collection's (or group's) For Sale, Auctions and All. Phones: only the price
+      // (and the rank, sorted by it; both narrower, to fit a 360px screen).
+      if (this.isMobile()) return rankSorted ? PHONE_RANK_COLUMNS : [TABLE_COLUMNS.price];
       return [
         ...(rankSorted ? [TABLE_COLUMNS.rank] : []),
         TABLE_COLUMNS.price,
@@ -337,8 +344,8 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   private onScroll = (event: Event) => {
     const rows = event.target as HTMLElement;
     if (!rows.classList?.contains('items')) return;
-    const head = (this.el.nativeElement as HTMLElement).querySelector(':scope > .table-head-wrapper');
-    if (head) head.scrollLeft = rows.scrollLeft;
+    const head = (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>(':scope > .table-head-wrapper > .table-head');
+    if (head) head.style.transform = `translateX(${-rows.scrollLeft}px)`;
   };
 
   ngAfterViewInit(): void {

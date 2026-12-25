@@ -71,9 +71,9 @@
 
             border: none;
             // True black in both themes, darker than --black, which vanishes on dark items (dark tables:
-            // green, below); pink when checked
+            // green, below). The fill is the same in both: faint lime, full pink when checked
             box-shadow: 0 0 0 .3rem #000000;
-            background-color: rgba(var(--background), .3);
+            background-color: rgba(var(--green), .3);
 
             width: 1.4rem;
             height: 1.4rem;
@@ -656,6 +656,31 @@
 
       .table-head-wrapper {
         overflow: hidden;
+
+        // Headings go behind the pinned images' column
+        &:before {
+          content: '';
+          position: absolute;
+          z-index: 1;
+          top: 0;
+          bottom: 1px;
+          left: 0;
+          width: calc(var(--row-image) + var(--row-padding));
+          background-color: rgba(var(--background), 1);
+        }
+      }
+
+      // The images stay at the left while the rest of the row (its checkbox too) scrolls behind
+      // them; the page's colour around each, to the row's edges
+      .item:not(.more) .image-wrapper {
+        position: sticky;
+        left: 0;
+        z-index: 3;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        background-color: rgba(var(--background), 1);
+        box-shadow: 0 0 0 var(--row-padding) rgba(var(--background), 1);
       }
 
       // The headings move with the rows' sideways scrolling, by the browser itself, so they never

@@ -1,12 +1,28 @@
 import { createSelector } from '@ngrx/store';
 
 import { GlobalState, ChatState } from '@/models/global-state';
+import { chatTabOf } from '@/utils/chat';
 
 export const selectChatState = (state: GlobalState) => state.chatState;
 
 export const selectChatConnected = createSelector(
   selectChatState,
   (state: ChatState) => ({ connected: state.connected, activeInboxId: state.activeInboxId })
+);
+
+export const selectChatIdentity = createSelector(
+  selectChatState,
+  (state: ChatState) => state.identity
+);
+
+export const selectChatTab = createSelector(
+  selectChatState,
+  (state: ChatState) => state.tab
+);
+
+export const selectChatSettingsOpen = createSelector(
+  selectChatState,
+  (state: ChatState) => state.settingsOpen
 );
 
 export const selectChat = createSelector(
@@ -44,7 +60,11 @@ export const selectUnreadConversations = createSelector(
   (state: ChatState) => state.unreadConversations
 );
 
+/** Unread messages in accepted chats: requests and blocked people don't count */
 export const selectUnreadCount = createSelector(
-  selectChatState,
-  (state: ChatState) => state.unreadCount
+  selectConversations,
+  selectUnreadConversations,
+  (conversations, unread) => (conversations ?? [])
+    .filter((conversation) => chatTabOf(conversation) === 'messages')
+    .reduce((total, { id }) => total + (unread?.[id] ?? 0), 0)
 );

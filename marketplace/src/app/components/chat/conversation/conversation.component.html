@@ -1,15 +1,11 @@
 <div class="chat-wrapper">
-  @if ((conversation$ | async); as conversation) {
+  @if (conversation(); as conversation) {
+    @let recipient = conversation.peerAddress;
+    @let slug = activeSlug();
 
-    @let walletAddress = (walletAddress$ | async);
-    @let recipient = chatSvc.getRecipientAddress(conversation, walletAddress);
-    @let activeSlug = (activeSlug$ | async);
-
-    <div
-      class="chat-header">
-
-      <button class="back" (click)="goBack()">
-        <ng-template [ngTemplateOutlet]="backIcon" />
+    <div class="chat-header">
+      <button class="back" aria-label="Back" (click)="goBack()">
+        <i class="arrow-icon left"></i>
       </button>
 
       <div class="image-wrapper">
@@ -20,49 +16,241 @@
         Chatting with
         <!-- Their items in this page's collection; outside one, their wallet page -->
         <a
-          [routerLink]="activeSlug ? ['/', activeSlug, 'market', 'owned'] : ['/', recipient]"
-          [queryParams]="activeSlug ? { address: recipient } : {}">
+          [routerLink]="slug ? ['/', slug, 'market', 'owned'] : ['/', recipient]"
+          [queryParams]="slug ? { address: recipient } : {}">
 
           <app-address [address]="recipient" />
         </a>
       </div>
+
+      <button
+        class="options"
+        aria-label="Chat options"
+        [class.active]="menuOpen()"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="menuOpen.set(!menuOpen())">
+
+        <i class="icon chat-glyph menu"></i>
+      </button>
+
+      @if (menuOpen()) {
+        <button class="options-backdrop" aria-label="Close" (click)="menuOpen.set(false)"></button>
+        <div class="options-menu">
+          <button (click)="sync(conversation)" [disabled]="syncing()">
+            <i class="icon chat-glyph sync"></i> {{ syncing() ? 'Syncing...' : 'Sync chat' }}
+          </button>
+          @if (status() === 'blocked') {
+            <button (click)="menuOpen.set(false); accept(conversation)">
+              <i class="icon chat-glyph block"></i> Unblock
+            </button>
+          } @else {
+            <button class="danger" (click)="block(conversation)">
+              <i class="icon chat-glyph block"></i> Block
+            </button>
+          }
+        </div>
+      }
     </div>
 
-    <div #messages class="messages-wrapper">
-      @for (message of conversation.messages; track message.id) {
-        <div
-          class="chat-message"
-          [class]="message.contentType.typeId"
-          [class.self]="message.self">
+    <div #messages class="messages-wrapper" (scroll)="onScroll()">
+      <div class="messages">
+        @for (row of rows(); track row.message.id) {
+          @let message = row.message;
 
-          <div class="message-inner">
+          @if (row.day) {
+            <div class="day"><span>{{ row.day }}</span></div>
+          }
+
+          @if (message.kind === 'system') {
+            <div class="system">
+              @if (message.membership; as change) {
+                @if (change.added.length) {
+                  @for (address of change.added; track address) {
+                    <app-address [address]="address" />
+                  }
+                  was added
+                } @else {
+                  @for (address of change.removed; track address) {
+                    <app-address [address]="address" />
+                  }
+                  was removed
+                }
+                @if (change.by; as by) {
+                  by <app-address [address]="by" />
+                }
+              } @else {
+                {{ message.content }}
+              }
+            </div>
+          } @else {
             <div
-              class="timestamp"
-              [appTooltip]="message.timestamp | date : 'medium'">
+              class="chat-message"
+              [attr.data-message]="message.id"
+              [class.self]="message.self"
+              [class.first]="row.first"
+              [class.jumped-to]="jumpedTo() === message.id">
 
-              {{ message.timestamp | timeago : true }}
+              @let sender = message.self ? identity()?.address : recipient;
+              @if (row.first && sender) {
+                <div class="sender">
+                  <div class="image-wrapper"><app-avatar [address]="sender" /></div>
+                  <app-address class="name" [address]="sender" />
+                  <span class="time" [appTooltip]="message.timestamp | date : 'medium'">{{ message.timestamp | date : 'shortTime' }}</span>
+                </div>
+              }
+
+              <div class="line">
+                <div
+                  class="bubble"
+                  [class.picture]="message.kind === 'attachment'"
+                  (pointerdown)="startPress($event, message)"
+                  (pointerup)="endPress()"
+                  (pointercancel)="endPress()"
+                  (contextmenu)="onContextMenu($event, message)">
+
+                  @if (message.quote; as quote) {
+                    <button class="quote" (click)="jumpTo(quote.id)">
+                      @if (quote.senderInboxId) {
+                        <span class="who">
+                          @if (isSelf(quote.senderInboxId)) {
+                            You
+                          } @else {
+                            <app-address [address]="recipient" />
+                          }
+                        </span>
+                      }
+                      <span class="text">{{ quote.text }}</span>
+                    </button>
+                  }
+
+                  @for (attachment of message.attachments; track attachment.key) {
+                    <app-chat-attachment
+                      [attachment]="attachment"
+                      [autoLoad]="status() === 'messages'"
+                      (shown)="keepAtBottom()" />
+                  } @empty {
+                    <div class="content">{{ message.content }}</div>
+                  }
+                </div>
+
+                @if (status() !== 'blocked') {
+                  <div class="tools">
+                    <button aria-label="React" appTooltip="React" (click)="openMenu(message)">
+                      <i class="icon chat-glyph react"></i>
+                    </button>
+                    <button aria-label="Reply" appTooltip="Reply" (click)="reply(message)">
+                      <i class="icon chat-glyph reply"></i>
+                    </button>
+                    @if (message.attachments?.length) {
+                      <button aria-label="Save image" appTooltip="Save image" (click)="savePictures(message)">
+                        <i class="icon chat-glyph save"></i>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (message.reactions.length) {
+                <div class="reactions">
+                  @for (reaction of message.reactions; track reaction.emoji) {
+                    <button
+                      [class.mine]="reactedByMe(reaction.inboxIds)"
+                      (click)="toggleReaction(conversation, message, reaction.emoji)">
+
+                      <span class="emoji">{{ reaction.emoji }}</span>
+                      @if (reaction.inboxIds.length > 1) {
+                        <span>{{ reaction.inboxIds.length }}</span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
             </div>
-
-            <div class="content">
-              {{ message.content }}
-            </div>
-          </div>
-        </div>
-      }
-
-      @if (this.error()) {
-        <div class="error">
-          <p [innerHTML]="this.error()"></p>
-        </div>
-      }
+          }
+        }
+      </div>
     </div>
 
-    <form (submit)="sendMessage($event, conversation)">
-      <input type="text" [formControl]="messageInput" [placeholder]="'Your Message'" />
-      <button type="submit">Send</button>
-    </form>
+    @if (error(); as message) {
+      <div class="error" role="alert">
+        <p>{{ message }}</p>
+        <button aria-label="Dismiss" (click)="error.set(null)"><i class="close-icon"></i></button>
+      </div>
+    }
+
+    @if (status() === 'blocked') {
+      <div class="decision">
+        <p>Blocked. You won't hear when they write.</p>
+        <button (click)="accept(conversation)">Unblock</button>
+      </div>
+    } @else {
+      @if (status() === 'requests') {
+        <div class="decision">
+          <p>Accept their chat? Replying accepts it too.</p>
+          <button class="secondary" (click)="block(conversation)">Block</button>
+          <button (click)="accept(conversation)">Accept</button>
+        </div>
+      }
+
+      @if (replyingTo(); as message) {
+        <div class="draft">
+          <div class="quote">
+            <span class="who">
+              Replying to
+              @if (message.self) {
+                yourself
+              } @else {
+                <app-address [address]="recipient" />
+              }
+            </span>
+            <span class="text">{{ message.content }}</span>
+          </div>
+          <button aria-label="Don't reply to it" (click)="replyingTo.set(null)"><i class="close-icon"></i></button>
+        </div>
+      }
+
+      @if (picture(); as picture) {
+        <div class="draft">
+          <img [src]="picture.url" alt="" />
+          <span class="filename">{{ picture.filename }}</span>
+          <button aria-label="Remove picture" [disabled]="sending()" (click)="removePicture()"><i class="close-icon"></i></button>
+        </div>
+      }
+
+      <form (submit)="send($event, conversation)">
+        <label class="attach" appTooltip="Add a picture">
+          <input type="file" aria-label="Add a picture" [accept]="pictureTypes" (change)="onPick($event)" />
+          <i class="icon chat-glyph picture"></i>
+        </label>
+        <input
+          #textInput
+          class="text"
+          type="text"
+          autocomplete="off"
+          [formControl]="messageInput"
+          placeholder="Your message"
+          (paste)="onPaste($event)" />
+        <button type="submit" aria-label="Send" [disabled]="sending()">
+          <i class="icon chat-glyph send"></i>
+        </button>
+      </form>
+    }
+
+    @if (dropping()) {
+      <div class="drop"><p>Drop a picture to add it</p></div>
+    }
+
+    @if (selected(); as message) {
+      <app-message-menu
+        [message]="message"
+        [inboxId]="inboxId()"
+        (react)="toggleReaction(conversation, message, $event)"
+        (reply)="reply(message)"
+        (save)="savePictures(message)"
+        (closed)="selected.set(null)" />
+    }
   } @else {
-    <div #messages class="messages-wrapper">
+    <div class="messages-wrapper">
       <div class="loader">
         loading conversation
         <div class="spinner">
@@ -72,7 +260,3 @@
     </div>
   }
 </div>
-
-<ng-template #backIcon>
-  <i class="arrow-icon left"></i>
-</ng-template>

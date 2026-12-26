@@ -16,6 +16,10 @@
       <app-conversation />
     }
 
+    @if (activeView === 'settings') {
+      <app-chat-settings />
+    }
+
     @if (activeView === 'disabled') {
       <div class="message-wrapper">
         <p>Chat is currently disabled for maintenance. BRB.</p>

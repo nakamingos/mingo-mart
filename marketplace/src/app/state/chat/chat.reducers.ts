@@ -6,6 +6,7 @@ import * as actions from './chat.actions';
 export const initialState: ChatState = {
   connected: false,
   activeInboxId: undefined,
+  identity: null,
 
   active: false,
   activeConversationId: null,
@@ -15,23 +16,30 @@ export const initialState: ChatState = {
   hasAccount: false,
   signingIn: false,
   conversations: null,
+  tab: 'messages',
+  settingsOpen: false,
 
   newConversationError: null,
 
   unreadConversations: null,
-  unreadCount: 0,
 };
 
 export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
   initialState,
-  on(actions.setChatConnected, (state, { connected, activeInboxId }) => {
-    return { ...state, connected, activeInboxId, newConversationError: null };
+  on(actions.setChatConnected, (state, { connected, activeInboxId, identity }) => {
+    return { ...state, connected, activeInboxId, identity, newConversationError: null };
   }),
   on(actions.setChat, (state, { active, activeConversationId }) => {
-    return { ...state, active, activeConversationId: activeConversationId ?? null, newConversationError: null };
+    return { ...state, active, activeConversationId: activeConversationId ?? null, settingsOpen: false, newConversationError: null };
   }),
   on(actions.resetChatSession, (state) => {
     return { ...initialState, active: state.active };
+  }),
+  on(actions.setChatSettingsOpen, (state, { open }) => {
+    return { ...state, settingsOpen: open, newConversationError: null };
+  }),
+  on(actions.setChatTab, (state, { tab }) => {
+    return { ...state, tab, newConversationError: null };
   }),
   on(actions.setChatSigningIn, (state, { signingIn }) => {
     return { ...state, signingIn };
@@ -55,19 +63,11 @@ export const chatReducer: ActionReducer<ChatState, Action> = createReducer(
     return { ...state, newConversationError: error };
   }),
   on(actions.setUnreadConversations, (state, { unreadConversations }) => {
-    return {
-      ...state,
-      unreadConversations,
-      unreadCount: unreadConversations ? Object.values(unreadConversations).reduce((acc, count) => acc + count, 0) : 0
-    };
+    return { ...state, unreadConversations };
   }),
   on(actions.clearUnreadForConversation, (state, { conversationId }) => {
     if (!state.unreadConversations?.[conversationId]) return state;
     const { [conversationId]: removed, ...remainingUnread } = state.unreadConversations;
-    return {
-      ...state,
-      unreadConversations: remainingUnread,
-      unreadCount: Object.values(remainingUnread).reduce((acc, count) => acc + count, 0)
-    };
+    return { ...state, unreadConversations: remainingUnread };
   }),
 );

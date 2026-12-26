@@ -3,183 +3,177 @@
   <h2>Mingo Mart P2P Chat (beta)</h2>
 </div>
 
-@if (walletConnected$ | async) {
+@let walletConnected = walletConnected$ | async;
 
-  <!-- Passcode login (Disabled) -->
-  @if (usePasscode) {
-    <div class="passcode-form-wrapper">
-      @if (loading()) {
-        <div class="loading-wrapper">
-          <p>Loading...</p>
-          <img src="/loader-dark.gif" width="15" height="15" alt="" />
-        </div>
+<!-- Passcode login (Disabled) -->
+@if (usePasscode && walletConnected) {
+  <div class="passcode-form-wrapper">
+    @if (loading()) {
+      <div class="loading-wrapper">
+        <p>Loading...</p>
+        <img src="/loader-dark.gif" width="15" height="15" alt="" />
+      </div>
+    }
+
+    <div class="form-title-wrapper">
+      @if (hasAccount$ | async; as hasAccount) {
+        <h2>Enter your passcode</h2>
+      } @else {
+        @if (confirmingPasscode()) {
+          <h2>Confirm passcode</h2>
+          <h3>Enter your passcode again.</h3>
+        } @else {
+          <h2>Create a passcode</h2>
+          <h3>Create a passcode to start chatting.</h3>
+        }
       }
+    </div>
 
-      <div class="form-title-wrapper">
+    @if (confirmingPasscode()) {
+      <form
+        autocomplete="off"
+        class="passcode-form"
+        [formGroup]="passcodeConfirmForm"
+        (submit)="$event.preventDefault()">
+
+        <div class="passcode-section">
+          <div class="inputs-row">
+            @for (i of [0,1,2,3]; track i) {
+              <input
+                #confirmInput
+                type="number"
+                min="0"
+                max="9"
+                maxlength="1"
+                class="passcode-input"
+                [formControlName]="'c'+i"
+                required
+                (input)="onInput($event, i, 'confirm')"
+                (focus)="onFocus($event)"
+              >
+            }
+          </div>
+        </div>
+      </form>
+    } @else {
+      <form
+        autocomplete="off"
+        class="passcode-form"
+        [formGroup]="passcodeForm"
+        (submit)="$event.preventDefault()">
+
+        <div class="passcode-section">
+          <div class="inputs-row">
+            @for (i of [0,1,2,3]; track i) {
+              <input
+                #passcodeInput
+                type="number"
+                min="0"
+                max="9"
+                maxlength="1"
+                class="passcode-input"
+                [formControlName]="'d'+i"
+                required
+                (input)="onInput($event, i, 'passcode')"
+                (focus)="onFocus($event)"
+              >
+            }
+          </div>
+        </div>
+      </form>
+    }
+
+    @if (passcodeError(); as passcodeError) {
+      <div class="error-message">
+        {{ passcodeError }}
+      </div>
+    }
+
+    <div class="actions-wrapper">
+      @if (passcodeError()) {
+        <button
+          (click)="startOver()">
+
+          Start Over
+        </button>
+      } @else {
         @if (hasAccount$ | async; as hasAccount) {
-          <h2>Enter your passcode</h2>
+          <button
+            #signInButton
+            (click)="signIn()">
+
+            Sign In
+          </button>
         } @else {
           @if (confirmingPasscode()) {
-            <h2>Confirm passcode</h2>
-            <h3>Enter your passcode again.</h3>
-          } @else {
-            <h2>Create a passcode</h2>
-            <h3>Create a passcode to start chatting.</h3>
-          }
-        }
-      </div>
-
-      @if (confirmingPasscode()) {
-        <form
-          autocomplete="off"
-          class="passcode-form"
-          [formGroup]="passcodeConfirmForm"
-          (submit)="$event.preventDefault()">
-
-          <div class="passcode-section">
-            <div class="inputs-row">
-              @for (i of [0,1,2,3]; track i) {
-                <input
-                  #confirmInput
-                  type="number"
-                  min="0"
-                  max="9"
-                  maxlength="1"
-                  class="passcode-input"
-                  [formControlName]="'c'+i"
-                  required
-                  (input)="onInput($event, i, 'confirm')"
-                  (focus)="onFocus($event)"
-                >
-              }
-            </div>
-          </div>
-        </form>
-      } @else {
-        <form
-          autocomplete="off"
-          class="passcode-form"
-          [formGroup]="passcodeForm"
-          (submit)="$event.preventDefault()">
-
-          <div class="passcode-section">
-            <div class="inputs-row">
-              @for (i of [0,1,2,3]; track i) {
-                <input
-                  #passcodeInput
-                  type="number"
-                  min="0"
-                  max="9"
-                  maxlength="1"
-                  class="passcode-input"
-                  [formControlName]="'d'+i"
-                  required
-                  (input)="onInput($event, i, 'passcode')"
-                  (focus)="onFocus($event)"
-                >
-              }
-            </div>
-          </div>
-        </form>
-      }
-
-      @if (passcodeError(); as passcodeError) {
-        <div class="error-message">
-          {{ passcodeError }}
-        </div>
-      }
-
-      <div class="actions-wrapper">
-        @if (passcodeError()) {
-          <button
-            (click)="startOver()">
-
-            Start Over
-          </button>
-        } @else {
-          @if (hasAccount$ | async; as hasAccount) {
             <button
-              #signInButton
-              (click)="signIn()">
+              #createAccountButton
+              (click)="createAccount()">
 
-              Sign In
+              Create Account
             </button>
           } @else {
-            @if (confirmingPasscode()) {
-              <button
-                #createAccountButton
-                (click)="createAccount()">
+            <button
+              #verifyPasscodeButton
+              (click)="verifyPasscode()">
 
-                Create Account
-              </button>
-            } @else {
-              <button
-                #verifyPasscodeButton
-                (click)="verifyPasscode()">
-
-                Confirm Passcode
-              </button>
-            }
+              Confirm Passcode
+            </button>
           }
         }
-      </div>
-    </div>
-  } @else {
-    @let inboxStatus = inbox();
-    @let devices = limit();
-    <div class="onboard-wrapper">
-      @if (devices) {
-        <!-- The inbox is on as many devices as XMTP allows: some go to make room for this one -->
-        <p>Your inbox is on {{ devices.installations.length }} devices, the most XMTP allows. Pick any to remove: they lose this chat. Your wallet asks you to sign twice, to remove them and to add this browser.</p>
-        <ul class="devices">
-          @for (device of devices.installations; track device.id) {
-            <li>
-              <label>
-                <input type="checkbox" [checked]="selected().has(device.id)" (change)="toggleDevice(device.id)" [disabled]="working()" />
-                <span>Added {{ device.added ? (device.added | date: 'MMM d, y, h:mm a') : 'at an unknown time' }}</span>
-                <span class="device-id">{{ device.id.slice(0, 6) }}</span>
-              </label>
-            </li>
-          }
-        </ul>
-        @if (error(); as message) {
-          <p class="error-message">{{ message }}</p>
-        }
-        <div class="buttons">
-          <button class="secondary" (click)="limit.set(null)" [disabled]="working()">Back</button>
-          <button (click)="removeAndSignIn()" [disabled]="working() || !selected().size">
-            {{ working() ? 'Signing...' : 'Remove ' + selected().size + ' and sign in' }}
-          </button>
-        </div>
-      } @else if ((signingIn$ | async) || inboxStatus === 'checking') {
-        <p>Signing in...</p>
-      } @else {
-        @if (inboxStatus && inboxStatus !== 'error' && inboxStatus.inboxId) {
-          <p>You already have an inbox. Sign in to use it in this browser.</p>
-        } @else if (inboxStatus === 'error') {
-          <p>Couldn't check for your inbox. Sign in to use it, or to make one.</p>
-        } @else {
-          <p>Looks like you don't have an inbox set up yet. Create one to get started.</p>
-        }
-        @if (error(); as message) {
-          <p class="error-message">{{ message }}</p>
-        }
-        <button (click)="signInHere()" [disabled]="working()">
-          @if (working()) {
-            Signing...
-          } @else if (inboxStatus && inboxStatus !== 'error' && inboxStatus.inboxId) {
-            Sign In
-          } @else {
-            Create Inbox
-          }
-        </button>
       }
     </div>
-  }
+  </div>
 } @else {
-  <div class="connect-wallet-wrapper">
-    <p>Connect your wallet to get started.</p>
-    <button class="connect" (click)="web3Svc.connect()">Connect Wallet</button>
+  @let inboxStatus = inbox();
+  @let devices = limit();
+  <div class="onboard-wrapper">
+    @if (devices) {
+      <!-- The inbox is on as many devices as XMTP allows: some go to make room for this one -->
+      <p>Your inbox is on {{ devices.installations.length }} devices, the most XMTP allows. Pick any to remove: they lose this chat. Your wallet asks you to sign twice, to remove them and to add this browser.</p>
+      <app-device-list [devices]="devices.installations" [(selected)]="selected" [disabled]="!!working()" />
+      @if (error(); as message) {
+        <p class="error-message">{{ message }}</p>
+      }
+      <div class="buttons">
+        <button class="secondary" (click)="limit.set(null)" [disabled]="working()">Back</button>
+        <button (click)="removeAndSignIn()" [disabled]="working() || !selected().size">
+          {{ working() ? 'Signing...' : 'Remove ' + selected().size + ' and sign in' }}
+        </button>
+      </div>
+    } @else if (signingIn$ | async) {
+      <p>Signing in...</p>
+    } @else {
+      @if (!walletConnected) {
+        <p>Chat as your wallet, or as a burner: a new identity made just for chatting.</p>
+      } @else if (inboxStatus === 'checking') {
+        <p>Checking for your inbox...</p>
+      } @else if (inboxStatus && inboxStatus !== 'error' && inboxStatus.inboxId) {
+        <p>Your wallet already has an inbox. Sign in to use it in this browser.</p>
+      } @else if (inboxStatus === 'error') {
+        <p>Couldn't check for your wallet's inbox. Sign in to use it, or to make one.</p>
+      } @else {
+        <p>Your wallet doesn't have an inbox yet. Sign in to make one.</p>
+      }
+      @if (error(); as message) {
+        <p class="error-message">{{ message }}</p>
+      }
+      <div class="sign-in">
+        <button (click)="signInWithWallet()" [disabled]="working()">
+          {{ working() === 'wallet' ? 'Signing...' : 'Sign in with wallet' }}
+        </button>
+        <button class="secondary" (click)="signInWithBurner()" [disabled]="working()">
+          {{ working() === 'burner' ? 'Signing in...' : 'Sign in with burner' }}
+        </button>
+      </div>
+      <p class="note">
+        @if (burner(); as identity) {
+          Your burner <app-address [address]="identity.address" /> is saved in this browser, for chat only.
+        } @else {
+          A burner is saved in this browser, for chat only.
+        }
+      </p>
+    }
   </div>
 }
 

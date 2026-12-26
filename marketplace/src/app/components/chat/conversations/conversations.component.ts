@@ -5,22 +5,22 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TimeagoModule } from 'ngx-timeago';
 import { LazyImageModule } from '@/modules/lazy-image.module';
-import { async, combineLatest, filter, map, tap, withLatestFrom } from 'rxjs';
+import { combineLatest, map } from 'rxjs';
 
 import { GlobalState } from '@/models/global-state';
 
 import { AvatarComponent } from "@/components/avatar/avatar.component";
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
-import { selectConversations, selectNewConversationError, selectUnreadConversations } from '@/state/chat/chat.selectors';
+import { selectChatIdentity, selectChatTab, selectConversations, selectNewConversationError, selectUnreadConversations } from '@/state/chat/chat.selectors';
 
-import { setChat, setCreateConversationWithAddress, setNewConversationError } from '@/state/chat/chat.actions';
-import { ChatService } from '@/services/chat.service';
+import { setChat, setChatSettingsOpen, setChatTab, signOutOfChat, setCreateConversationWithAddress, setNewConversationError } from '@/state/chat/chat.actions';
 import { Web3Service } from '@/services/web3.service';
 
 import { environment } from '@environments/environment';
-import { selectWalletAddress } from '@/state/app/app-state.selectors';
-import { NormalizedConversation } from '@/models/chat';
+import { ChatTab } from '@/models/chat';
+import { chatTabOf } from '@/utils/chat';
+import { TooltipDirective } from '@/directives/tooltip.directive';
 
 @Component({
   standalone: true,
@@ -31,6 +31,7 @@ import { NormalizedConversation } from '@/models/chat';
     ReactiveFormsModule,
     NgTemplateOutlet,
 
+    TooltipDirective,
     WalletAddressDirective,
     AvatarComponent
 ],
@@ -45,22 +46,28 @@ export class ConversationsComponent {
 
   agentAddress = environment.agent.address.toLowerCase();
 
+  tabs: { id: ChatTab, label: string }[] = [
+    { id: 'messages', label: 'Messages' },
+    { id: 'requests', label: 'Requests' },
+    { id: 'blocked', label: 'Blocked' },
+  ];
+  tab$ = this.store.select(selectChatTab);
+  identity$ = this.store.select(selectChatIdentity);
+
+  /** The open tab's chats; null until they're read */
   conversations$ = combineLatest([
     this.store.select(selectConversations),
-    this.store.select(selectUnreadConversations)
+    this.store.select(selectUnreadConversations),
+    this.tab$,
   ]).pipe(
-    map(([conversations, unreadConversations]) => {
-      if (!conversations) return [];
-      return [...conversations].map((conversation) => {
+    map(([conversations, unreadConversations, tab]) => {
+      if (!conversations) return null;
+      return conversations.filter((conversation) => chatTabOf(conversation) === tab).map((conversation) => {
         return { ...conversation, unreadCount: unreadConversations?.[conversation.id] ?? 0 };
       }).sort((a, b) => {
-        const agentAddress = environment.agent.address.toLowerCase();
-        const aAddress = a.members[0]?.identifier?.toLowerCase();
-        const bAddress = b.members[0]?.identifier?.toLowerCase();
-
         // Agent conversations always come first
-        const aIsAgent = aAddress === agentAddress;
-        const bIsAgent = bAddress === agentAddress;
+        const aIsAgent = a.peerAddress === this.agentAddress;
+        const bIsAgent = b.peerAddress === this.agentAddress;
 
         if (aIsAgent && !bIsAgent) return -1;
         if (!aIsAgent && bIsAgent) return 1;
@@ -69,19 +76,13 @@ export class ConversationsComponent {
         return b.timestamp.getTime() - a.timestamp.getTime();
       })
     }),
-    // tap((conversations) => console.log({conversations}))
   );
 
-  unreadConversations$ = this.store.select(selectUnreadConversations).pipe(
-    withLatestFrom(this.conversations$),
-    map(([unreadConversations, conversations]) => {
-      return conversations.map((conversation) => {
-        return { ...conversation, unreadCount: unreadConversations?.[conversation.id] ?? 0 };
-      });
-    })
+  counts$ = this.store.select(selectConversations).pipe(
+    map((conversations) => ({
+      requests: conversations?.filter((conversation) => chatTabOf(conversation) === 'requests').length ?? 0,
+    })),
   );
-
-  walletAddress$ = this.store.select(selectWalletAddress);
 
   newConversationError$ = this.store.select(selectNewConversationError);
 
@@ -90,9 +91,21 @@ export class ConversationsComponent {
 
   constructor(
     private store: Store<GlobalState>,
-    public chatSvc: ChatService,
     private web3Svc: Web3Service
   ) {}
+
+  setTab(tab: ChatTab) {
+    this.closeNewConversation();
+    this.store.dispatch(setChatTab({ tab }));
+  }
+
+  openSettings() {
+    this.store.dispatch(setChatSettingsOpen({ open: true }));
+  }
+
+  signOut() {
+    this.store.dispatch(signOutOfChat({}));
+  }
 
   newConversation() {
     this.clearError();

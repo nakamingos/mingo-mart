@@ -1,0 +1,20 @@
+@if (file(); as file) {
+  @if (file.picture) {
+    <img [src]="file.url" [alt]="file.filename || 'Picture'" [class.pixel-art]="small()" (load)="onLoad($event)" />
+  } @else {
+    <a class="placeholder" [href]="file.url" [download]="file.filename || 'file'">
+      <i class="icon chat-glyph save"></i>
+      <span>{{ file.filename || 'Save file' }}</span>
+    </a>
+  }
+} @else if (state() === 'loading') {
+  <div class="placeholder">Loading...</div>
+} @else {
+  <button class="placeholder" (click)="load()">
+    <i class="icon chat-glyph picture"></i>
+    <span>{{ state() === 'failed' ? "Couldn't load it. Try again" : 'Show picture' }}</span>
+    @if (attachment().remoteHost; as host) {
+      <span class="host">From {{ host }}, which will see your IP address</span>
+    }
+  </button>
+}

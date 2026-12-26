@@ -4,7 +4,7 @@ import { MarketState } from './market.state';
 import { AdminAuthState } from './admin-auth.state';
 
 import { Theme } from './theme';
-import { NormalizedConversation, NormalizedConversationWithMessages } from './chat';
+import { ChatIdentity, ChatTab, NormalizedConversation, NormalizedConversationWithMessages } from './chat';
 
 export interface GlobalState {
   appState: AppState;
@@ -98,8 +98,13 @@ export interface ChatState {
 
   connected: boolean;
   activeInboxId: string | undefined;
+  /** Who's signed in to chat: the wallet, or this browser's burner */
+  identity: ChatIdentity | null;
 
   hasAccount: boolean;
+
+  tab: ChatTab;
+  settingsOpen: boolean;
 
   conversations: NormalizedConversation[] | null;
   activeConversation: NormalizedConversationWithMessages | null;
@@ -108,7 +113,6 @@ export interface ChatState {
   newConversationError: string | null;
 
   unreadConversations: UnreadConversations | null;
-  unreadCount: number;
 }
 
 // Object-based structure for easier updates by conversation ID

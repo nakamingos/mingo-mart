@@ -1,0 +1,17 @@
+// The chat's icons: 12 x 12 pixel art in /buttons/, in the colour of the text around them. --size is
+// their width, a multiple of 12px so their pixels are whole. (".icon" is what icon-snap.ts fits.)
+.icon.chat-glyph {
+  --size: 1.2rem;
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  background-color: currentColor;
+  mask: center / contain no-repeat;
+
+  @each $name in reply, react, picture, send, save, sync, block, trash, copy, menu, settings {
+    &.#{$name} {
+      mask-image: url('/buttons/#{$name}_12px.svg');
+    }
+  }
+}

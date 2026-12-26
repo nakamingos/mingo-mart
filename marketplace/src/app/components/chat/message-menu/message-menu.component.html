@@ -1,0 +1,53 @@
+<button class="backdrop" aria-label="Close" (click)="close()"></button>
+
+<div class="panel">
+  <div class="quick">
+    @for (emoji of quick; track emoji) {
+      <button class="emoji" [class.mine]="mine().has(emoji)" (click)="react.emit(emoji)">{{ emoji }}</button>
+    }
+    <button class="more" [class.active]="picking()" aria-label="More emoji" (click)="picking() ? picking.set(false) : openPicker()">
+      <span>{{ picking() ? '-' : '+' }}</span>
+    </button>
+  </div>
+
+  @if (picking()) {
+    @if (categories(); as categories) {
+      <input
+        #searchInput
+        type="text"
+        placeholder="Search emoji"
+        [value]="search()"
+        (input)="search.set(searchInput.value)" />
+
+      <div class="categories">
+        @for (option of categories; track option.name; let index = $index) {
+          <button
+            class="emoji"
+            [class.active]="!search() && category() === index"
+            [attr.aria-label]="option.name"
+            (click)="setCategory(index)">{{ option.emoji[0][0] }}</button>
+        }
+      </div>
+
+      <div #grid class="grid">
+        @for (item of shown(); track item[0]) {
+          <button class="emoji" [class.mine]="mine().has(item[0])" [attr.aria-label]="item[1]" (click)="react.emit(item[0])">{{ item[0] }}</button>
+        } @empty {
+          <p>No emoji found.</p>
+        }
+      </div>
+    } @else {
+      <p>{{ failed() ? "Couldn't load the emoji." : 'Loading...' }}</p>
+    }
+  } @else {
+    <div class="actions">
+      <button (click)="reply.emit()"><i class="icon chat-glyph reply"></i> Reply</button>
+      @if (message().kind === 'text') {
+        <button (click)="copy()"><i class="icon chat-glyph copy"></i> Copy</button>
+      }
+      @if (message().attachments?.length) {
+        <button (click)="save.emit()"><i class="icon chat-glyph save"></i> Save image</button>
+      }
+    </div>
+  }
+</div>

@@ -3,46 +3,55 @@ import { Injectable } from '@angular/core';
 import { Action, Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 
+import { ConsentState } from '@xmtp/browser-sdk';
+
+import { ChatIdentity } from '@/models/chat';
 import { GlobalState, Notification, UnreadConversations } from '@/models/global-state';
 
-import { Observable, EMPTY, concat, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, combineLatest, mergeMap, takeUntil } from 'rxjs';
+import { Observable, EMPTY, concat, concatMap, defer, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, mergeMap, takeUntil } from 'rxjs';
 
-import { ChatService } from '@/services/chat.service';
-import { DataService } from '@/services/data.service';
-import { Web3Service } from '@/services/web3.service';
+import { ChatService, sameIdentity } from '@/services/chat.service';
 import { StorageService } from '@/services/storage.service';
 import { UtilService } from '@/services/util.service';
 
-import { setWalletAddress } from '@/state/app/app-state.actions';
 import { selectWalletAddress } from '@/state/app/app-state.selectors';
 
-import { resetChatSession, setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
-import { selectActiveConversation, selectConversations, selectUnreadConversations } from './chat.selectors';
+import { resetChatSession, signOutOfChat, setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
+import { selectActiveConversation, selectChatIdentity, selectConversations, selectUnreadConversations } from './chat.selectors';
 
 import { upsertNotification } from '@/state/notification/notification.actions';
 
 @Injectable()
 export class ChatEffects {
 
-  /** The signed-in wallet's inbox is signed out of: its streams stop */
+  /** The signed-in inbox is signed out of: its streams stop */
   // A getter: fields are set before the constructor's parameters are
-  private get walletChanged$() {
+  private get sessionEnded$() {
     return this.actions$.pipe(ofType(resetChatSession));
   }
 
-  // A different wallet (or none): sign out of the previous one's inbox first, or its chats stay up
-  // and what's sent goes from it
-  hasAccount$ = createEffect(() => this.actions$.pipe(
-    ofType(setWalletAddress),
-    map(({ walletAddress }) => walletAddress?.toLowerCase()),
+  /**
+   * Signs in on its own, on loading the page and when the wallet changes: to the wallet's inbox or
+   * the burner's, whichever was used last. A different wallet (or none) signs out of the previous
+   * one's first, or its chats stay up and what's sent goes from it; a burner stays signed in.
+   */
+  session$ = createEffect(() => this.store.select(selectWalletAddress).pipe(
+    map((walletAddress) => walletAddress?.toLowerCase()),
     distinctUntilChanged(),
-    switchMap((walletAddress) => {
+    switchMap((walletAddress) => from(this.chatSvc.savedIdentity(walletAddress))),
+    filter((identity) => !sameIdentity(identity, this.chatSvc.identity)),
+    // (Not switchMap: a wallet change that changes nothing mustn't stop a burner's sign in)
+    mergeMap((identity) => {
       this.chatSvc.disconnectXmtp();
-      if (!walletAddress) return of(resetChatSession());
+      if (!identity) return of(resetChatSession());
       return concat(
         of(resetChatSession()),
-        from(this.chatSvc.hasStoredUserSalt(walletAddress as `0x${string}`)).pipe(
-          map((hasAccount) => setHasAccount({ hasAccount })),
+        from(this.chatSvc.hasStoredUserSalt(identity.address)).pipe(
+          mergeMap((hasAccount) => concat(
+            of(setHasAccount({ hasAccount })),
+            hasAccount ? this.connect(identity) : EMPTY,
+          )),
+          takeUntil(this.sessionEnded$),
         ),
       );
     }),
@@ -50,130 +59,85 @@ export class ChatEffects {
 
   // If it can't (this browser's chat data is gone, or it isn't one of the inbox's devices any more),
   // the chat window offers to sign in
-  loginAccount$ = createEffect(() => this.actions$.pipe(
-    ofType(setHasAccount),
-    withLatestFrom(this.store.select(selectWalletAddress)),
-    filter(([{ hasAccount }, walletAddress]) => !!hasAccount && !!walletAddress),
-    switchMap(([_, walletAddress]) => concat(
+  private connect(identity: ChatIdentity): Observable<Action> {
+    return concat(
       of(setChatSigningIn({ signingIn: true })),
-      from(this.chatSvc.connectExistingXmtpUser('', walletAddress!.toLowerCase() as `0x${string}`)).pipe(
-        map(({ connected, activeInboxId }) => setChatConnected({ connected, activeInboxId })),
+      defer(() => this.chatSvc.connectExistingXmtpUser('', identity)).pipe(
+        map((session) => setChatConnected(session)),
         catchError((error) => {
           console.warn('Could not sign in to XMTP on its own', error);
           return EMPTY;
         }),
       ),
       of(setChatSigningIn({ signingIn: false })),
-    ).pipe(takeUntil(this.walletChanged$))),
+    );
+  }
+
+  signOut$ = createEffect(() => this.actions$.pipe(
+    ofType(signOutOfChat),
+    concatMap(async ({ deleteBurner }) => {
+      this.chatSvc.disconnectXmtp();
+      await this.chatSvc.setMode('signed-out');
+      if (deleteBurner) await this.chatSvc.deleteBurner();
+      return resetChatSession();
+    }),
   ));
+
+  // The one signed in to is the one to sign in to next time
+  rememberIdentity$ = createEffect(() => this.actions$.pipe(
+    ofType(setChatConnected),
+    tap(({ identity }) => this.chatSvc.setMode(identity.kind)),
+  ), { dispatch: false });
 
   conversations$ = createEffect(() => this.actions$.pipe(
     ofType(setChatConnected),
-    withLatestFrom(this.store.select(selectWalletAddress)),
-    filter(([{ connected }, walletAddress]) => connected && !!walletAddress),
-    switchMap(([_, walletAddress]) => this.chatSvc.listAndStreamAllDms(walletAddress?.toLowerCase() as `0x${string}`).pipe(
-      takeUntil(this.walletChanged$),
-      switchMap((convos) => {
-        // Get the other person's address (not the logged-in user)
-        const otherAddresses = convos.map(convo => {
-          return convo.members?.find(member =>
-            member?.identifier?.toLowerCase() !== walletAddress?.toLowerCase()
-          )?.identifier?.toLowerCase();
-        }).filter((address): address is string => !!address);
-
-        return this.dataSvc.addressesAreHolders(otherAddresses).pipe(
-          map((allowed) => {
-            // console.log({allowed, otherAddresses});
-            const allowedAddresses = allowed?.map((res: any) => res?.address) || [];
-            return convos.filter((convo) => {
-              const otherPersonAddress = convo.members?.find(member =>
-                member?.identifier?.toLowerCase() !== walletAddress?.toLowerCase()
-              )?.identifier?.toLowerCase();
-              return allowedAddresses.includes(otherPersonAddress);
-            });
-          })
-        );
-      }),
-      map((conversations) => setConversations({ conversations })),
-    )),
+    filter(({ connected }) => connected),
+    switchMap(() => this.chatSvc.watchConversations().pipe(takeUntil(this.sessionEnded$))),
+    map((conversations) => setConversations({ conversations })),
   ));
 
   unreadConversations$ = createEffect(() => this.actions$.pipe(
     ofType(setChatConnected),
-    withLatestFrom(this.store.select(selectWalletAddress)),
-    filter(([{ connected }, walletAddress]) => connected && !!walletAddress),
-    switchMap(([_, walletAddress]) => {
-      return this.chatSvc.streamAllMessages(walletAddress as `0x${string}`).pipe(
-        takeUntil(this.walletChanged$),
-        withLatestFrom(
-          this.store.select(selectConversations),
-          this.store.select(selectActiveConversation),
-          this.store.select(selectUnreadConversations)
-        ),
-        switchMap(([streamed, conversations, activeConversation, unreadConversations]) => {
-          // Counted under the conversation as listed (the person may have more than one DM with you)
-          const listed = conversations?.find((conversation) => this.chatSvc.isMessageInConversation(streamed, conversation));
-          const message = { ...streamed, conversationId: listed?.id ?? streamed.conversationId };
+    filter(({ connected }) => connected),
+    switchMap(() => this.chatSvc.watchEvents().pipe(takeUntil(this.sessionEnded$))),
+    withLatestFrom(
+      this.store.select(selectConversations),
+      this.store.select(selectActiveConversation),
+      this.store.select(selectUnreadConversations),
+    ),
+    mergeMap(([event, conversations, activeConversation, unreadConversations]) => {
+      if (event.type !== 'message' || event.message.kind === 'system') return [];
 
-          // If message is for active conversation, clear its unread count
-          if (activeConversation && this.chatSvc.isMessageInConversation(message, activeConversation)) {
-            return of([
-              clearUnreadForConversation({ conversationId: activeConversation.id })
-            ]);
-          }
+      // If message is for active conversation, clear its unread count
+      if (activeConversation && this.chatSvc.isInConversation(event, activeConversation)) {
+        return [clearUnreadForConversation({ conversationId: activeConversation.id })];
+      }
 
-          if (walletAddress === message.senderAddress) return of([]);
+      // Requests are quiet: only people you accepted count and notify
+      if (event.self || event.consentState !== ConsentState.Allowed) return [];
 
-          // Skip if no sender address
-          if (!message.senderAddress) return of([]);
+      // Counted under the conversation as listed (the person may have more than one DM with you)
+      const listed = conversations?.find((conversation) => this.chatSvc.isInConversation(event, conversation));
+      const conversationId = listed?.id ?? event.conversationId;
 
-          // Check if sender is a holder before processing notification
-          return this.dataSvc.addressesAreHolders([message.senderAddress]).pipe(
-            map((allowed) => {
-              const allowedAddresses = allowed?.map((res: any) => res?.address) || [];
-              const isHolderAllowed = allowedAddresses.includes(message.senderAddress?.toLowerCase());
+      const notification = {
+        id: this.utilSvc.createIdFromString(conversationId),
+        timestamp: Date.now(),
+        type: 'chat',
+        function: 'chatMessage',
+        chatAddress: event.peerAddress,
+        conversationId,
+      } as Notification;
 
-              if (!isHolderAllowed) {
-                return []; // Don't process messages from non-holders
-              }
-
-              const notification = {
-                id: this.utilSvc.createIdFromString(message.conversationId),
-                timestamp: Date.now(),
-                type: 'chat',
-                function: 'chatMessage',
-                chatAddress: message.senderAddress,
-                conversationId: message.conversationId,
-              } as Notification;
-
-              // Message is for inactive conversation - increment unread count
-              const existingUnreadCount = unreadConversations?.[message.conversationId];
-              if (existingUnreadCount !== undefined) {
-                return [
-                  upsertNotification({ notification }),
-                  setUnreadConversations({
-                    unreadConversations: {
-                      ...(unreadConversations || {}),
-                      [message.conversationId]: existingUnreadCount + 1
-                    }
-                  })
-                ];
-              }
-
-              return [
-                upsertNotification({ notification }),
-                setUnreadConversations({
-                  unreadConversations: {
-                    ...(unreadConversations || {}),
-                    [message.conversationId]: 1
-                  }
-                })
-              ];
-            })
-          );
+      return [
+        upsertNotification({ notification }),
+        setUnreadConversations({
+          unreadConversations: {
+            ...(unreadConversations || {}),
+            [conversationId]: (unreadConversations?.[conversationId] ?? 0) + 1,
+          },
         }),
-        mergeMap(actions => actions)
-      )
+      ];
     }),
   ));
 
@@ -198,12 +162,23 @@ export class ChatEffects {
   ));
 
   activeConversation$ = createEffect(() => this.actions$.pipe(
-    ofType(setChat),
-    switchMap(({ activeConversationId }) => {
-      if (!activeConversationId) return of(null);
-      return this.chatSvc.getAndStreamConversationMessages(activeConversationId).pipe(takeUntil(this.walletChanged$));
+    ofType(setChat, resetChatSession),
+    map((action) => action.type === setChat.type ? action.activeConversationId : null),
+    distinctUntilChanged(),
+    switchMap((id) => {
+      if (!id) return of(setActiveConversation({ conversation: null }));
+      return concat(
+        // Not the last one's messages while this one's are read
+        of(setActiveConversation({ conversation: null })),
+        defer(() => this.chatSvc.watchConversation(id)).pipe(
+          map((conversation) => setActiveConversation({ conversation })),
+          catchError((error) => {
+            console.error('Could not open the chat', error);
+            return this.showNewConversationError(`Couldn't open that chat. Please try again.`);
+          }),
+        ),
+      );
     }),
-    map((conversation) => setActiveConversation({ conversation })),
   ));
 
   clearUnreadOnActivate$ = createEffect(() => this.actions$.pipe(
@@ -214,13 +189,13 @@ export class ChatEffects {
 
   loadUnreadConversations$ = createEffect(() => this.actions$.pipe(
     ofType(setChatConnected),
-    withLatestFrom(this.store.select(selectWalletAddress)),
-    filter(([{ connected }, walletAddress]) => connected && !!walletAddress),
-    switchMap(([_, walletAddress]) =>
-      from(this.storageSvc.getItem<UnreadConversations>(this.getUnreadStorageKey(walletAddress!), true)).pipe(
+    filter(({ connected }) => connected),
+    switchMap(({ identity }) =>
+      from(this.storageSvc.getItem<UnreadConversations>(this.getUnreadStorageKey(identity.address), true)).pipe(
         map((storedUnreadConversations) =>
           setUnreadConversations({ unreadConversations: storedUnreadConversations || {} })
-        )
+        ),
+        takeUntil(this.sessionEnded$),
       )
     )
   ));
@@ -228,12 +203,11 @@ export class ChatEffects {
   persistUnreadConversations$ = createEffect(() => this.actions$.pipe(
     ofType(setUnreadConversations, clearUnreadForConversation),
     withLatestFrom(
-      this.store.select(selectWalletAddress),
+      this.store.select(selectChatIdentity),
       this.store.select(selectUnreadConversations)
     ),
-    filter(([_, walletAddress, __]) => !!walletAddress),
-    tap(([action, walletAddress, currentUnreadConversations]) => {
-      this.storageSvc.setItem(this.getUnreadStorageKey(walletAddress!), currentUnreadConversations || {}, true);
+    tap(([_, identity, currentUnreadConversations]) => {
+      if (identity) this.storageSvc.setItem(this.getUnreadStorageKey(identity.address), currentUnreadConversations || {}, true);
     })
   ), { dispatch: false });
 
@@ -241,8 +215,6 @@ export class ChatEffects {
     private store: Store<GlobalState>,
     private actions$: Actions,
     private chatSvc: ChatService,
-    private dataSvc: DataService,
-    private web3Svc: Web3Service,
     private storageSvc: StorageService,
     private utilSvc: UtilService,
   ) {}

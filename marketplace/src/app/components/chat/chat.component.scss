@@ -38,6 +38,7 @@
   }
 
   &[data-active-view='conversation'],
+  &[data-active-view='settings'],
   &[data-active-view='login'] {
     .close-icon {
       background-color: rgba(var(--highlight-text), 1);

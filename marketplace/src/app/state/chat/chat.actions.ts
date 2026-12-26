@@ -1,5 +1,5 @@
 import { createAction, props } from '@ngrx/store';
-import { NormalizedConversation, NormalizedConversationWithMessages } from '@/models/chat';
+import { ChatIdentity, ChatTab, NormalizedConversation, NormalizedConversationWithMessages } from '@/models/chat';
 import { UnreadConversations } from '@/models/global-state';
 
 export const setChat = createAction(
@@ -9,13 +9,29 @@ export const setChat = createAction(
 
 export const setChatConnected = createAction(
   '[Chat] Set Chat Connected',
-  props<{ connected: boolean, activeInboxId: string | undefined }>()
+  props<{ connected: boolean, activeInboxId: string | undefined, identity: ChatIdentity }>()
 );
 
-/** Signed out of the previous wallet's inbox: its chats go */
+/** Signed out of the previous wallet's (or the burner's) inbox: its chats go */
 export const resetChatSession = createAction('[Chat] Reset Chat Session');
 
-/** Signing in on its own with what this browser has (no wallet signature) */
+/** Signs out, and stays signed out until the user signs in again; optionally deleting the burner */
+export const signOutOfChat = createAction(
+  '[Chat] Sign Out',
+  props<{ deleteBurner?: boolean }>()
+);
+
+export const setChatSettingsOpen = createAction(
+  '[Chat] Set Settings Open',
+  props<{ open: boolean }>()
+);
+
+export const setChatTab = createAction(
+  '[Chat] Set Tab',
+  props<{ tab: ChatTab }>()
+);
+
+/** Signing in on its own with what this browser has (no signature) */
 export const setChatSigningIn = createAction(
   '[Chat] Set Chat Signing In',
   props<{ signingIn: boolean }>()

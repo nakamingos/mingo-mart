@@ -1,0 +1,18 @@
+<ul>
+  @for (device of devices(); track device.id) {
+    @let current = device.id === currentId();
+    <li>
+      <label [class.current]="current">
+        @if (!current) {
+          <input type="checkbox" [checked]="selected().has(device.id)" (change)="toggle(device.id)" [disabled]="disabled()" />
+        }
+        <span>Added {{ device.added ? (device.added | date: 'MMM d, y, h:mm a') : 'at an unknown time' }}</span>
+        @if (current) {
+          <span class="this-one">This browser</span>
+        } @else {
+          <span class="device-id">{{ device.id.slice(0, 6) }}</span>
+        }
+      </label>
+    </li>
+  }
+</ul>

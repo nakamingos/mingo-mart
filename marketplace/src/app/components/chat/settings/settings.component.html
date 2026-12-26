@@ -1,0 +1,76 @@
+<div class="header">
+  <button class="back" aria-label="Back" (click)="back()">
+    <i class="arrow-icon left"></i>
+  </button>
+  <h2>Chat settings</h2>
+</div>
+
+<div class="sections">
+  <section>
+    <div class="title">
+      <h3>Devices</h3>
+      @if (devices(); as devices) {
+        <span class="count">{{ devices.installations.length }} of {{ maxDevices }}</span>
+      }
+    </div>
+    <p>The browsers and apps signed in to this inbox. One you remove can't read or send your messages any more.</p>
+
+    @if (devices(); as devices) {
+      <app-device-list
+        [devices]="devices.installations"
+        [currentId]="devices.currentId"
+        [(selected)]="selected"
+        [disabled]="removing()" />
+
+      @if (removeError(); as message) {
+        <p class="error-message" role="alert">{{ message }}</p>
+      }
+      @if (selected().size) {
+        <button class="danger" [disabled]="removing()" (click)="removeDevices()">
+          {{ removing() ? (identity()?.kind === 'burner' ? 'Removing...' : 'Signing...') : 'Remove ' + selected().size }}
+        </button>
+      }
+    } @else if (devicesFailed()) {
+      <p class="error-message" role="alert">Couldn't load your devices.</p>
+      <button (click)="loadDevices()">Try again</button>
+    } @else {
+      <p>Loading...</p>
+    }
+  </section>
+
+  <section>
+    <h3>Sync everything</h3>
+    <p>Fetches all your chats again, and asks your other devices for older messages. One of them has to be online, with chat open.</p>
+    @switch (syncState()) {
+      @case ('done') {
+        <p class="done" role="status">Done. Older messages can take a few minutes to arrive.</p>
+      }
+      @case ('failed') {
+        <p class="error-message" role="alert">Couldn't sync. Try again.</p>
+      }
+    }
+    <button [disabled]="syncState() === 'syncing'" (click)="sync()">
+      <i class="icon chat-glyph sync"></i>
+      {{ syncState() === 'syncing' ? 'Syncing...' : 'Sync' }}
+    </button>
+  </section>
+
+  @if (identity()?.kind === 'burner') {
+    <section>
+      <h3>Delete burner</h3>
+      @if (deletingBurner()) {
+        <p>Delete this burner? Its chats go with it, for good.</p>
+        <div class="buttons">
+          <button (click)="deletingBurner.set(false)">Cancel</button>
+          <button class="danger" (click)="deleteBurner()">Delete</button>
+        </div>
+      } @else {
+        <p>Removes it and its chats from this browser. Nobody can sign in as it again.</p>
+        <button (click)="deletingBurner.set(true)">
+          <i class="icon chat-glyph trash"></i>
+          Delete burner
+        </button>
+      }
+    </section>
+  }
+</div>

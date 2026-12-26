@@ -2,13 +2,48 @@
   <h2>Conversations</h2>
 </div>
 
-<button
-  class="create-conversation-button"
-  (click)="newConversation()"
-  [class.active]="isCreatingNewConversation()">
+@if (identity$ | async; as identity) {
+  <div class="account">
+    <div class="who">
+      <span class="label">{{ identity.kind === 'burner' ? 'Chatting as burner' : 'Chatting as' }}</span>
+      <app-address [address]="identity.address" />
+    </div>
+    <div class="actions">
+      <button class="settings" appTooltip="Chat settings" aria-label="Chat settings" (click)="openSettings()">
+        <i class="icon chat-glyph settings"></i>
+      </button>
+      <button (click)="signOut()">Sign out</button>
+    </div>
+  </div>
+}
 
-  <span>+</span>
-</button>
+@let tab = (tab$ | async);
+@let counts = (counts$ | async);
+<div class="tabs" role="tablist">
+  @for (option of tabs; track option.id) {
+    <button
+      role="tab"
+      [class.active]="tab === option.id"
+      [attr.aria-selected]="tab === option.id"
+      (click)="setTab(option.id)">
+
+      {{ option.label }}
+      @if (option.id === 'requests' && counts?.requests) {
+        <span class="count">{{ counts?.requests }}</span>
+      }
+    </button>
+  }
+</div>
+
+@if (tab === 'messages') {
+  <button
+    class="create-conversation-button"
+    (click)="newConversation()"
+    [class.active]="isCreatingNewConversation()">
+
+    <span>+</span>
+  </button>
+}
 
 @if (isCreatingNewConversation()) {
   <div class="new-conversation-wrapper">
@@ -32,8 +67,7 @@
   @if (conversations$ | async; as conversations) {
     @for (conversation of conversations; track conversation.id) {
 
-      @let walletAddress = (walletAddress$ | async);
-      @let recipient = chatSvc.getRecipientAddress(conversation, walletAddress);
+      @let recipient = conversation.peerAddress;
 
       <div
         (click)="goToConversation(conversation.id)"
@@ -70,10 +104,14 @@
         class="no-conversations"
         [class.disabled]="isCreatingNewConversation()">
 
-        <p>You don't have any conversations yet.</p>
-        <button (click)="newConversation()">
-          Start a new conversation
-        </button>
+        @if (tab === 'requests') {
+          <p>No requests. People you haven't chatted with show up here first.</p>
+        } @else if (tab === 'blocked') {
+          <p>You haven't blocked anyone.</p>
+        } @else {
+          <p>No messages yet.</p>
+          <button (click)="newConversation()">Start a chat</button>
+        }
       </div>
     }
   } @else {

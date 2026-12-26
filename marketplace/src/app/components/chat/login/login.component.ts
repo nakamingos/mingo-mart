@@ -1,12 +1,15 @@
 import { Component, ViewChild, ViewChildren, QueryList, ElementRef, AfterViewInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { AsyncPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { AsyncPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormBuilder, FormGroup, FormControl, Validators } from '@angular/forms';
 import { Store } from '@ngrx/store';
 
-import { ChatInstallation, ChatService, InboxStatus } from '@/services/chat.service';
+import { ChatInstallation, ChatService, ChatUnavailableError, InboxStatus } from '@/services/chat.service';
 import { Web3Service } from '@/services/web3.service';
+import { ChatIdentity } from '@/models/chat';
+import { DeviceListComponent } from '@/components/chat/device-list/device-list.component';
 import { GlobalState } from '@/models/global-state';
+import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 import { selectChatSigningIn, selectHasAccount } from '@/state/chat/chat.selectors';
 import { setChatConnected } from '@/state/chat/chat.actions';
@@ -17,9 +20,9 @@ import { distinctUntilChanged, map, tap } from 'rxjs/operators';
   standalone: true,
   imports: [
     AsyncPipe,
-    DatePipe,
     ReactiveFormsModule,
-    NgTemplateOutlet
+    DeviceListComponent,
+    WalletAddressDirective,
   ],
   selector: 'app-login',
   templateUrl: './login.component.html',
@@ -49,10 +52,13 @@ export class LoginComponent {
   /** The wallet's inbox on the network, whichever browser or app made it */
   inbox = signal<InboxStatus | 'checking' | 'error' | null>(null);
   /** The inbox's devices, when it has as many as XMTP allows and this browser isn't one */
-  limit = signal<{ inboxId: string, installations: ChatInstallation[] } | null>(null);
+  limit = signal<{ identity: ChatIdentity, inboxId: string, installations: ChatInstallation[] } | null>(null);
   /** Devices picked to remove */
   selected = signal<ReadonlySet<string>>(new Set());
-  working = signal(false);
+  /** Which one is being signed in to */
+  working = signal<ChatIdentity['kind'] | null>(null);
+  /** The burner this browser already has */
+  burner = signal<ChatIdentity | null>(null);
   error = signal<string | null>(null);
 
   hasAccount$ = this.store.select(selectHasAccount);
@@ -79,6 +85,8 @@ export class LoginComponent {
       d2: new FormControl('', [Validators.pattern('^[0-9]$')]),
       d3: new FormControl('', [Validators.pattern('^[0-9]$')])
     });
+
+    this.chatSvc.burnerIdentity().then((burner) => this.burner.set(burner));
 
     // Whether the wallet has an inbox anywhere: this browser only knows about the ones made here
     this.store.select(selectWalletAddress).pipe(
@@ -190,9 +198,9 @@ export class LoginComponent {
         return;
       }
 
-      const { connected, activeInboxId } = await this.chatSvc.createXmtpUser(passcode, address);
-      console.log('Successfully created XMTP user', { connected, activeInboxId });
-      this.store.dispatch(setChatConnected({ connected, activeInboxId }));
+      const session = await this.chatSvc.createXmtpUser(passcode, { address, kind: 'wallet' });
+      console.log('Successfully created XMTP user', session);
+      this.store.dispatch(setChatConnected(session));
     } catch (error) {
       console.error('Error signing in to XMTP', error);
       this.passcodeError.set('Error signing in to XMTP');
@@ -227,9 +235,9 @@ export class LoginComponent {
         return;
       }
 
-      const { connected, activeInboxId } = await this.chatSvc.connectExistingXmtpUser(passcode, address);
-      console.log('Successfully connected to XMTP', { connected, activeInboxId });
-      this.store.dispatch(setChatConnected({ connected, activeInboxId }));
+      const session = await this.chatSvc.connectExistingXmtpUser(passcode, { address, kind: 'wallet' });
+      console.log('Successfully connected to XMTP', session);
+      this.store.dispatch(setChatConnected(session));
     } catch (error) {
       console.error('Error signing in to XMTP', error);
       this.passcodeError.set('Error signing in to XMTP');
@@ -249,20 +257,35 @@ export class LoginComponent {
     this.passcodeConfirmForm.reset();
   }
 
+  /** Signs in with the wallet, asking for one to be connected first if none is */
+  async signInWithWallet(): Promise<void> {
+    if (!this.web3Svc.getCurrentAddress()) {
+      this.error.set(null);
+      await this.chatSvc.setMode('wallet');
+      return this.web3Svc.connect();
+    }
+    await this.signInAs('wallet', () => this.activeIdentity());
+  }
+
+  /** Signs in with this browser's burner, making it if there isn't one: no wallet, no signature */
+  async signInWithBurner(): Promise<void> {
+    await this.signInAs('burner', () => this.chatSvc.getOrCreateBurner());
+  }
+
   /**
-   * Signs in to the wallet's inbox in this browser, making it if there isn't one. When the inbox
-   * has as many devices as XMTP allows, lists them to remove some.
+   * Signs in to an inbox in this browser, making it if there isn't one. When the inbox has as many
+   * devices as XMTP allows, lists them to remove some.
    */
-  async signInHere(): Promise<void> {
+  private async signInAs(kind: ChatIdentity['kind'], getIdentity: () => Promise<ChatIdentity>): Promise<void> {
     this.error.set(null);
-    this.working.set(true);
+    this.working.set(kind);
     try {
-      const address = await this.activeAddress();
-      const result = await this.chatSvc.signIn(address);
+      const identity = await getIdentity();
+      const result = await this.chatSvc.signIn(identity);
       if ('limit' in result) {
         // Oldest first: the likeliest to be browsers no longer used
         const installations = [...result.limit.installations].sort((a, b) => (a.added?.getTime() ?? 0) - (b.added?.getTime() ?? 0));
-        this.limit.set({ inboxId: result.limit.inboxId, installations });
+        this.limit.set({ identity, inboxId: result.limit.inboxId, installations });
         this.selected.set(new Set());
       } else {
         this.store.dispatch(setChatConnected(result));
@@ -271,15 +294,7 @@ export class LoginComponent {
       console.error('Error signing in to XMTP', error);
       this.error.set(this.errorMessage(error));
     }
-    this.working.set(false);
-  }
-
-  toggleDevice(id: string): void {
-    this.selected.update((selected) => {
-      const next = new Set(selected);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    this.working.set(null);
   }
 
   /** Removes the picked devices, then signs in here */
@@ -287,51 +302,33 @@ export class LoginComponent {
     const devices = this.limit();
     if (!devices || !this.selected().size) return;
 
+    const { identity } = devices;
     this.error.set(null);
-    this.working.set(true);
+    this.working.set(identity.kind);
     try {
       const remove = devices.installations.filter((installation) => this.selected().has(installation.id));
-      await this.chatSvc.revokeInstallations(devices.inboxId, remove);
+      await this.chatSvc.revokeInstallations(identity, devices.inboxId, remove);
     } catch (error) {
       console.error('Error removing XMTP devices', error);
       this.error.set(this.errorMessage(error));
-      this.working.set(false);
+      this.working.set(null);
       return;
     }
     this.limit.set(null);
-    this.working.set(false);
-    await this.signInHere();
+    await this.signInAs(identity.kind, async () => identity);
   }
 
-  private async activeAddress(): Promise<`0x${string}`> {
+  private async activeIdentity(): Promise<ChatIdentity> {
     const walletClient = await this.web3Svc.getActiveWalletClient();
     const address = walletClient.account?.address?.toLowerCase() as `0x${string}` | undefined;
     if (!address) throw new Error('No wallet address found');
-    return address;
+    return { address, kind: 'wallet' };
   }
 
   private errorMessage(error: unknown): string {
+    if (error instanceof ChatUnavailableError) return error.message;
     const text = String((error as { shortMessage?: string, message?: string })?.shortMessage ?? (error as Error)?.message ?? error);
     if (/reject|denied|cancel/i.test(text)) return 'You cancelled the signature.';
     return 'Couldn\'t sign in to XMTP. Try again.';
-  }
-
-  async createInbox() {
-    try {
-      const walletClient = await this.web3Svc.getActiveWalletClient();
-      const address = walletClient.account.address?.toLowerCase() as `0x${string}`;
-      if (!address) {
-        this.passcodeError.set('No wallet address found');
-        this.loading.set(false);
-        return;
-      }
-
-      const { connected, activeInboxId } = await this.chatSvc.createXmtpUser('', address);
-      console.log('Successfully created XMTP user', { connected, activeInboxId });
-      this.store.dispatch(setChatConnected({ connected, activeInboxId }));
-    } catch (error) {
-      console.error('Error signing in to XMTP', error);
-      this.passcodeError.set('Error signing in to XMTP');
-    }
   }
 }

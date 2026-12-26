@@ -34,6 +34,8 @@ const NO_API_KEY = [
   'GET /cards/ethscription/:hashId',
   'GET /cards/collection/:slug',
   'GET /mint/random',
+  'GET /inscriptions/recent',
+  'GET /phunk/:number',
   // Behind JwtAuthGuard instead
   'POST /collection-admin/generate-collection-metadata',
 ];
@@ -98,7 +100,9 @@ describe('API key protection', () => {
   const call = async (route: string, headers: Record<string, string> = {}) => {
     const [method, routePath] = route.split(' ');
     const response = await fetch(url + routePath.replace(/:\w+/g, 'x'), { method, headers });
-    return { status: response.status, blocked: (await response.text()).includes('Invalid API key') };
+    const text = await response.text();
+    // A route can answer 404 itself (no such Phunk); Nest's own for no such route says "Cannot GET ..."
+    return { status: response.status, blocked: text.includes('Invalid API key'), exists: !text.includes(`Cannot ${method} `) };
   };
 
   it('lists every route as protected or not', () => {
@@ -106,26 +110,31 @@ describe('API key protection', () => {
   });
 
   it.each(NEEDS_API_KEY)('%s is blocked without the key', async (route) => {
-    expect(await call(route)).toEqual({ status: 401, blocked: true });
-    expect(await call(route, { 'x-api-key': 'wrong' })).toEqual({ status: 401, blocked: true });
+    expect(await call(route)).toMatchObject({ status: 401, blocked: true });
+    expect(await call(route, { 'x-api-key': 'wrong' })).toMatchObject({ status: 401, blocked: true });
   });
 
   it.each(NEEDS_API_KEY)('%s gets past the key check with the key', async (route) => {
-    const { status, blocked } = await call(route, { 'x-api-key': API_KEY });
+    const { blocked, exists } = await call(route, { 'x-api-key': API_KEY });
     expect(blocked).toBe(false);
-    expect(status).not.toBe(404);
+    expect(exists).toBe(true);
   });
 
   it.each(NO_API_KEY)('%s does not need the key', async (route) => {
-    const { status, blocked } = await call(route);
+    const { blocked, exists } = await call(route);
     expect(blocked).toBe(false);
-    expect(status).not.toBe(404);
+    expect(exists).toBe(true);
+  });
+
+  it('tells a missing route from one that answers 404', async () => {
+    expect(await call('GET /no-such-route')).toMatchObject({ status: 404, exists: false });
+    expect(await call('GET /phunk/:number')).toMatchObject({ status: 404, exists: true });
   });
 
   it.each(['POST /admin/has-access/', 'POST /ADMIN/has-access', 'POST /admin/a/b/c', 'GET /admin/x'])(
     '%s is also blocked',
     async (route) => {
-      expect(await call(route)).toEqual({ status: 401, blocked: true });
+      expect(await call(route)).toMatchObject({ status: 401, blocked: true });
     },
   );
 });

@@ -16,6 +16,7 @@
 const ART: Record<string, { width: number; height: number; unit: number; offsetX?: number; offsetY?: number }> = {
   'arrow_5px.svg': { width: 5, height: 5, unit: 1 },
   'close_5px.svg': { width: 5, height: 5, unit: 1 },
+  'plus_5px.svg': { width: 5, height: 5, unit: 1 },
   'double_arrow_up_5x6px.svg': { width: 5, height: 6, unit: 1 },
   'chat_12px.svg': { width: 12, height: 12, unit: 1 },
   'chat_hover_12px.svg': { width: 12, height: 12, unit: 1 },

@@ -39,9 +39,10 @@
   <button
     class="create-conversation-button"
     (click)="newConversation()"
-    [class.active]="isCreatingNewConversation()">
+    [class.active]="isCreatingNewConversation()"
+    aria-label="New chat">
 
-    <span>+</span>
+    <span class="icon chat-glyph plus"></span>
   </button>
 }
 

@@ -14,4 +14,10 @@
       mask-image: url('/buttons/#{$name}_12px.svg');
     }
   }
+
+  // 5 x 5 art, like the close X: --size a multiple of 5px
+  &.plus {
+    --size: 1rem;
+    mask-image: url('/buttons/plus_5px.svg');
+  }
 }

@@ -68,8 +68,9 @@
     color: rgba(var(--green), 1);
   }
 
-  span {
-    font-size: 2.25rem;
+  .chat-glyph {
+    --size: 1.5rem;
+    margin: auto;
   }
 }
 

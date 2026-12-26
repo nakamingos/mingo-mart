@@ -139,7 +139,7 @@ export class PageContextService {
     }
 
     if (segments.includes('market') && params.marketType) {
-      const slug = segments[0] !== 'market' ? segments[0] : 'ethereum-phunks';
+      const slug = segments[0];
       return {
         type: 'market',
         route: url,

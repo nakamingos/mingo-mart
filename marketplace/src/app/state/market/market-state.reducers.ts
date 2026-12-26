@@ -8,7 +8,8 @@ import { SortOption } from '@/models/sorts.model';
 
 export const initialState: MarketState = {
   marketType: null,
-  marketSlug: 'ethereum-phunks',
+  // None yet: the page says which (null: a page in no collection)
+  marketSlug: '',
 
   marketData: [],
   owned: [],

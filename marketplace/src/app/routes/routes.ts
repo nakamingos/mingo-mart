@@ -17,11 +17,6 @@ export const routes: Routes = [
     loadComponent: () => import('@/routes/admin-dashboard/admin-dashboard.component').then(mod => mod.AdminDashboardComponent)
   },
   {
-    path: 'market/:marketType',
-    redirectTo: 'ethereum-phunks/market/:marketType',
-    pathMatch: 'full'
-  },
-  {
     path: 'curated/:slug',
     redirectTo: ':slug',
     pathMatch: 'full'

@@ -1480,53 +1480,6 @@ export class StorageService {
   }
 
   /**
-   * Gets unminted token IDs and writes them to a file
-   */
-  async getUnminted(): Promise<void> {
-    let allItems: any[] = [];
-    const pageSize = 1000; // Max rows per request
-    let hasMore = true;
-    let page = 0;
-
-    while (hasMore) {
-      const { data, error } = await this.supabase
-        .from('phunks_sepolia')
-        .select('phunkId')
-        .order('phunkId', { ascending: true })
-        .range(page * pageSize, (page + 1) * pageSize - 1);
-
-      if (error) {
-        console.error('Error fetching data:', error);
-        throw error;
-      }
-
-      if (data) {
-        allItems = allItems.concat(data);
-        hasMore = data.length === pageSize;
-        page++;
-      } else {
-        hasMore = false;
-      }
-    }
-
-    const sorted = allItems.sort((a, b) => Number(a.phunkId) - Number(b.phunkId));
-    let i = 0;
-    let unminted = [];
-
-    sorted.forEach((item) => {
-        let currentId = Number(item.phunkId);
-        while (i < currentId) {
-            unminted.push(i);
-            i++;
-        }
-        i = currentId + 1;
-    });
-
-    console.log(JSON.stringify(sorted));
-    console.log(JSON.stringify(unminted));
-  }
-
-  /**
    * Gets an event by its hash ID
    * @param hashId - The hash ID to look up
    * @returns The event if found, undefined otherwise

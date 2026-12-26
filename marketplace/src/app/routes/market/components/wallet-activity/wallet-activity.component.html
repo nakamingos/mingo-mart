@@ -67,7 +67,7 @@
     </div>
   } @empty {
     @if (rows()) {
-      <p class="empty">{{ failed() ? 'Activity couldn’t be loaded.' : kinds().length ? 'No activity matches this filter.' : 'No activity yet.' }}</p>
+      <p class="empty">{{ failed() ? 'Activity couldn’t be loaded.' : !kinds() ? 'Nothing’s ticked in the filter.' : kinds()!.length ? 'No activity matches this filter.' : 'No activity yet.' }}</p>
     } @else {
       @for (i of placeholders; track i) {
         <div class="item">

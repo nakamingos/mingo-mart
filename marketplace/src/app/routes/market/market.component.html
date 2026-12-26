@@ -25,9 +25,11 @@
 
       @let routeParamAddress = (routeParamAddress$ | async);
       @let showComments = routeParamAddress && (globalConfig$ | async)?.comments;
-      <!-- An Owned page's wallet: its activity in place of its items (the ACTIVITY button) -->
+      <!-- The ACTIVITY button: an Owned page's wallet's activity in place of its items, or on For Sale
+           and All, the collection's (the same on both) -->
       @let isOwnedPage = marketType === 'owned' && !!routeParamAddress;
-      @let showActivity = marketType === 'owned' && marketView.activity();
+      @let isCollectionPage = (marketType === 'listings' || marketType === 'all') && !!gridCollection;
+      @let showActivity = (marketType === 'owned' || isCollectionPage) && marketView.activity();
       @let routeParamAddressEns = routeParamAddress ? ((routeParamAddress | address) | async) : null;
 
       <div class="content-wrapper" [class.comments-active]="showComments">
@@ -39,7 +41,7 @@
               [class.wallet-select]="isWalletPage && marketType === 'owned' && !!(walletAddress$ | async) && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)">
               <div class="left">
                 @if (showActivity) {
-                  <app-activity-filter />
+                  <app-activity-filter [collection]="isCollectionPage" />
                 } @else {
                   <app-market-sorts
                     [activeSort]="(activeSort$ | async)!"
@@ -48,7 +50,7 @@
                     [numberLabel]="isGroupPage ? groupNumberLabel : null"
                   />
                 }
-                <app-grid-display-toggle [fewItems]="fewItems" [withActivity]="isOwnedPage" />
+                <app-grid-display-toggle [fewItems]="fewItems" [activityOf]="isOwnedPage ? 'wallet' : isCollectionPage ? 'collection' : null" />
               </div>
 
               <div class="right">
@@ -149,9 +151,9 @@
 
           <div class="grid-area-wrapper">
             @if (showActivity) {
-              @if (routeParamAddress) {
+              @if (routeParamAddress || isCollectionPage) {
                 <app-wallet-activity
-                  [address]="routeParamAddress"
+                  [address]="isCollectionPage ? '' : routeParamAddress!"
                   [slug]="gridCollection?.slug || ''"
                   [showCollections]="isWalletPage || isGroupPage"
                 />

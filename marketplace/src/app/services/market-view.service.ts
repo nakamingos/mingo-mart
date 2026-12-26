@@ -6,21 +6,21 @@ import { filter } from 'rxjs';
 
 import { WalletActivityFilter } from '@/models/wallet-activity';
 
-/** The query parameter for an Owned page showing its wallet's activity (?view=activity) */
+/** The query parameter for a page showing activity (?view=activity) */
 export const VIEW_PARAM = 'view';
 const ACTIVITY = 'activity';
 
 /**
- * Whether an Owned page shows its wallet's activity in place of its items (the toolbar's
- * ACTIVITY / ITEMS button). Kept in the URL, so a link, a reload or Back brings it back, and not per browser: every
- * wallet opens on its items. Like the sort (MarketSortService), the URL is rewritten in place.
+ * Whether an Owned page shows its wallet's activity, or a For Sale or All page its collection's, in
+ * place of the items (the toolbar's ACTIVITY / ITEMS button). Kept in the URL, so a link, a reload or
+ * Back brings it back, and not per browser: every page opens on its items. Like the sort (MarketSortService), the URL is rewritten in place.
  */
 @Injectable({ providedIn: 'root' })
 export class MarketViewService {
 
   readonly activity = signal<boolean>(this.inUrl());
-  /** The kinds of event picked in its Filter menu; none is all of them. Every page starts on All. */
-  readonly activityFilters = signal<WalletActivityFilter[]>([]);
+  /** The kinds of event picked in its Filter menu; null until one is, for what the page starts on */
+  readonly activityFilters = signal<WalletActivityFilter[] | null>(null);
 
   constructor(
     private location: Location,
@@ -29,7 +29,7 @@ export class MarketViewService {
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
     ).subscribe(() => {
-      this.activityFilters.set([]);
+      this.activityFilters.set(null);
       this.activity.set(this.inUrl());
     });
   }
@@ -42,7 +42,7 @@ export class MarketViewService {
     else params.delete(VIEW_PARAM);
     this.location.replaceState(path, params.toString(), this.location.getState());
 
-    this.activityFilters.set([]);
+    this.activityFilters.set(null);
     this.activity.set(on);
   }
 

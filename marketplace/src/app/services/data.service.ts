@@ -935,14 +935,14 @@ export class DataService {
 
   /**
    * A page of a wallet's activity (the Owned pages' Activity), newest first: everything it did, or
-   * had done to it.
+   * had done to it. Or without a wallet, a collection's (the For Sale and All pages').
    * @param slug A collection or collection group; empty is every active collection
    * @param kinds Only these; empty is everything
    */
-  fetchWalletActivity(address: string, slug: string, kinds: WalletEventKind[], offset: number, limit: number): Observable<WalletEvent[]> {
+  fetchMarketActivity(address: string, slug: string, kinds: WalletEventKind[], offset: number, limit: number): Observable<WalletEvent[]> {
     const isGroup = isGroupSlug(slug);
-    return defer(() => from(supabase.rpc('fetch_wallet_activity' + this.suffix, {
-      p_wallet: address.toLowerCase(),
+    return defer(() => from(supabase.rpc((address ? 'fetch_wallet_activity' : 'fetch_collection_activity') + this.suffix, {
+      ...(address ? { p_wallet: address.toLowerCase() } : {}),
       p_kinds: kinds.length ? kinds.join(',') : null,
       p_slug: isGroup ? null : slug || null,
       ...(isGroup ? { p_group: slug } : {}),
@@ -961,7 +961,7 @@ export class DataService {
         });
       }),
       // Sales without transfers: a bundle sale's other items are only in the vault's transfers
-      switchMap((events: WalletEvent[]) => kinds.length && !kinds.includes('sent') && !kinds.includes('received')
+      switchMap((events: WalletEvent[]) => kinds.length && !kinds.includes('sent') && !kinds.includes('received') && !kinds.includes('transfer')
         ? from(this.addBundleItems(events) as Promise<WalletEvent[]>)
         : of(events)),
       retry({ count: 2, delay: (_err, retryCount) => timer(retryCount * 500) }),
@@ -969,11 +969,11 @@ export class DataService {
   }
 
   /**
-   * Fires (at most every 3 seconds) when a wallet may have new activity: an item it has or had
-   * changes, or a listing or auction bid does
-   * @param slug As fetchWalletActivity's
+   * Fires (at most every 3 seconds) when a wallet (or without one, a collection) may have new activity:
+   * an item of its changes, or a listing or auction bid does
+   * @param slug As fetchMarketActivity's
    */
-  watchWalletActivity(address: string, slug: string): Observable<void> {
+  watchMarketActivity(address: string, slug: string): Observable<void> {
     address = address.toLowerCase();
     const slugs$ = !slug
       ? this.store.select(dataStateSelectors.selectCollections).pipe(
@@ -985,7 +985,7 @@ export class DataService {
     return merge(
       slugs$.pipe(
         switchMap((slugs) => merge(...slugs.map((each) => this.ethscriptionRowChanges(each)))),
-        filter((row) => row?.owner?.toLowerCase() === address || row?.prevOwner?.toLowerCase() === address),
+        filter((row) => !address || row?.owner?.toLowerCase() === address || row?.prevOwner?.toLowerCase() === address),
       ),
       this.watchBidsAndListings(),
     ).pipe(

@@ -97,11 +97,11 @@
 
 <!-- Named for the view it switches to -->
 <ng-template #viewButton>
-  @if (withActivity()) {
+  @if (activityOf(); as whose) {
     <button
       type="button"
       class="view"
-      [appTooltip]="activity() ? 'This wallet’s items' : 'This wallet’s activity'"
+      [appTooltip]="'This ' + whose + '’s ' + (activity() ? 'items' : 'activity')"
       (click)="marketView.setActivity(!activity())">
 
       <!-- Both words, so the button stays as wide as the longer one -->

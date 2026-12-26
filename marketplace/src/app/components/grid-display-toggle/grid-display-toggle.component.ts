@@ -24,9 +24,9 @@ export class GridDisplayToggleComponent {
   /** The collection fits in one row: no large grid (see ONE_ROW_MAX) */
   readonly fewItems = input(false);
 
-  /** An Owned page: the button that switches between its wallet's items and activity */
-  readonly withActivity = input(false);
-  readonly activity = computed(() => this.withActivity() && this.marketView.activity());
+  /** Whose activity the button at the end switches to and back from; null for no button */
+  readonly activityOf = input<'wallet' | 'collection' | null>(null);
+  readonly activity = computed(() => !!this.activityOf() && this.marketView.activity());
 
   readonly allOptions: { display: GridDisplay; label: string; icon: string }[] = [
     { display: 'large-grid', label: 'Large grid', icon: 'grid_7px.svg' },

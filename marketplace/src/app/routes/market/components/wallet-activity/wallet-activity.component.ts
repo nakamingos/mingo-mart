@@ -20,7 +20,7 @@ import { normalizeDefaultBackground } from '@/constants/background-color';
 import { Collection } from '@/models/data.state';
 import { Event } from '@/models/db';
 import { EventType, GlobalState } from '@/models/global-state';
-import { WalletEvent, WalletEventKind } from '@/models/wallet-activity';
+import { COLLECTION_ACTIVITY_DEFAULT, COLLECTION_ACTIVITY_FILTERS, WalletEvent, WalletEventKind } from '@/models/wallet-activity';
 import { DataService } from '@/services/data.service';
 import { GridDisplayService } from '@/services/grid-display.service';
 import { MarketViewService } from '@/services/market-view.service';
@@ -43,7 +43,8 @@ interface ActivityRow extends ActivityGroup {
 
 /**
  * An Owned page's Activity: everything its wallet did, or had done to it, in the page's
- * collection(s), newest first. The item tables' columns and layouts, in the colours of the item
+ * collection(s), newest first. Or without a wallet, a For Sale or All page's: everything that
+ * happened to its collection's items. The item tables' columns and layouts, in the colours of the item
  * page's Transaction History.
  */
 @Component({
@@ -71,14 +72,22 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
   readonly ZERO_ADDRESS = zeroAddress;
   readonly placeholders = Array.from({ length: 12 }, (_, i) => i);
 
-  readonly address = input.required<string>();
-  /** A collection or collection group; empty is every collection (the wallet page) */
+  /** Empty is the collection's own activity (slug) */
+  readonly address = input<string>('');
+  /** A collection or collection group; empty is every collection (the wallet page only) */
   readonly slug = input<string>('');
   /** Name each item's collection: pages that mix them */
   readonly showCollections = input(false);
 
   readonly pageAddress = computed(() => this.address().toLowerCase());
-  readonly kinds = computed<WalletEventKind[]>(() => this.marketView.activityFilters().flatMap((filter) => filter.kinds));
+  /** The kinds picked in the Filter menu: empty is every kind, null is none (a collection's, all unticked) */
+  readonly kinds = computed<WalletEventKind[] | null>(() => {
+    const picked = this.marketView.activityFilters();
+    if (this.address()) return (picked ?? []).flatMap((filter) => filter.kinds);
+    const filters = picked ?? COLLECTION_ACTIVITY_DEFAULT;
+    if (!filters.length) return null;
+    return filters.length === COLLECTION_ACTIVITY_FILTERS.length ? [] : filters.flatMap((filter) => filter.kinds);
+  });
 
   /** Null until the first ones are in */
   private readonly events = signal<WalletEvent[] | null>(null);
@@ -114,6 +123,7 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
     sold: 'Sold',
     sent: 'Sent',
     received: 'Received',
+    transfer: 'Transfer',
     offered: 'Offered',
     'offer-withdrawn': 'Offer Withdrawn',
     escrow: 'Escrow',
@@ -147,8 +157,15 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
   }
 
   /** The newest events, then more as the end comes near, and new ones as they happen */
-  private load(address: string, slug: string, kinds: WalletEventKind[]): Observable<unknown> {
-    const fetch = (offset: number) => this.dataSvc.fetchWalletActivity(address, slug, kinds, offset, PAGE_SIZE);
+  private load(address: string, slug: string, kinds: WalletEventKind[] | null): Observable<unknown> {
+    if (!kinds || (!address && !slug)) {
+      this.failed.set(false);
+      this.hasMore.set(false);
+      this.events.set([]);
+      return EMPTY;
+    }
+
+    const fetch = (offset: number) => this.dataSvc.fetchMarketActivity(address, slug, kinds, offset, PAGE_SIZE);
     const without = (events: WalletEvent[], known: WalletEvent[]) => {
       const txIds = new Set(known.map((event) => event.txId));
       return events.filter((event) => !txIds.has(event.txId));
@@ -161,7 +178,7 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
         this.events.set(events);
       }),
       catchError((err) => {
-        console.warn('Failed to fetch wallet activity', err);
+        console.warn('Failed to fetch activity', err);
         this.failed.set(true);
         this.hasMore.set(false);
         this.events.set([]);
@@ -181,7 +198,7 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
       )),
     );
 
-    const new$ = this.dataSvc.watchWalletActivity(address, slug).pipe(
+    const new$ = this.dataSvc.watchMarketActivity(address, slug).pipe(
       switchMap(() => fetch(0).pipe(
         tap((events) => {
           const loaded = this.events() ?? [];

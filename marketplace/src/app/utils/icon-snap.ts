@@ -42,7 +42,8 @@ const ART: Record<string, { width: number; height: number; unit: number; offsetX
   'number_7px.svg': { width: 7, height: 7, unit: 1 },
   'table_7px.svg': { width: 7, height: 7, unit: 1 },
   'stack_12px.svg': { width: 12, height: 12, unit: 1 },
-  'wide_7px.svg': { width: 11, height: 7, unit: 1 },
+  'wide_grid_7px.svg': { width: 11, height: 7, unit: 1 },
+  'wide_table_7px.svg': { width: 11, height: 7, unit: 1 },
 };
 
 /** Where the site draws mask icons. Only those whose mask is a file above are fitted. */

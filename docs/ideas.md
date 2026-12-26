@@ -3,21 +3,6 @@
 Things we've talked about and decided not to build yet. Nothing here is planned; it's a list to
 come back to.
 
-## Wallet activity on the Owned page
-
-A feed of one wallet's activity (what it bought, sold, listed, transferred) on its Owned page
-(`/curated/<collection>/market/owned?address=…`), above the grid.
-
-The site had one: `UserActivityComponent` (`app/components/user-activity/`). It was commented out,
-then taken off the page in Aug 2025 when the market header replaced that section (`5708be2`). The
-component is still in the code, unused, so bringing it back starts there.
-
-**Things to handle:**
-- Show a bundle's events (several items in one Emblem vault) together, like Recent Activity does
-  (`groupActivity` in `app/components/recent-activity/activity-groups.ts`).
-- Check its queries against today's events table (off-chain OpenSea events, venues) before reusing
-  them.
-
 ## Clean up the poster's grain
 
 `marketplace/public/poster.png` (the site's link preview image, 1774×887) has a faint noise texture

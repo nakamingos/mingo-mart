@@ -20,6 +20,7 @@ import { CommentWithReplies } from '@/models/comment';
 import { Collection, CollectionStats, TopSale } from '@/models/data.state';
 import { HomeActivityKind, HomeData, HomeSale, OutsideInscription } from '@/models/home';
 import { WalletProfile } from '@/models/profile';
+import { WalletEvent, WalletEventKind } from '@/models/wallet-activity';
 import { SortOption } from '@/models/sorts.model';
 import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
 
@@ -933,25 +934,63 @@ export class DataService {
   }
 
   /**
-   * Fetches events for a specific user
-   * @param address User address
-   * @param limit Number of events to fetch
-   * @param fromBlock Starting block number
+   * A page of a wallet's activity (the Owned pages' Activity), newest first: everything it did, or
+   * had done to it.
+   * @param slug A collection or collection group; empty is every active collection
+   * @param kinds Only these; empty is everything
    */
-  fetchUserEvents(
-    address: string,
-    limit: number,
-    fromBlock?: number
-  ): Observable<any> {
-
-    const query = supabase
-    .rpc(
-      `fetch_user_events_sepolia`,
-      { p_limit: limit, p_address: address.toLowerCase() }
+  fetchWalletActivity(address: string, slug: string, kinds: WalletEventKind[], offset: number, limit: number): Observable<WalletEvent[]> {
+    const isGroup = isGroupSlug(slug);
+    return defer(() => from(supabase.rpc('fetch_wallet_activity' + this.suffix, {
+      p_wallet: address.toLowerCase(),
+      p_kinds: kinds.length ? kinds.join(',') : null,
+      p_slug: isGroup ? null : slug || null,
+      ...(isGroup ? { p_group: slug } : {}),
+      p_limit: limit,
+      p_offset: offset,
+    }))).pipe(
+      map((res: any) => {
+        if (res.error) throw res.error;
+        return (res.data ?? []).map(({ ethscriptionNumber, wrapTokens, ...event }: any) => {
+          let type = this.normalizeEventType(event.type);
+          if (type === 'transfer') {
+            if (event.to?.toLowerCase() === environment.bridgeAddress) type = 'bridgeOut';
+            if (event.from?.toLowerCase() === environment.bridgeAddress) type = 'bridgeIn';
+          }
+          return { ...event, type, groupNumber: ethscriptionNumber ?? null, wrapTokens: wrapTokens ?? undefined } as WalletEvent;
+        });
+      }),
+      // Sales without transfers: a bundle sale's other items are only in the vault's transfers
+      switchMap((events: WalletEvent[]) => kinds.length && !kinds.includes('sent') && !kinds.includes('received')
+        ? from(this.addBundleItems(events) as Promise<WalletEvent[]>)
+        : of(events)),
+      retry({ count: 2, delay: (_err, retryCount) => timer(retryCount * 500) }),
     );
+  }
 
-    return from(query).pipe(
-      map((res: any) => res.data),
+  /**
+   * Fires (at most every 3 seconds) when a wallet may have new activity: an item it has or had
+   * changes, or a listing or auction bid does
+   * @param slug As fetchWalletActivity's
+   */
+  watchWalletActivity(address: string, slug: string): Observable<void> {
+    address = address.toLowerCase();
+    const slugs$ = !slug
+      ? this.store.select(dataStateSelectors.selectCollections).pipe(
+        filter((collections) => collections.length > 0),
+        take(1),
+        map((collections) => collections.filter((collection) => !collection.group).map((collection) => collection.slug)),
+      )
+      : isGroupSlug(slug) ? this.groupMembers(slug) : of([slug]);
+    return merge(
+      slugs$.pipe(
+        switchMap((slugs) => merge(...slugs.map((each) => this.ethscriptionRowChanges(each)))),
+        filter((row) => row?.owner?.toLowerCase() === address || row?.prevOwner?.toLowerCase() === address),
+      ),
+      this.watchBidsAndListings(),
+    ).pipe(
+      debounceTime(3000),
+      map(() => undefined),
     );
   }
 

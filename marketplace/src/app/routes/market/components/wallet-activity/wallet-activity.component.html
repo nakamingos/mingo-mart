@@ -1,0 +1,102 @@
+<!-- Pinned under the site's header while the table scrolls by, as in the item tables -->
+<div class="table-head-wrapper">
+  <div class="table-head" role="row">
+    <!-- Over the image and the number: no heading -->
+    <span class="cell item-head" role="columnheader"></span>
+    <span class="cell" role="columnheader">Type</span>
+    <span class="cell" role="columnheader">From</span>
+    <span class="cell" role="columnheader">To</span>
+    <span class="cell number" role="columnheader">Amount</span>
+    <span class="cell number" role="columnheader">Txn</span>
+  </div>
+</div>
+
+<!-- On phones, scrolls sideways -->
+<div class="items">
+  @for (row of rows(); track row.key; let i = $index) {
+    @let event = row.event;
+    <div class="item" [attr.data-kind]="event.kind" [appInView]="i >= rows()!.length - 20 ? nearEnd : null">
+      <a class="image-link" [routerLink]="['/', 'details', event.hashId]">
+        <span class="image-wrapper" [class.transparent-background]="hasTransparentBackground(event.slug)">
+          <img
+            [appArtworkContrast]="hasTransparentBackground(event.slug) ? dataSvc.imageUrl(row.items[0].sha) : null"
+            [lazyLoad]="dataSvc.imageUrl(row.items[0].sha)"
+            [defaultImage]="'/loadingmingo.gif'"
+            [style.--item-base-background]="imageBackgroundColor(event.slug)"
+            width="50"
+            height="50"
+          />
+        </span>
+      </a>
+
+      <!-- The number, with its collection under it where the page mixes collections. A bundle: its
+           lowest number and how many more. -->
+      <span class="cell item-cell">
+        <a class="item-number" [routerLink]="['/', 'details', row.items[0].hashId]" [title]="row.items.length > 1 ? numbers(row) : ''">
+          #{{ row.items[0].groupNumber ?? row.items[0].tokenId }}@if (row.items.length > 1) {<span class="more-items"> +{{ row.items.length - 1 }}</span>}
+        </a>
+        @if (showCollections() && event.slug) {
+          <a class="sub" [routerLink]="['/', 'curated', event.slug]">{{ collectionName(event.slug) }}</a>
+        }
+      </span>
+
+      <span class="cell type-cell">
+        <app-venue-logo [venue]="event.venue" [withMingoMart]="true" />
+        <span class="value">{{ label(row) }}</span>
+      </span>
+
+      <ng-container *ngTemplateOutlet="wallet; context: { $implicit: event.from }" />
+      <ng-container *ngTemplateOutlet="wallet; context: { $implicit: event.to }" />
+
+      <span class="cell number">
+        @if (eth(event.value); as value) {
+          <span class="value">{{ value }}</span>
+          <span class="sub">{{ usdOf(event.value) }}</span>
+        } @else {
+          <span class="value muted">—</span>
+        }
+      </span>
+
+      <span class="cell number">
+        @if (txUrl(event); as url) {
+          <a class="value" [href]="url" target="_blank" [title]="event.blockTimestamp | date : 'medium'">{{ when(event.blockTimestamp) }}</a>
+        } @else {
+          <span class="value" [title]="event.blockTimestamp | date : 'medium'">{{ when(event.blockTimestamp) }}</span>
+        }
+      </span>
+    </div>
+  } @empty {
+    @if (rows()) {
+      <p class="empty">{{ failed() ? 'Activity couldn’t be loaded.' : kinds().length ? 'No activity matches this filter.' : 'No activity yet.' }}</p>
+    } @else {
+      @for (i of placeholders; track i) {
+        <div class="item">
+          <span class="image-link"><span class="image-wrapper"><img [src]="'/loadingmingo.gif'" width="50" height="50" /></span></span>
+          <span class="cell item-cell">Loading...</span>
+        </div>
+      }
+    }
+  }
+</div>
+
+<ng-template #wallet let-address>
+  <span class="cell wallet-cell">
+    @if (!address || address === ZERO_ADDRESS) {
+      <span class="value muted">—</span>
+    } @else {
+      <!-- ENS names are looked up for the rows on screen only -->
+      @defer (on viewport) {
+        @if (address === pageAddress()) {
+          <app-address class="value muted" [address]="address" />
+        } @else {
+          <a class="value" [routerLink]="walletLink(address).path" [queryParams]="walletLink(address).queryParams">
+            <app-address [address]="address" />
+          </a>
+        }
+        <app-address-venue-logo [address]="address" />
+      } @placeholder {
+        <span class="value" [class.muted]="address === pageAddress()">{{ address.slice(0, 5) }}...{{ address.slice(-5) }}</span>
+      }
+    }
+  </span>
+</ng-template>

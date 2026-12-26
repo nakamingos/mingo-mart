@@ -313,7 +313,8 @@
       align-items: flex-end;
       gap: 1rem;
 
-      app-market-sorts {
+      app-market-sorts,
+      app-activity-filter {
         flex: 1;
         min-width: 0;
       }
@@ -342,7 +343,8 @@
         display: contents;
       }
 
-      app-market-sorts {
+      app-market-sorts,
+      app-activity-filter {
         grid-area: sort;
         min-width: 0;
       }
@@ -376,7 +378,8 @@
         "sort view"
         "sort select";
 
-      app-market-sorts {
+      app-market-sorts,
+      app-activity-filter {
         align-self: stretch;
       }
     }

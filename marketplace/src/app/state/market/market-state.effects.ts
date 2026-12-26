@@ -23,6 +23,7 @@ import { MarketState, MarketType } from '@/models/market.state';
 import { MarketItem, Event } from '@/models/db';
 import { isGroupSlug } from '@/constants/collection-groups';
 import { SORT_PARAM, defaultSort, defaultSortFor, marketSorts, sortsFor, walletDefaultSort } from '@/constants/sorts';
+import { VIEW_PARAM } from '@/services/market-view.service';
 import { SortOption } from '@/models/sorts.model';
 import { Collection } from '@/models/data.state';
 
@@ -85,8 +86,9 @@ export class MarketStateEffects {
         actions.push(marketStateActions.setMarketSlug({ marketSlug: null, loadMarketData: false }));
       }
 
-      // ?sort= is the page's sort (when it's one the page offers), not an attribute filter
-      const { [SORT_PARAM]: sortParam, ...traitFilters } = queryParams ?? {};
+      // ?sort= is the page's sort (when it's one the page offers) and ?view= an Owned page's view
+      // (MarketViewService), not attribute filters
+      const { [SORT_PARAM]: sortParam, [VIEW_PARAM]: _view, ...traitFilters } = queryParams ?? {};
       const activeSort = sortsFor(isWalletPage, marketType, isGroupSlug(marketSlug)).includes(sortParam)
         ? sortParam as SortOption
         : defaultSortFor(isWalletPage, marketType);

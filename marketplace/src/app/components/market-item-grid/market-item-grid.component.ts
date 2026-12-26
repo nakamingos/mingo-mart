@@ -7,7 +7,6 @@ import { Store } from '@ngrx/store';
 import { NgxPaginationModule } from 'ngx-pagination';
 import { LazyImageModule } from '@/modules/lazy-image.module';
 import { InViewDirective } from '@/directives/in-view.directive';
-import { formatEther } from 'viem';
 
 import { GlobalState, TraitFilter } from '@/models/global-state';
 import { MarketType } from '@/models/market.state';
@@ -29,7 +28,7 @@ import { AttributeFilterPipe } from '@/pipes/attribute-filter';
 import { ImageUrlPipe } from '@/pipes/image-url.pipe';
 import { RankPipe } from '@/pipes/rank.pipe';
 import { SortOption } from '@/models/sorts.model';
-import { formatEth, formatUsd } from '@/utils/format-numbers';
+import { formatWei, formatWeiUsd } from '@/utils/format-numbers';
 import { formatShortAgo, formatShortDate } from '@/utils/format-time';
 
 import { environment } from '@environments/environment';
@@ -297,15 +296,12 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
 
   /** A wei amount as the home page's table shows it, "Ξ0.0042" ("<Ξ0.0001" if it's less); null for none */
   eth(wei: string | null | undefined): string | null {
-    if (!wei || wei === '0') return null;
-    const formatted = formatEth(Number(formatEther(BigInt(wei))));
-    return formatted === 'Ξ0' ? '<Ξ0.0001' : formatted;
+    return formatWei(wei);
   }
 
   /** Its worth in USD, "$12.40", once the price is in */
   usdOf(wei: string | null | undefined): string {
-    const usd = this.usd();
-    return wei && wei !== '0' && usd ? formatUsd(Number(formatEther(BigInt(wei))) * usd) : '';
+    return formatWeiUsd(wei, this.usd());
   }
 
   showLoadMore: boolean = false;

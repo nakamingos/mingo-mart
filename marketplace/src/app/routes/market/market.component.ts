@@ -10,6 +10,8 @@ import { LazyImageModule } from '@/modules/lazy-image.module';
 
 import { combineLatest, filter, from, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 
+import { ActivityFilterComponent } from './components/activity-filter/activity-filter.component';
+import { WalletActivityComponent } from './components/wallet-activity/wallet-activity.component';
 import { MarketSortsComponent } from './components/market-sorts/market-sorts.component';
 import { MarketHeaderComponent } from './components/market-header/market-header.component';
 
@@ -41,6 +43,7 @@ import { upsertNotification } from '@/state/notification/notification.actions';
 import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 import { groupNumberLabel, sortsFor } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
+import { MarketViewService } from '@/services/market-view.service';
 import { wrapperToTransfer } from '@/constants/event-venues';
 import { canHover } from '@/utils/can-hover';
 
@@ -68,6 +71,8 @@ const defaultActionState = {
     MarketFiltersComponent,
     SlideoutComponent,
     MarketSortsComponent,
+    ActivityFilterComponent,
+    WalletActivityComponent,
     CommentsComponent,
     VenueLogoComponent,
     GridDisplayToggleComponent,
@@ -221,6 +226,7 @@ export class MarketComponent {
     private route: ActivatedRoute,
     public gridDisplay: GridDisplayService,
     public marketSortSvc: MarketSortService,
+    public marketView: MarketViewService,
     private el: ElementRef<HTMLElement>,
   ) {}
 

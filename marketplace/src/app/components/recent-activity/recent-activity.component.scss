@@ -28,42 +28,6 @@ section {
       max-width: 20rem;
     }
 
-    // Several kinds picked: one label ("Sold", "2 selected"), like the attribute filters. The
-    // options' own styles are in scss/components/_ng-select.scss.
-    .multi-select-label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: rgba(var(--dark-text), 1);
-    }
-
-    // Text where the single-pick dropdown had it: "All" (none picked) looks like a pick
-    ::ng-deep .ng-select.ng-select-multiple .ng-select-container .ng-value-container {
-      flex-wrap: nowrap;
-      min-width: 0;
-      padding: 0 0 0 10px;
-
-      .ng-placeholder {
-        position: static;
-        padding: 0;
-        font-weight: 400;
-        color: rgba(var(--dark-text), 1);
-      }
-
-      .ng-value {
-        max-width: 100%;
-        margin: 0;
-        background: none;
-        border: none;
-        color: rgba(var(--dark-text), 1);
-      }
-
-      .ng-input {
-        min-width: 0;
-        max-width: calc(100% - 2rem);
-      }
-    }
-
     .events-header-title {
       display: flex;
       align-items: center;

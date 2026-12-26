@@ -25,6 +25,9 @@
 
       @let routeParamAddress = (routeParamAddress$ | async);
       @let showComments = routeParamAddress && (globalConfig$ | async)?.comments;
+      <!-- An Owned page's wallet: its activity in place of its items (the ACTIVITY button) -->
+      @let isOwnedPage = marketType === 'owned' && !!routeParamAddress;
+      @let showActivity = marketType === 'owned' && marketView.activity();
       @let routeParamAddressEns = routeParamAddress ? ((routeParamAddress | address) | async) : null;
 
       <div class="content-wrapper" [class.comments-active]="showComments">
@@ -35,18 +38,22 @@
               class="toolbar"
               [class.wallet-select]="isWalletPage && marketType === 'owned' && !!(walletAddress$ | async) && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)">
               <div class="left">
-                <app-market-sorts
-                  [activeSort]="(activeSort$ | async)!"
-                  [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
-                  [sortOptions]="sortsFor(isWalletPage, marketType, isGroupPage)"
-                  [numberLabel]="isGroupPage ? groupNumberLabel : null"
-                />
-                <app-grid-display-toggle [fewItems]="fewItems" />
+                @if (showActivity) {
+                  <app-activity-filter />
+                } @else {
+                  <app-market-sorts
+                    [activeSort]="(activeSort$ | async)!"
+                    [hasRanks]="isWalletPage || $safeNavigationMigration((activeCollection$ | async)?.rarity) !== 'none'"
+                    [sortOptions]="sortsFor(isWalletPage, marketType, isGroupPage)"
+                    [numberLabel]="isGroupPage ? groupNumberLabel : null"
+                  />
+                }
+                <app-grid-display-toggle [fewItems]="fewItems" [withActivity]="isOwnedPage" />
               </div>
 
               <div class="right">
                 <!-- Not for collection groups: they mix collections, each with its own traits -->
-                @if (!isWalletPage && !isGroupPage) {
+                @if (!isWalletPage && !isGroupPage && !showActivity) {
                   <button
                     class="filters-button"
                     [class.active]="filtersVisible"
@@ -66,7 +73,7 @@
                     (
                       (marketType === 'owned' && ((routeParamAddress$ | async) | lowercase) === walletAddress) ||
                       marketType === 'listings'
-                    )
+                    ) && !showActivity
                   ) {
                     <div class="select-buttons">
                       <button
@@ -98,7 +105,7 @@
 
             @if ((walletAddress$ | async); as walletAddress) {
               @if (
-                selectMultipleActive
+                selectMultipleActive && !showActivity
                 && (((marketType === 'owned')
                 && ((routeParamAddress$ | async) | lowercase) === walletAddress) || marketType === 'listings')
               ) {
@@ -134,14 +141,22 @@
             }
           </div>
 
-          @if (filtersVisible && !isWalletPage && !isGroupPage) {
+          @if (filtersVisible && !isWalletPage && !isGroupPage && !showActivity) {
             <div class="filter-wrapper">
               <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" />
             </div>
           }
 
           <div class="grid-area-wrapper">
-            @if (marketType === 'all' && marketItemData.loaded && !marketItemData.total) {
+            @if (showActivity) {
+              @if (routeParamAddress) {
+                <app-wallet-activity
+                  [address]="routeParamAddress"
+                  [slug]="gridCollection?.slug || ''"
+                  [showCollections]="isWalletPage || isGroupPage"
+                />
+              }
+            } @else if (marketType === 'all' && marketItemData.loaded && !marketItemData.total) {
               <div class="empty-grid">
                 <p>No {{ gridCollection?.pluralName || 'items' }} match these filters.</p>
                 <a class="highlight" [routerLink]="[]" [queryParams]="{ sort: marketSortSvc.currentParam() }">Clear filters</a>

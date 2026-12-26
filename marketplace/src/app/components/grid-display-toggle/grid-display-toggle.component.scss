@@ -64,6 +64,27 @@ button {
   }
 }
 
+// ACTIVITY or ITEMS: in the pixel font, as wide as the longer word
+button.view {
+  display: grid;
+  width: auto;
+  padding: 0 1rem;
+  font-family: var(--secondary-font-stack);
+  line-height: var(--pixel-font-line-height);
+  text-transform: uppercase;
+  font-size: .75rem;
+  font-weight: 400;
+  white-space: nowrap;
+
+  span {
+    grid-area: 1 / 1;
+
+    &.hidden {
+      visibility: hidden;
+    }
+  }
+}
+
 // The 7×7 icons at 2×, drawn in the button's colour
 .icon {
   display: block;

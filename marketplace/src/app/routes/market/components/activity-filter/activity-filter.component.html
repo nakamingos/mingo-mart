@@ -1,0 +1,36 @@
+<!-- The Sort menu's place and look; several kinds can be picked, none picked is All -->
+<div class="sort-wrapper">
+  <div class="label">Filter:</div>
+
+  <ng-select
+    fitDropdown
+    class="activity-filter"
+    [items]="filters"
+    [clearable]="false"
+    [searchable]="false"
+    [multiple]="true"
+    [closeOnSelect]="false"
+    [hideSelected]="false"
+    placeholder="All"
+    bindLabel="label"
+    [ngModel]="marketView.activityFilters()"
+    (ngModelChange)="marketView.activityFilters.set($event)">
+
+    <ng-template ng-multi-label-tmp let-items="items">
+      <span class="multi-select-label">
+        @if (items.length === 1) {
+          {{ items[0].label }}
+        } @else {
+          {{ items.length }} selected
+        }
+      </span>
+    </ng-template>
+
+    <ng-template ng-option-tmp let-item="item">
+      <span class="trait-option">
+        <span class="trait-option-checkbox"></span>
+        <span class="trait-option-label">{{ item.label }}</span>
+      </span>
+    </ng-template>
+  </ng-select>
+</div>

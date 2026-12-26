@@ -8,8 +8,9 @@ const DETAILS_KEY = 'MingoMart_gridDetails';
 const PRICES_BY_DETAILS_KEY = 'MingoMart_gridPricesHiddenByDetails';
 const DETAILS_BY_MOSAIC_KEY = 'MingoMart_gridDetailsHiddenByMosaic';
 const FULL_WIDTH_KEY = 'MingoMart_gridFullWidth';
+const ACTIVITY_DISPLAY_KEY = 'MingoMart_activityDisplay';
 export const GRID_DISPLAYS: GridDisplay[] = ['large-grid', 'grid', 'mosaic', 'table', 'compact-table'];
-const TABLES: GridDisplay[] = ['table', 'compact-table'];
+export const TABLES: GridDisplay[] = ['table', 'compact-table'];
 
 /**
  * A collection this small fits in one row of the grid on desktop (16 columns): its items already
@@ -38,6 +39,9 @@ export class GridDisplayService {
   readonly showPrices = signal<boolean>(read(PRICES_KEY) !== 'hidden' && this.showDetails());
   /** The grid pages across the whole window, past the page's usual maximum width (any layout) */
   readonly fullWidth = signal<boolean>(read(FULL_WIDTH_KEY) === 'on');
+
+  /** A wallet's activity is always a table: which one, kept apart from the items' layout */
+  readonly activityDisplay = signal<GridDisplay>(read(ACTIVITY_DISPLAY_KEY) === 'compact-table' ? 'compact-table' : 'table');
 
   /** Tables have no details or price buttons: they always show both */
   readonly isTable = computed(() => TABLES.includes(this.display()));
@@ -80,6 +84,11 @@ export class GridDisplayService {
       if (this.detailsHiddenByMosaic && !this.showDetails()) this.changeDetails(true);
       this.setDetailsHiddenByMosaic(false);
     }
+  }
+
+  setActivityDisplay(display: GridDisplay): void {
+    this.activityDisplay.set(display);
+    write(ACTIVITY_DISPLAY_KEY, display);
   }
 
   /** Whether choosing mosaic is what hid details, so leaving it brings them back */

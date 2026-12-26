@@ -19,7 +19,6 @@ import { EventType, GlobalState } from '@/models/global-state';
 import { VenueLogoComponent } from '@/components/venue-logo/venue-logo.component';
 import { AddressVenueLogoComponent } from '@/components/address-venue-logo/address-venue-logo.component';
 import { Event, MarketItem } from '@/models/db';
-import { getOpenSeaItemUrl } from '@/constants/event-venues';
 
 import { environment } from '@environments/environment';
 import { TooltipDirective } from '@/directives/tooltip.directive';
@@ -96,14 +95,11 @@ export class TxHistoryComponent implements OnChanges {
   ) {}
 
   /**
-   * Where an event's time links to: its transaction, or for an OpenSea listing (an off-chain
-   * order, so no block) the wrapper's page on OpenSea.
+   * Where an event's time links to: its transaction. An OpenSea listing is an off-chain order, so
+   * it has none.
    */
   txUrl(event: Event): string | null {
-    if (event.blockNumber == null && event.venue === 'opensea') {
-      const tokenId = this.item?.wrap?.tokenId;
-      return tokenId ? getOpenSeaItemUrl(tokenId) : null;
-    }
+    if (event.blockNumber == null && event.venue === 'opensea') return null;
     return `${this.explorerUrl}/tx/${event.txHash}`;
   }
 

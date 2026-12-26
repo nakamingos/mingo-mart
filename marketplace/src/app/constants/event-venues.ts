@@ -51,11 +51,6 @@ export function getEmblemUnwrapUrl(wrapperTokenId: string): string {
   return `https://emblemvault.ai/wrap/lookup?vault=${wrapperTokenId}`;
 }
 
-/** An Emblem wrapper token's page on OpenSea */
-export function getOpenSeaItemUrl(wrapperTokenId: string): string {
-  return `https://opensea.io/item/ethereum/${EMBLEM_VAULT_WRAPPER_ADDRESS}/${wrapperTokenId}`;
-}
-
 export function getEventVenueLabel(venue?: EventVenue | null): string | null {
   if (!venue) return null;
   return eventVenueLabels[venue] || null;

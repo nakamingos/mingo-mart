@@ -17,7 +17,6 @@ import { InViewDirective } from '@/directives/in-view.directive';
 import { WalletAddressDirective } from '@/directives/wallet-address.directive';
 
 import { normalizeDefaultBackground } from '@/constants/background-color';
-import { getOpenSeaItemUrl } from '@/constants/event-venues';
 import { Collection } from '@/models/data.state';
 import { Event } from '@/models/db';
 import { EventType, GlobalState } from '@/models/global-state';
@@ -224,15 +223,9 @@ export class WalletActivityComponent implements AfterViewInit, OnDestroy {
       : { path: ['/', address] };
   }
 
-  /**
-   * Its transaction, or for an OpenSea listing (an off-chain order, so no block) the wrapper's page
-   * on OpenSea
-   */
+  /** Its transaction. An OpenSea listing is an off-chain order, so it has none. */
   txUrl(event: Event): string | null {
-    if (event.blockNumber == null && event.venue === 'opensea') {
-      const tokenId = event.wrapTokens?.at(-1)?.split(':')[1];
-      return tokenId ? getOpenSeaItemUrl(tokenId) : null;
-    }
+    if (event.blockNumber == null && event.venue === 'opensea') return null;
     return `${environment.explorerUrl}/tx/${event.txHash}`;
   }
 

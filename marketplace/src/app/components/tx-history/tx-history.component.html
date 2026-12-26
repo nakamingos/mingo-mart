@@ -85,14 +85,18 @@
 
               <td>
                 <div class="cell-inner">
-                  <a
-                    [href]="txUrl(event)"
-                    target="_blank"
-                    class="tx-link"
-                    [appTooltip]="event.blockTimestamp | date">
+                  @if (txUrl(event); as url) {
+                    <a
+                      [href]="url"
+                      target="_blank"
+                      class="tx-link"
+                      [appTooltip]="event.blockTimestamp | date">
 
-                    {{ event.blockTimestamp | timeago }}
-                  </a>
+                      {{ event.blockTimestamp | timeago }}
+                    </a>
+                  } @else {
+                    <span [appTooltip]="event.blockTimestamp | date">{{ event.blockTimestamp | timeago }}</span>
+                  }
                 </div>
               </td>
             </tr>

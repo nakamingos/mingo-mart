@@ -15,7 +15,7 @@ import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
 
 import { environment } from '@environments/environment';
 import { selectUsd } from '@/state/data/data-state.selectors';
-import { getEventVenueLabel, getOpenSeaItemUrl } from '@/constants/event-venues';
+import { getEventVenueLabel } from '@/constants/event-venues';
 import { getExternalEscrowByVenue } from '@/constants/escrow-venues';
 
 @Component({
@@ -49,7 +49,6 @@ export class ItemStatusComponent {
     if (!name) return '';
     return /s$/i.test(name) ? `${name}'` : `${name}'s`;
   }
-  openSeaItemUrl = getOpenSeaItemUrl;
   venueEscrow = getExternalEscrowByVenue;
 
   usd$ = this.store.select(selectUsd);

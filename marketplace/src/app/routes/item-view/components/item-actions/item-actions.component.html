@@ -205,20 +205,6 @@
   }
 }
 
-<!-- Listed on OpenSea (wrapped), no wallet connected: buy it there (with one, there's a buy button) -->
-@if (openSeaListingUrl(item()); as openSeaUrl) {
-  @if (!(walletAddress$ | async)) {
-    <a
-      class="button external-button"
-      [href]="openSeaUrl"
-      target="_blank"
-      rel="noopener">
-
-      {{ (item().externalListing?.bundleSize ?? 1) > 1 ? 'Buy bundle on OpenSea' : 'Buy on OpenSea' }}
-    </a>
-  }
-}
-
 @if (!item().isSupported) {
   <a
     class="button external-button"

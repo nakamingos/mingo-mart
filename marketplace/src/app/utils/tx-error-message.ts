@@ -70,6 +70,12 @@ export function txErrorMessage(err: any): string {
     return 'Your wallet doesn\'t have enough ETH.';
   }
 
+  // Turned down in the wallet (a transaction, signature or network switch)
+  const isRejection = (e: any) => e?.name === 'UserRejectedRequestError' || e?.code === 4001;
+  if (isRejection(err) || err.walk?.(isRejection) || /\buser (has )?(rejected|denied|cancell?ed)\b/i.test(text)) {
+    return 'You rejected the request.';
+  }
+
   if (typeof err.walk === 'function') { // a viem error
     const contractError = findContractError(err);
     if (contractError) {
@@ -78,5 +84,7 @@ export function txErrorMessage(err: any): string {
     }
   }
 
-  return err.details || err.metaMessages?.[0] || err.shortMessage || err.message || String(err);
+  const message = String(err.details || err.metaMessages?.[0] || err.shortMessage || err.message || err);
+  // viem's messages carry on into notes for developers
+  return message.split(/\s*\b(?:Request Arguments|Contract Call|Details|Version):\s/)[0].trim() || message;
 }

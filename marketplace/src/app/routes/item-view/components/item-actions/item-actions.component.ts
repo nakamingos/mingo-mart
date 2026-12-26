@@ -23,7 +23,7 @@ import { addCooldown } from '@/state/app/app-state.actions';
 import { selectNotifications } from '@/state/notification/notification.selectors';
 import { setCreateConversationWithAddress } from '@/state/chat/chat.actions';
 
-import { getEmblemUnwrapUrl, getEventVenueLabel, getOpenSeaItemUrl, wrapperToTransfer } from '@/constants/event-venues';
+import { getEmblemUnwrapUrl, getEventVenueLabel, wrapperToTransfer } from '@/constants/event-venues';
 import { ExternalEscrowVenue, getExternalEscrowByVenue } from '@/constants/escrow-venues';
 
 import { environment } from '@environments/environment';
@@ -118,10 +118,6 @@ export class ItemActionsComponent {
     return !item.listing && item.externalListing?.venue === 'opensea' && !!item.wrap?.tokenId;
   }
 
-  /** That listing's page on OpenSea, for buying it there without a wallet connected here */
-  openSeaListingUrl(item: MarketItem): string | null {
-    return this.hasOpenSeaListing(item) ? getOpenSeaItemUrl(item.wrap!.tokenId!) : null;
-  }
   venueEscrow = getExternalEscrowByVenue;
 
   config$ = this.store.select(selectConfig);

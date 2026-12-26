@@ -20,7 +20,7 @@ export const validationSchema = Joi.object({
   // OpenSea listings of Emblem-wrapped items (needs OPENSEA_API_KEY; mainnet only). Only the live indexer turns it on.
   OPENSEA_LISTINGS: Joi.number().valid(0, 1).default(0),
   OPENSEA_API_KEY: Joi.string().optional(),
-  OPENSEA_SYNC_MINUTES: Joi.number().min(1).default(5),
+  OPENSEA_SYNC_MINUTES: Joi.number().min(1).default(1),
   // Floored's API (api.floored.app): ethscription lookups and the collections Floored knows
   FLOORED_API_KEY: Joi.string().optional(),
 
@@ -198,7 +198,7 @@ export default registerAs('app', (): AppConfig => {
 
     opensea: {
       apiKey: process.env.OPENSEA_API_KEY || null,
-      syncMinutes: Number(process.env.OPENSEA_SYNC_MINUTES) || 5,
+      syncMinutes: Number(process.env.OPENSEA_SYNC_MINUTES) || 1,
     },
 
     floored: {

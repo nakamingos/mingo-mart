@@ -33,7 +33,7 @@ const MAX_PAGES = 50;
 /**
  * Keeps OpenSea listings of Emblem-wrapped items in the listings table (venue 'opensea'), and
  * records "Offered" / "Offer Withdrawn" events for them. OpenSea listings are off-chain orders,
- * so every few minutes this reads the collection's active listings from OpenSea's API and saves
+ * so every minute this reads the collection's active listings from OpenSea's API and saves
  * the differences. Sales are already recorded from the chain (ExternalVenuesService).
  *
  * Only runs with OPENSEA_LISTINGS=1, an OPENSEA_API_KEY, on mainnet: the live indexer only.

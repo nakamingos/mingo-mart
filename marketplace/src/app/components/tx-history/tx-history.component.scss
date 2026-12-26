@@ -12,12 +12,11 @@
 
   .transaction-wrapper {
     width: 100%;
-    overflow-y: scroll;
-
-    overflow: scroll;
-    @include no-overscroll(y);
+    // Sideways only: swipes up and down scroll the page
+    overflow-x: auto;
+    overflow-y: hidden;
+    @include no-overscroll(x);
     scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
 
     &::-webkit-scrollbar {
       display: none;

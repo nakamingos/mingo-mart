@@ -64,6 +64,12 @@ function findContractError(err: any): { name: string; args: readonly unknown[] }
 export function txErrorMessage(err: any): string {
   if (!err) return 'Something went wrong';
 
+  // Nodes and wallets each word this their own way, some of them as a contract error
+  const text = [err.name, err.shortMessage, err.details, err.message].filter(Boolean).join(' ');
+  if (/insufficient funds|out ?of ?funds|exceeds the balance of the account|insufficient balance for transfer/i.test(text)) {
+    return 'Your wallet doesn\'t have enough ETH.';
+  }
+
   if (typeof err.walk === 'function') { // a viem error
     const contractError = findContractError(err);
     if (contractError) {

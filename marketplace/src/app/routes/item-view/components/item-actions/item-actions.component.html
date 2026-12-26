@@ -109,6 +109,14 @@
         </button>
       }
 
+      <!-- Wrapped and listed on OpenSea: buys the wrapper, so every item in its vault -->
+      @if (hasOpenSeaListing(item) && !isWrapHolder) {
+        <button class="buy" (click)="buyOnOpenSea()">
+          <span>{{ (item.externalListing?.bundleSize ?? 1) > 1 ? 'Buy bundle on OpenSea' : 'Buy on OpenSea' }}</span>
+          <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'buyOnVenue' }" />
+        </button>
+      }
+
       <!-- Other markets' escrow: only the depositor can act, from their own wallet -->
       @if (item.escrowVenue && (item.prevOwner | lowercase) === (address | lowercase)) {
         @if (venueEscrow(item.escrowVenue); as escrow) {
@@ -197,9 +205,9 @@
   }
 }
 
-<!-- Listed on OpenSea (wrapped): buy it there. Not for the seller (whoever holds the wrapper). -->
+<!-- Listed on OpenSea (wrapped), no wallet connected: buy it there (with one, there's a buy button) -->
 @if (openSeaListingUrl(item()); as openSeaUrl) {
-  @if (((walletAddress$ | async) | lowercase) !== (item().wrap?.owner | lowercase)) {
+  @if (!(walletAddress$ | async)) {
     <a
       class="button external-button"
       [href]="openSeaUrl"

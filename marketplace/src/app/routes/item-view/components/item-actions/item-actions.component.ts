@@ -113,10 +113,14 @@ export class ItemActionsComponent {
     return getEmblemUnwrapUrl(item.wrap.tokenId);
   }
 
-  /** A wrapped item listed on OpenSea: its page there, where it can be bought (Mingo Mart can't, yet) */
+  /** A wrapped item listed on OpenSea, and not here */
+  hasOpenSeaListing(item: MarketItem): boolean {
+    return !item.listing && item.externalListing?.venue === 'opensea' && !!item.wrap?.tokenId;
+  }
+
+  /** That listing's page on OpenSea, for buying it there without a wallet connected here */
   openSeaListingUrl(item: MarketItem): string | null {
-    if (item.listing || item.externalListing?.venue !== 'opensea' || !item.wrap?.tokenId) return null;
-    return getOpenSeaItemUrl(item.wrap.tokenId);
+    return this.hasOpenSeaListing(item) ? getOpenSeaItemUrl(item.wrap!.tokenId!) : null;
   }
   venueEscrow = getExternalEscrowByVenue;
 
@@ -793,11 +797,22 @@ export class ItemActionsComponent {
     }, listing ? Number(this.web3Svc.weiToEth(listing.minValue)) : null);
   }
 
+  /** Buys a wrapped item's OpenSea listing (its wrapper token) from the connected wallet. */
+  async buyOnOpenSea(): Promise<void> {
+    const item = this.item();
+    const { externalListing: listing, wrap } = item;
+    await this.sendVenueTransaction('buyOnVenue', item, async () => {
+      if (!listing || !this.hasOpenSeaListing(item) || !wrap?.owner) throw new Error('This listing has ended');
+      return this.web3Svc.buyOnOpenSea({ hashId: item.hashId, tokenId: wrap.tokenId!, seller: wrap.owner, price: listing.minValue });
+    }, listing ? Number(this.web3Svc.weiToEth(listing.minValue)) : null, 'opensea');
+  }
+
   private async sendVenueTransaction(
     fn: 'withdrawFromVenue' | 'buyOnVenue',
     item: MarketItem,
     send: () => Promise<string | undefined>,
     value: number | null = null,
+    venue = item.escrowVenue,
   ): Promise<void> {
     const hashId = item.hashId;
     let notification: Notification = {
@@ -808,7 +823,7 @@ export class ItemActionsComponent {
       function: fn,
       hashId,
       tokenId: item.tokenId,
-      venue: item.escrowVenue,
+      venue,
       value,
     };
 

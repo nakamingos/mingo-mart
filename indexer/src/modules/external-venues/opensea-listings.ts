@@ -11,6 +11,8 @@ import * as db from '@/modules/storage/models/db';
 export const OPENSEA_API_BASE = 'https://api.opensea.io/api/v2' as const;
 /** OpenSea's collection for Emblem's ethscriptions wrapper contract */
 export const OPENSEA_EMBLEM_COLLECTION_SLUG = 'ethscriptions' as const;
+/** Seaport 1.6: where every OpenSea listing we've seen is filled */
+export const SEAPORT_ADDRESS = '0x0000000000000068f116a894984e2db1123eb395' as const;
 /** A seller changing their own price this soon after their last "Offered" updates the listing without adding another */
 export const PRICE_CHANGE_EVENT_GAP_MS = 60 * 60 * 1000;
 
@@ -40,6 +42,26 @@ export interface BestListing {
   hashId: string;
   wrapperTokenId: string;
   listing: OpenSeaListing;
+}
+
+/** A signed Seaport order, as OpenSea gives it for one buyer (numbers are strings) */
+export interface OpenSeaOrder {
+  parameters: Record<string, unknown>;
+  signature: string;
+  /** What the order's zone needs to allow this buyer; '0x' for orders without one */
+  extraData: string;
+}
+
+/** The order in OpenSea's fulfillment data, or null if it isn't one Seaport 1.6 order on Ethereum */
+export function parseFulfillment(raw: any): OpenSeaOrder | null {
+  const { transaction, orders } = raw?.fulfillment_data ?? {};
+  if (transaction?.chain !== 1 || String(transaction.to).toLowerCase() !== SEAPORT_ADDRESS) return null;
+  if (orders?.length !== 1 || !orders[0].parameters || !orders[0].signature) return null;
+  return {
+    parameters: orders[0].parameters,
+    signature: orders[0].signature,
+    extraData: transaction.input_data?.advancedOrder?.extraData ?? '0x',
+  };
 }
 
 /** One listing from OpenSea's API, or null if it isn't an active, public ETH listing of one NFT */

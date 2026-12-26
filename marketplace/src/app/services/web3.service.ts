@@ -14,7 +14,7 @@ import type { Chain, Transport } from 'viem';
 import { getBlockNumber, getCode, getEnsAddress, getEnsAvatar, getEnsName, getTransaction, getTransactionReceipt, multicall, readContract, simulateContract, watchBlockNumber, watchContractEvent } from 'viem/actions';
 import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEventReturnType, bytesToHex, decodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, numberToBytes, parseEther, stringToBytes, toHex, zeroAddress, http } from 'viem';
 
-import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData, createConfig, connect, Connector, watchConnectors, injected } from '@wagmi/core';
+import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData, createConfig, connect, Connector, watchConnectors, injected, switchChain } from '@wagmi/core';
 
 import { walletConnect } from './walletconnect-connector';
 
@@ -37,6 +37,9 @@ import {
   venueProceedsAbi,
   getExternalEscrowByVenue,
 } from '@/constants/escrow-venues';
+
+import { EMBLEM_VAULT_WRAPPER_ADDRESS } from '@/constants/event-venues';
+import { checkOpenSeaOrder, seaportAbi, SEAPORT_ADDRESS } from '@/utils/opensea-order';
 
 import * as appStateActions from '@/state/app/app-state.actions';
 
@@ -282,13 +285,12 @@ export class Web3Service {
    * @param l Network to switch to - 'l1' for mainnet/testnet or 'l2' for Magma
    */
   async switchNetwork(l: 'l1' | 'l2' = 'l1'): Promise<void> {
-    const walletClient = await getWalletClient(this.config);
-    const chainId = getChainId(this.config);
-
     if (l === 'l1') {
-      if (chainId === environment.chainId) return;
-      console.log('switching chain', chainId, environment.chainId);
-      return await walletClient?.switchChain({ id: environment.chainId });
+      // Asked from the wallet itself: getChainId stays on our chain when the wallet moves to one
+      // the site doesn't have
+      const { connector } = getAccount(this.config);
+      if (!connector || await connector.getChainId() === environment.chainId) return;
+      await switchChain(this.config, { chainId: environment.chainId });
     } else if (l === 'l2') {
       // if (chainId === magma.id) return;
       // return await walletClient?.switchChain({ id: magma.id });
@@ -634,6 +636,34 @@ export class Web3Service {
     return { hash, hashIds: buyable.map((item) => item.hashId) };
   }
 
+  /**
+   * Buys a wrapped item's OpenSea listing from the connected wallet: the relay gets the seller's
+   * signed order from OpenSea, and Seaport fills it. The buyer gets the wrapper token, with every
+   * item in its vault. Nothing in the order is taken on trust: it has to be for this token, from
+   * this seller, for the price the page showed.
+   */
+  async buyOnOpenSea(listing: { hashId: string; tokenId: string; seller: string; price: string }): Promise<string | undefined> {
+    const buyer = getAccount(this.config).address?.toLowerCase();
+    if (!buyer) throw new Error('Connect a wallet');
+    if (buyer === listing.seller.toLowerCase()) throw new Error('This is your own listing');
+
+    const response = await fetch(`${environment.relayUrl}/opensea/order/${listing.hashId}?buyer=${buyer}`)
+      .catch(() => { throw new Error('Could not reach Mingo Mart\'s server. Try again in a minute.'); });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body?.message || 'Could not get this listing from OpenSea. Try again in a minute.');
+
+    const { order, value } = checkOpenSeaOrder(body, { ...listing, contract: EMBLEM_VAULT_WRAPPER_ADDRESS });
+    // No conduit (ETH needs none), and the wrapper goes to the buyer
+    const noConduit = `0x${'0'.repeat(64)}`;
+    try {
+      return await this.writeVenueContract({ address: SEAPORT_ADDRESS }, seaportAbi, 'fulfillAdvancedOrder', [order, [], noConduit, buyer], value);
+    } catch (error) {
+      // Everything else was checked: the seller has just sold it, cancelled, or moved the item
+      if (isRevert(error)) throw new Error('This listing has ended');
+      throw error;
+    }
+  }
+
   /** Each listing as the market's contract has it now, with why the connected wallet can't buy it, if so */
   private async checkVenueListings(
     venue: ExternalEscrowVenue,
@@ -766,7 +796,7 @@ export class Web3Service {
 
   /** Simulates, then sends, a call to another market's contract from the connected wallet. */
   private async writeVenueContract(
-    escrow: ExternalEscrow,
+    escrow: Pick<ExternalEscrow, 'address'>,
     abi: readonly unknown[],
     functionName: string,
     args: unknown[],

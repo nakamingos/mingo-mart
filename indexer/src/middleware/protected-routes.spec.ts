@@ -36,6 +36,7 @@ const NO_API_KEY = [
   'GET /mint/random',
   'GET /inscriptions/recent',
   'GET /phunk/:number',
+  'GET /opensea/order/:hashId',
   // Behind JwtAuthGuard instead
   'POST /collection-admin/generate-collection-metadata',
 ];

@@ -17,8 +17,11 @@ import {
   OpenSeaListing,
   OPENSEA_API_BASE,
   OPENSEA_EMBLEM_COLLECTION_SLUG,
+  OpenSeaOrder,
+  parseFulfillment,
   parseHistoricListing,
   parseOpenSeaListing,
+  SEAPORT_ADDRESS,
   withdrawnEvent,
 } from './opensea-listings';
 
@@ -171,6 +174,36 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
 
     Logger.warn(`OpenSea listings: more than ${MAX_PAGES} pages, skipping this pass`, 'OpenSeaListingsService');
     return null;
+  }
+
+  /** The order behind an item's saved listing, from OpenSea, for one buyer (OpenSeaController) */
+  async getOrder(hashId: string, buyer: string): Promise<OpenSeaOrder | 'ended' | 'unavailable'> {
+    if (!this.configSvc.opensea?.apiKey || this.configSvc.chain.chainIdL1 !== 1) return 'unavailable';
+    try {
+      // Only orders for our own items: this uses our API key's allowance
+      const listing = await this.storageSvc.getListing(hashId, VENUE);
+      if (!listing) return 'ended';
+
+      const response = await fetch(`${OPENSEA_API_BASE}/listings/fulfillment_data`, {
+        method: 'POST',
+        headers: { 'x-api-key': this.configSvc.opensea.apiKey, accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          listing: { hash: listing.txHash, chain: 'ethereum', protocol_address: SEAPORT_ADDRESS },
+          fulfiller: { address: buyer },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        const reason = (await response.text()).slice(0, 200);
+        Logger.warn(`OpenSea order for ${hashId}: ${response.status} ${reason}`, 'OpenSeaListingsService');
+        // Its answers for an order that was filled, cancelled or never existed
+        return [400, 404, 409].includes(response.status) ? 'ended' : 'unavailable';
+      }
+      return parseFulfillment(await response.json()) ?? 'unavailable';
+    } catch (error: any) {
+      Logger.warn(`OpenSea order for ${hashId} failed: ${error?.message || error}`, 'OpenSeaListingsService');
+      return 'unavailable';
+    }
   }
 
   private saveListing(hashId: string, listing: OpenSeaListing, createdAt: Date) {

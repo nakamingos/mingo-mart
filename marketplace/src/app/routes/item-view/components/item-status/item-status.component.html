@@ -48,7 +48,7 @@
   <!-- A wrapped item's OpenSea listing links to the wrapper's page there -->
   @let openSeaUrl = listing.venue === 'opensea' && item().wrap?.tokenId ? openSeaItemUrl(item().wrap!.tokenId!) : null;
   @if (openSeaUrl) {
-    <p i18n>This {{ item().collection?.singleName }} is listed on <a [href]="openSeaUrl" target="_blank" rel="noopener">{{ venueLabel(listing.venue) }}</a> for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}, not on Mingo Mart.</p>
+    <p i18n>This {{ item().collection?.singleName }} is listed on <a [href]="openSeaUrl" target="_blank" rel="noopener">{{ venueLabel(listing.venue) }}</a> for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}. It stays wrapped when it's bought, and its new owner can unwrap it on Emblem Vault.</p>
   } @else {
     <!-- Listings Mingo Mart can buy (EtherPhunks) leave out "not on Mingo Mart" -->
     <p i18n>This {{ item().collection?.singleName }} is listed on {{ venueLabel(listing.venue) }} for <span class="highlight">{{ listing.minValue | weiToEth }} ETH</span>{{ (listing.bundleSize ?? 1) > 1 ? ' as a bundle of ' + listing.bundleSize + ' items' : '' }}{{ venueEscrow(listing.venue)?.canBuy ? '' : ', not on Mingo Mart' }}.</p>

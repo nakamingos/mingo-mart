@@ -29,25 +29,11 @@ haven't checked it: `scripts/fork-test-venue-escrows.ts` always delists before w
 a listing survives the withdraw, it could come back to life when the seller deposits the item
 into that market again.
 
-## Buy OpenSea listings from Mingo Mart
+## Buy several OpenSea listings at once
 
-For Sale shows OpenSea listings of Emblem-wrapped items, and their item page has **Buy on OpenSea**,
-which opens the item there. Buying them on Mingo Mart instead was discussed and put off.
-
-**How it would work:** OpenSea listings are signed Seaport orders kept by OpenSea. The relay, which
-already has an OpenSea API key for the listing poll, would get an endpoint that asks OpenSea's
-fulfillment API for the transaction filling a listing for the buyer's wallet. The buyer's wallet
-sends it to Seaport at the listed price (OpenSea's fee comes out of the seller's side). The
-indexer already records these sales, and the poll drops the listing within 5 minutes.
-
-**Things to handle:**
-- The buyer gets the Emblem wrapper (the vault token), not the ethscription, as on OpenSea; it's
-  unwrapped on Emblem's site (the item page links there).
-- Our copy of the listings is up to 5 minutes old: check with OpenSea right before buying, and say
-  clearly when a listing is gone.
-- One listing per transaction. Buying several, or mixing them with our listings, needs the
-  sweep/aggregator contract.
-- Test on a mainnet fork, then with one real purchase.
+An OpenSea listing can be bought on its item page (the relay gets the signed order from OpenSea, the
+buyer's wallet fills it on Seaport). Bulk buying leaves OpenSea listings out: buying several in one
+transaction, or mixing them with our own listings, needs a sweep/aggregator contract.
 
 ## A longer Top Sales row
 

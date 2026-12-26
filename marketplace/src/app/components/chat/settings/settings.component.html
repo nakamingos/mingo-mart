@@ -40,10 +40,10 @@
 
   <section>
     <h3>Sync everything</h3>
-    <p>Fetches all your chats again, and asks your other devices for older messages. One of them has to be online, with chat open.</p>
+    <p>Fetches all your chats again. Older chats and messages come from your other devices: open Mingo Mart on one that has them.</p>
     @switch (syncState()) {
       @case ('done') {
-        <p class="done" role="status">Done. Older messages can take a few minutes to arrive.</p>
+        <p class="done" role="status">Done. Anything older arrives once another device is open.</p>
       }
       @case ('failed') {
         <p class="error-message" role="alert">Couldn't sync. Try again.</p>

@@ -125,7 +125,9 @@ export class ConversationComponent implements OnDestroy {
     // Down to a new message if the newest was showing, or it's yours. Not for reactions.
     effect(() => {
       const last = this.rows().at(-1)?.message;
-      if (!last || last.id === this.lastMessageId) return;
+      if (!last) return;
+      // Older ones came in above
+      if (last.id === this.lastMessageId) return void setTimeout(() => this.keepAtBottom());
       if (!this.lastMessageId || last.self) this.atBottom = true;
       this.lastMessageId = last.id;
       setTimeout(() => this.keepAtBottom());

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { from, merge, Observable, Subject } from 'rxjs';
-import { concatMap, debounceTime, filter, retry, share } from 'rxjs/operators';
+import { BehaviorSubject, from, merge, Observable, Subject, timer } from 'rxjs';
+import { concatMap, debounceTime, filter, retry, share, switchMap } from 'rxjs/operators';
 
 import { toBytes } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
@@ -26,6 +26,15 @@ const MESSAGE_COUNT = 100;
 
 /** Not messages of their own: they belong to others */
 const NOT_MESSAGES = [ContentType.Reaction, ContentType.ReadReceipt];
+
+/**
+ * Where an inbox's devices leave older messages, encrypted, for its new ones. Through our Worker
+ * (worker/chat-history.ts): XMTP's own server turns web pages down. Its test network's doesn't.
+ */
+const HISTORY_URL = environment.agent.env === 'production' ? 'https://mingomart.net/xmtp-history' : undefined;
+
+/** Older messages come in without a sign: when to look for them, in seconds after they could */
+const HISTORY_CHECKS = [3, 6, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
 
 const BURNER_KEY = 'chat-burner';
 const MODE_KEY = 'chat-mode';
@@ -73,6 +82,13 @@ export class ChatService {
   private reloadChats$ = new Subject<void>();
   /** A chat to read again */
   private reload$ = new Subject<string>();
+  /** When older messages were last asked for, or a chat came that could have some */
+  private historyExpected$ = new BehaviorSubject(0);
+  /** Older messages may have come since the last time */
+  private historyCheck$ = this.historyExpected$.pipe(switchMap((since) => merge(...HISTORY_CHECKS
+    .map((seconds) => since + seconds * 1000 - Date.now())
+    .filter((wait) => wait > 0)
+    .map((wait) => timer(wait)))));
 
   /** The files in the messages read so far, and those shown */
   private attachments = new Map<string, Attachment | RemoteAttachment>();
@@ -85,6 +101,7 @@ export class ChatService {
   /** XMTP client configuration options */
   private clientOptions: ClientOptions = {
     env: environment.agent.env,
+    historySyncUrl: HISTORY_URL,
     loggingLevel: LogLevel.Off,
     // structuredLogging: true,
   };
@@ -181,7 +198,7 @@ export class ChatService {
 
       // Newer XMTP clients don't ask the user's other devices for message history on their own.
       // Signing in shouldn't fail if there is none, or the request fails.
-      await client.sendSyncRequest().catch((err) => console.warn('Could not request chat history', err));
+      await this.askForHistory(client).catch((err) => console.warn('Could not request chat history', err));
       return await this.finishSignIn(client, session, identity);
     } catch (error) {
       this.abandon(session);
@@ -361,8 +378,14 @@ export class ChatService {
     await client.preferences.sync();
     await client.conversations.sync();
     await client.conversations.syncAll([ConsentState.Allowed, ConsentState.Unknown, ConsentState.Denied]);
-    await client.sendSyncRequest();
+    await this.askForHistory(client);
     this.reloadChats$.next();
+  }
+
+  /** Asks the inbox's other devices for older messages. They come once one of them is on. */
+  private async askForHistory(client: Client<any>): Promise<void> {
+    await client.sendSyncRequest(undefined, HISTORY_URL);
+    this.historyExpected$.next(Date.now());
   }
 
   /**
@@ -373,6 +396,7 @@ export class ChatService {
     this.session++;
     this.identity = null;
     this.events$ = undefined;
+    this.historyExpected$.next(0);
     this.client?.close();
     this.client = undefined;
 
@@ -445,12 +469,15 @@ export class ChatService {
           filter((event) => event.type === 'message'),
           concatMap((event) => add(event.conversationId, event)),
         ),
-        merge(this.consentChanged$, this.reloadChats$).pipe(debounceTime(50), concatMap(() => list())),
+        merge(this.consentChanged$, this.reloadChats$, this.historyCheck$).pipe(debounceTime(50), concatMap(() => list())),
       ).subscribe({ error: (error) => observer.error(error) });
 
       client.conversations.stream({
         onValue: (conversation) => {
-          if (conversation instanceof Dm) add(conversation.id).catch((error) => console.error('Could not read a new chat', error));
+          if (!(conversation instanceof Dm)) return;
+          add(conversation.id).catch((error) => console.error('Could not read a new chat', error));
+          // Another device that let this one into the chat sends its older messages next
+          this.historyExpected$.next(Date.now());
         },
         onError: (error) => console.error('Chat stream error', error),
       }).then((stream) => {
@@ -565,7 +592,7 @@ export class ChatService {
         from(read()),
         merge(
           this.reload$.pipe(filter((id) => id === conversationId)),
-          this.consentChanged$.pipe(debounceTime(50)),
+          merge(this.consentChanged$, this.historyCheck$).pipe(debounceTime(50)),
         ).pipe(concatMap(() => read())),
       ).subscribe({ error: (error) => observer.error(error) });
 
@@ -573,12 +600,13 @@ export class ChatService {
     });
   }
 
-  /** Fetches what's missing from a chat and shows it again */
+  /** Fetches what's missing from a chat, asks the inbox's other devices for its older messages, and shows it again */
   async syncConversation(conversationId: string): Promise<void> {
     const client = this.connected;
     await client.conversations.sync();
     const conversation = await client.conversations.getConversationById(conversationId);
     await conversation?.sync();
+    await this.askForHistory(client);
     this.reload$.next(conversationId);
   }
 

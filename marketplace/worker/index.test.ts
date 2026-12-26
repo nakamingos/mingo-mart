@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { afterEach, mock, test } from 'node:test';
 import worker from './index.ts';
 
@@ -134,4 +135,48 @@ test('the relay is told which bot asked for a card', async () => {
     const { headers } = fetch.mock.calls.at(-1)?.arguments[1] as { headers: Record<string, string> };
     assert.equal(headers['x-preview-bot'], name);
   }
+});
+
+test('chat history uploads and files go through to XMTP with CORS for any site', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('3de47ce6-95e7-4c33-be21-63f3f279bc0d'));
+  const ASSETS = assets();
+  const ask = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://mingomart.net/xmtp-history${path}`, init), { ASSETS });
+
+  const check = await ask('/upload', { method: 'OPTIONS', headers: { origin: 'https://other.example' } });
+  assert.equal(check.status, 204);
+  assert.equal(check.headers.get('access-control-allow-origin'), '*');
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const upload = await ask('/upload', { method: 'POST', body: 'archive', headers: { cookie: 'secret' } });
+  const name = await upload.text();
+  const hmac = createHmac('sha256', 'mingomart.net').update('archive').digest('hex');
+  assert.equal(name, `3de47ce6-95e7-4c33-be21-63f3f279bc0d.${hmac}`);
+  assert.equal(upload.headers.get('access-control-allow-origin'), '*');
+  const [url, init] = fetch.mock.calls[0].arguments as unknown as [string, RequestInit];
+  assert.equal(url, 'https://message-history.production.ephemera.network/upload');
+  assert.equal(new TextDecoder().decode(init.body as ArrayBuffer), 'archive');
+  assert.equal(init.headers, undefined);
+
+  await ask(`/files/${name}`);
+  const [file, { headers }] = fetch.mock.calls[1].arguments as unknown as [string, RequestInit];
+  assert.equal(file, 'https://message-history.production.ephemera.network/files/3de47ce6-95e7-4c33-be21-63f3f279bc0d');
+  assert.deepEqual(headers, { 'X-HMAC': hmac, 'X-SIGNING-KEY': 'mingomart.net' });
+
+  for (const [path, method, status] of [['/', 'GET', 404], ['/files/../upload/x', 'GET', 404], ['/files/nope', 'GET', 404], ['/upload', 'GET', 405]] as const) {
+    assert.equal((await ask(path, { method })).status, status, path);
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(ASSETS.fetch.mock.callCount(), 0);
+});
+
+test('chat history files are asked for again after a 404, up to a limit', async () => {
+  let missing = 3;
+  const fetch = mock.method(globalThis, 'fetch', async () => missing-- > 0 ? new Response('', { status: 404 }) : new Response('archive'));
+  const get = () => worker.fetch(new Request('https://mingomart.net/xmtp-history/files/3de47ce6-95e7-4c33-be21-63f3f279bc0d'), { ASSETS: assets() });
+  assert.equal(await (await get()).text(), 'archive');
+  assert.equal(fetch.mock.callCount(), 4);
+
+  missing = Infinity;
+  assert.equal((await get()).status, 404);
+  assert.equal(fetch.mock.callCount(), 12);
 });

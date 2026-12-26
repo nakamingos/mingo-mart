@@ -63,23 +63,11 @@
 
           @if (message.kind === 'system') {
             <div class="system">
-              @if (message.membership; as change) {
-                @if (change.added.length) {
-                  @for (address of change.added; track address) {
-                    <app-address [address]="address" />
-                  }
-                  was added
-                } @else {
-                  @for (address of change.removed; track address) {
-                    <app-address [address]="address" />
-                  }
-                  was removed
-                }
-                @if (change.by; as by) {
-                  by <app-address [address]="by" />
-                }
-              } @else {
-                {{ message.content }}
+              @switch (row.start) {
+                @case ('you') { You started this chat }
+                @case ('them') { <app-address [address]="recipient" /> started this chat }
+                @case ('joined') { This browser joined the chat }
+                @default { {{ message.content }} }
               }
             </div>
           } @else {

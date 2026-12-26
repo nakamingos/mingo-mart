@@ -40,12 +40,11 @@ export interface ChatQuote {
   text: string;
 }
 
-/** Someone added to a chat or removed from it: their addresses */
-export interface ChatMembership {
-  by: string | null;
-  added: string[];
-  removed: string[];
-}
+/**
+ * How this browser came to have a chat: you started it here, the other person started it, or it was
+ * let into one that was already going (each browser is a device of its own to XMTP)
+ */
+export type ChatStart = 'you' | 'them' | 'joined';
 
 export interface NormalizedMessage {
   id: string;
@@ -54,7 +53,7 @@ export interface NormalizedMessage {
   kind: 'text' | 'attachment' | 'system';
   attachments?: ChatAttachment[];
   quote?: ChatQuote;
-  membership?: ChatMembership;
+  start?: ChatStart;
   reactions: ChatReaction[];
   timestamp: Date;
   senderInboxId: string;

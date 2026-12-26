@@ -10,7 +10,7 @@ import { map } from 'rxjs';
 import { ChatService } from '@/services/chat.service';
 
 import { GlobalState } from '@/models/global-state';
-import { NormalizedConversation, NormalizedMessage } from '@/models/chat';
+import { ChatStart, NormalizedConversation, NormalizedMessage } from '@/models/chat';
 
 import { AvatarComponent } from '@/components/avatar/avatar.component';
 import { ChatAttachmentComponent } from '@/components/chat/chat-attachment/chat-attachment.component';
@@ -34,6 +34,7 @@ const LONG_PRESS_MS = 450;
 interface Row {
   message: NormalizedMessage;
   day: string | null;
+  start?: ChatStart;
   first: boolean;
 }
 
@@ -73,12 +74,18 @@ export class ConversationComponent implements OnDestroy {
   });
 
   rows = computed<Row[]>(() => {
-    const messages = this.conversation()?.messages ?? [];
+    const all = this.conversation()?.messages ?? [];
+    // Only the first line about how the chat got here: a copy of the chat the other person started
+    // too, which XMTP merges into it, has another
+    const start = all.find((message) => message.start);
+    const messages = all.filter((message) => !message.start || message === start);
     return messages.map((message, index) => {
       const previous = messages[index - 1];
       const newDay = previous?.timestamp.toDateString() !== message.timestamp.toDateString();
       return {
         message,
+        // Messages before it: the chat was already going
+        start: message.start === 'them' && index ? 'joined' : message.start,
         day: newDay ? dayName(message.timestamp) : null,
         first: newDay
           || previous.kind === 'system'

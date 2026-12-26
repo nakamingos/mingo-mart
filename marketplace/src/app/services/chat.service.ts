@@ -662,7 +662,7 @@ export class ChatService {
       reactions: this.reactionsOf(message),
     };
 
-    if (isGroupUpdated(message)) return { ...base, kind: 'system', ...this.describeUpdate(message.content as GroupUpdated) };
+    if (isGroupUpdated(message)) return { ...base, kind: 'system', ...await this.describeUpdate(message) };
 
     if (isReply(message)) {
       const reply = message.content as EnrichedReply;
@@ -707,15 +707,20 @@ export class ChatService {
         : reactions, [] as NormalizedMessage['reactions']);
   }
 
-  /** "X was added by Y"; other changes in words */
-  private describeUpdate(update: GroupUpdated): Pick<NormalizedMessage, 'content' | 'membership'> {
-    const addressesOf = (inboxes: { inboxId: string }[] | undefined) => (inboxes ?? [])
-      .map(({ inboxId }) => this.addresses.get(inboxId))
-      .filter((address): address is string => !!address);
-    const added = addressesOf(update.addedInboxes);
-    const removed = addressesOf([...(update.removedInboxes ?? []), ...(update.leftInboxes ?? [])]);
-    if (!added.length && !removed.length) return { content: 'Chat updated' };
-    return { content: 'New chat', membership: { by: this.addresses.get(update.initiatedByInboxId) ?? null, added, removed } };
+  /**
+   * XMTP's "X was added by Y". You added them: you started the chat, in this browser. You were added:
+   * they started it, or they or another device of yours let this browser in, which look the same, so
+   * they only count as starting a chat they created.
+   */
+  private async describeUpdate(message: DecodedMessage): Promise<Pick<NormalizedMessage, 'content' | 'start'>> {
+    const { addedInboxes, initiatedByInboxId } = message.content as GroupUpdated;
+    if (!addedInboxes?.length) return { content: 'Chat updated' };
+
+    const me = this.connected.inboxId;
+    if (!addedInboxes.some(({ inboxId }) => inboxId === me)) return { content: 'New chat', start: 'you' };
+    if (initiatedByInboxId === me) return { content: 'New chat', start: 'joined' };
+    const conversation = await this.connected.conversations.getConversationById(message.conversationId);
+    return { content: 'New chat', start: conversation?.metadata?.creatorInboxId === initiatedByInboxId ? 'them' : 'joined' };
   }
 
   /**

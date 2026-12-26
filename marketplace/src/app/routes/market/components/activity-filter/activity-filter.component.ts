@@ -41,7 +41,6 @@ export class ActivityFilterComponent {
   readonly label = computed(() => {
     const picked = this.picked();
     if (picked.includes(this.all)) return 'All';
-    if (this.collection() && !this.marketView.activityFilters()) return 'All but Escrow';
     return picked.length === 1 ? picked[0].label : `${picked.length} selected`;
   });
 

@@ -61,5 +61,5 @@ export const COLLECTION_ACTIVITY_FILTERS: WalletActivityFilter[] = [
   ESCROW_FILTER,
 ];
 
-/** What it starts on: everything but moves in and out of escrow, mostly half of a listing */
-export const COLLECTION_ACTIVITY_DEFAULT = COLLECTION_ACTIVITY_FILTERS.filter((filter) => filter !== ESCROW_FILTER);
+/** What it starts on */
+export const COLLECTION_ACTIVITY_DEFAULT = COLLECTION_ACTIVITY_FILTERS.filter((filter) => ['Bought', 'Created'].includes(filter.label));

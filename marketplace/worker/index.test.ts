@@ -109,3 +109,29 @@ test('restricted crawlers may read collection pages and verified collection item
     assert.equal(response.status, 200);
   }
 });
+
+test('blocked crawlers get no page at all, not even the ones restricted crawlers may read', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected external request'); });
+  const ASSETS = assets();
+  for (const path of ['/', '/dickscriptions', `/details/0x${'cd'.repeat(32)}`, '/mfsnep.eth', '/dickscriptions?og-preview']) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)' },
+    }), { ASSETS });
+    assert.equal(response.status, 403);
+  }
+  assert.equal(ASSETS.fetch.mock.callCount(), 0);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('the relay is told which bot asked for a card', async () => {
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('card'));
+  for (const [userAgent, path, name] of [
+    ['meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)', '/dickscriptions', 'meta-externalagent'],
+    ['facebookexternalhit/1.1 Facebot Twitterbot/1.0', '/dickscriptions', 'twitterbot+facebookexternalhit'],
+    ['Mozilla/5.0', '/dickscriptions?og-preview', 'og-preview'],
+  ]) {
+    await worker.fetch(new Request(`https://mingomart.net${path}`, { headers: { 'user-agent': userAgent } }), { ASSETS: assets() });
+    const { headers } = fetch.mock.calls.at(-1)?.arguments[1] as { headers: Record<string, string> };
+    assert.equal(headers['x-preview-bot'], name);
+  }
+});

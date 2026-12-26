@@ -65,6 +65,13 @@ const NOT_COLLECTIONS = new Set(['admin', 'details', 'market', 'curated']);
  */
 const LIMITED_CRAWLERS = ['reflectionbot'];
 
+/**
+ * Crawlers that get a 403 on every page. AhrefsBot (an SEO tool's crawler) rendered the whole app
+ * about 17,500 requests an hour from Dec 24 2026, most of the database's traffic, and brings no
+ * visitors. public/robots.txt turns it away too.
+ */
+const BLOCKED_CRAWLERS = ['ahrefsbot'];
+
 /** The site's public API key and host (the same ones the app ships), to tell our items from others */
 const SUPABASE_URL = 'https://oafirqjkcmgmjononxiy.supabase.co';
 const SUPABASE_PUBLIC_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9hZmlycWprY21nbWpvbm9ueGl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM3NjkxMjIsImV4cCI6MjA3OTEyOTEyMn0.lbss8jaxkY3TT5fY9D0Gy69oZw9xkIw04CxBPq7HwL4';
@@ -73,14 +80,17 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
   const url = new URL(request.url);
   const userAgent = (request.headers.get('user-agent') ?? '').toLowerCase();
 
-  if (LIMITED_CRAWLERS.some((bot) => userAgent.includes(bot)) && (url.search || !(await isCrawlerPage(url.pathname)))) {
+  if (BLOCKED_CRAWLERS.some((bot) => userAgent.includes(bot))
+    || (LIMITED_CRAWLERS.some((bot) => userAgent.includes(bot)) && (url.search || !(await isCrawlerPage(url.pathname))))) {
     return new Response('Forbidden', { status: 403, headers: { 'content-type': 'text/plain; charset=UTF-8' } });
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return next();
 
-  const isBot = PREVIEW_BOTS.some((bot) => userAgent.includes(bot)) || url.searchParams.has('og-preview');
-  if (!isBot) return next();
+  // Some name several (iMessage says it's both Facebook's and X's), so all of them are kept
+  const bots = PREVIEW_BOTS.filter((bot) => userAgent.includes(bot));
+  if (url.searchParams.has('og-preview')) bots.push('og-preview');
+  if (!bots.length) return next();
 
   const cardPath = cardPathFor(url.pathname);
   if (!cardPath) return next();
@@ -91,7 +101,8 @@ export const onRequest = async ({ request, env, next }: Context): Promise<Respon
 
   try {
     const response = await fetch(`${env.RELAY_URL || RELAY_URL}${cardPath}${variant ? `?for=${variant}` : ''}`, {
-      headers: { 'user-agent': 'MingoMart-LinkPreview/1.0' },
+      // The relay logs who asked (repeats within the 5 minutes Cloudflare caches don't reach it)
+      headers: { 'user-agent': 'MingoMart-LinkPreview/1.0', 'x-preview-bot': bots.join('+') },
       signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
       cf: { cacheTtl: 300, cacheEverything: true },
     } as RequestInit);

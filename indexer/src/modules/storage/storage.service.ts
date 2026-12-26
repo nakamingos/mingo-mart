@@ -595,6 +595,62 @@ export class StorageService {
   }
 
   /**
+   * The names of the link preview cards in storage last made before a given time, oldest first
+   */
+  async getCardImagesMadeBefore(before: Date): Promise<string[]> {
+    const names = new Set<string>();
+    for (let offset = 0; ;) {
+      const { data, error } = await this.supabase.storage
+        .from('static')
+        .list('cards', { limit: 1000, offset, sortBy: { column: 'updated_at', order: 'asc' } });
+      if (error) throw error;
+      if (!data?.length) break;
+
+      const old = data.filter((file) => file.updated_at && new Date(file.updated_at) < before);
+      old.forEach((file) => names.add(file.name));
+      if (old.length < data.length) break; // the rest were made later
+      offset += data.length;
+    }
+    return [...names];
+  }
+
+  /**
+   * Deletes link preview cards from storage
+   * @returns How many were deleted
+   */
+  async removeCardImages(names: string[]): Promise<number> {
+    const { data, error } = await this.supabase.storage
+      .from('static')
+      .remove(names.map((name) => `cards/${name}`));
+
+    if (error) throw error;
+    return data?.length ?? 0;
+  }
+
+  /**
+   * Which of these items have never sold (no purchase, and no transfer that paid for one)
+   * @param hashIds - Lowercase hash IDs, up to about 100 (they go in the request's address)
+   */
+  async getNeverSold(hashIds: string[]): Promise<string[]> {
+    // Asked again without the sold ones until none come back: one answer holds only so many rows,
+    // so items missing from a full one may still have sold
+    let unsold = hashIds;
+    while (unsold.length) {
+      const { data, error } = await this.supabase
+        .from(`events${this.suffix}`)
+        .select('hashId')
+        .in('hashId', unsold)
+        .or('type.eq.HashBought,and(type.eq.transfer,value.neq.0)');
+
+      if (error) throw error;
+      if (!data.length) break;
+      const sold = new Set(data.map((event) => event.hashId));
+      unsold = unsold.filter((hashId) => !sold.has(hashId));
+    }
+    return unsold;
+  }
+
+  /**
    * Uploads an attributes file to storage
    * @param slug - The slug of the collection
    * @param attributesFile - The attributes file buffer

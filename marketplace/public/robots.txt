@@ -17,5 +17,10 @@ Allow: /curated/
 Disallow: /curated/*/
 Disallow: /curated/*?
 
+# An SEO tool's crawler, most of the database's traffic from Dec 24 2026. Not allowed anywhere;
+# functions/[[path]].ts enforces it.
+User-agent: AhrefsBot
+Disallow: /
+
 User-agent: *
 Allow: /

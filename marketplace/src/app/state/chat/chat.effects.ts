@@ -8,13 +8,13 @@ import { ConsentState } from '@xmtp/browser-sdk';
 import { ChatIdentity } from '@/models/chat';
 import { GlobalState, Notification, UnreadConversations } from '@/models/global-state';
 
-import { Observable, EMPTY, concat, concatMap, defer, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, mergeMap, takeUntil } from 'rxjs';
+import { Observable, EMPTY, combineLatest, concat, concatMap, defer, from, map, switchMap, distinctUntilChanged, filter, withLatestFrom, of, catchError, tap, mergeMap, takeUntil } from 'rxjs';
 
 import { ChatService, sameIdentity } from '@/services/chat.service';
 import { StorageService } from '@/services/storage.service';
 import { UtilService } from '@/services/util.service';
 
-import { selectWalletAddress } from '@/state/app/app-state.selectors';
+import { selectConfig, selectWalletAddress } from '@/state/app/app-state.selectors';
 
 import { resetChatSession, signOutOfChat, setChatConnected, setChatSigningIn, setHasAccount, setConversations, setChat, setActiveConversation, setCreateConversationWithAddress, setNewConversationError, setUnreadConversations, clearUnreadForConversation } from './chat.actions';
 import { selectActiveConversation, selectChatIdentity, selectConversations, selectUnreadConversations } from './chat.selectors';
@@ -34,11 +34,13 @@ export class ChatEffects {
    * Signs in on its own, on loading the page and when the wallet changes: to the wallet's inbox or
    * the burner's, whichever was used last. A different wallet (or none) signs out of the previous
    * one's first, or its chats stay up and what's sent goes from it; a burner stays signed in.
+   * With chat turned off (_global_config.chat), nobody is signed in.
    */
-  session$ = createEffect(() => this.store.select(selectWalletAddress).pipe(
-    map((walletAddress) => walletAddress?.toLowerCase()),
-    distinctUntilChanged(),
-    switchMap((walletAddress) => from(this.chatSvc.savedIdentity(walletAddress))),
+  session$ = createEffect(() => combineLatest([
+    this.store.select(selectWalletAddress).pipe(map((walletAddress) => walletAddress?.toLowerCase()), distinctUntilChanged()),
+    this.store.select(selectConfig).pipe(map((config) => config.chat), distinctUntilChanged()),
+  ]).pipe(
+    switchMap(([walletAddress, enabled]) => enabled ? from(this.chatSvc.savedIdentity(walletAddress)) : of(null)),
     filter((identity) => !sameIdentity(identity, this.chatSvc.identity)),
     // (Not switchMap: a wallet change that changes nothing mustn't stop a burner's sign in)
     mergeMap((identity) => {

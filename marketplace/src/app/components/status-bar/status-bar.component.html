@@ -60,10 +60,10 @@
 
     <i class="chat-icon"></i>
   </button>
-}
 
-@if ((chatActive$ | async); as active) {
-  <app-chat />
+  @if (chatActive$ | async) {
+    <app-chat />
+  }
 }
 
 @if ((logsActive$ | async); as active) {

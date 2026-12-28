@@ -55,6 +55,9 @@
             </a>
           }
 
+          @if (txn.type === 'pending' && txn.detail) {
+            <span>{{ txn.detail }}</span>
+          }
           @if (txn.type === 'error') {
             <span class="error">
               {{ errorMessage(txn.detail) }}

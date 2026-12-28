@@ -90,9 +90,13 @@ export class AuctionsComponent {
     await this.showAuction(auction);
   }
 
+  private imageRequest = 0;
+
   /** Shows `auction` as the active one, and its image in the banner */
   private async showAuction(auction: MarketItem): Promise<void> {
+    const request = ++this.imageRequest;
     const image = await this.imageSvc.fetchSupportedImageBySha(auction.sha);
+    if (request !== this.imageRequest) return;
     const imageUrl = URL.createObjectURL(new Blob([image]));
     this.auctionImage.emit(imageUrl);
     this.auctionHashId.emit(auction.hashId);

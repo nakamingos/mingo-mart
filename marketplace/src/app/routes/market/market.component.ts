@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, ViewChild, ChangeDetectionStrategy, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -24,7 +24,10 @@ import { MarketItem } from '@/models/db';
 import { GlobalState, Notification, TraitFilter } from '@/models/global-state';
 
 import { DataService } from '@/services/data.service';
-import { Web3Service } from '@/services/web3.service';
+import { formatEther } from 'viem';
+import { purchaseRow, sameBasket, type PurchaseRow } from '@/utils/transaction-guards';
+import { txErrorMessage } from '@/utils/tx-error-message';
+import { Web3Service, type WalletIntent } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
 
 import { WeiToEthPipe } from '@/pipes/wei-to-eth.pipe';
@@ -44,10 +47,19 @@ import { ExternalEscrowVenue, getExternalEscrow, getExternalEscrowByVenue } from
 import { groupNumberLabel, sortsFor } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
 import { MarketViewService } from '@/services/market-view.service';
+import { groupVaults, type VaultSelection, type VaultMember } from '@/utils/vault-transfer';
 import { wrapperToTransfer } from '@/constants/event-venues';
 import { canHover } from '@/utils/can-hover';
 
 import { environment } from '@environments/environment';
+
+interface TransferPreview {
+  owner: string;
+  direct: MarketItem[];
+  vaults: (VaultSelection & { members: VaultMember[] })[];
+  items: VaultMember[];
+  extraCount: number;
+}
 
 const defaultActionState = {
   canList: false,
@@ -110,10 +122,8 @@ export class MarketComponent {
 
   bulkActionsForm = this.fb.group({
     listingItems: this.fb.array([]),
-    transferItems: this.fb.array([]),
     escrowItems: this.fb.array([]),
     withdrawItems: this.fb.array([]),
-    buyItems: this.fb.array([]),
   });
 
   selectedMarketItemsFormArray: FormArray = this.fb.array([]);
@@ -264,58 +274,81 @@ export class MarketComponent {
     if (type === 'withdraw') await this.withdrawSelected();
   }
 
-  /**
-   * Prepares the UI for bulk buying of selected items
-   * Filters out items that are not in escrow or invalid, then sets up the form
-   */
-  async buySelected(): Promise<void> {
-    this.isBuyingBulk = true;
-    this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+  buyPreview = signal<{ wallet: WalletIntent; rows: PurchaseRow[]; total: string } | null>(null);
+  buyError = signal('');
+  buying = signal(false);
+  private buyGeneration = 0;
+  readonly number = Number;
 
+  private async eligiblePurchases() {
     const { inEscrow, notInEscrow, invalid, inVenueEscrow } = await this.checkSelected(true);
-    const venueBuyable = await this.filterVenueBuyable(inVenueEscrow);
-    this.deselected = [ ...notInEscrow, ...invalid.filter((item) => !venueBuyable.includes(item)) ];
-
-    const formArray = this.fb.array([...inEscrow, ...venueBuyable].map((item: MarketItem) => this.fb.group({
-      tokenId: [item.tokenId],
-      hashId: [item.hashId],
-      sha: [item.sha],
-      venue: [item.listing ? null : item.externalListing?.venue ?? null],
-      listing: {
-        minValue: [(item.listing ?? item.externalListing)?.minValue]
-      },
-    }))) as FormArray;
-
-    this.bulkActionsForm.setControl('buyItems', formArray);
-    this.selectedMarketItemsFormArray = this.bulkActionsForm.get('buyItems') as FormArray;
+    const external = await this.filterVenueBuyable(inVenueEscrow);
+    const native = inEscrow.filter(item => !!item.listing);
+    const rows = [
+      ...native.map(item => purchaseRow(item, false)),
+      ...external.map(item => purchaseRow(item, true)),
+    ];
+    const excluded = [
+      ...notInEscrow, ...inEscrow.filter(item => !item.listing), ...invalid.filter(item => !external.includes(item)),
+    ];
+    return { rows, excluded };
   }
 
-  /**
-   * Prepares the UI for bulk transfer of selected items
-   * Filters out items that are in escrow or invalid, then sets up the form and focuses the address input
-   */
+  async buySelected(): Promise<void> {
+    const generation = ++this.buyGeneration;
+    this.buyPreview.set(null);
+    this.buyError.set('');
+    this.isBuyingBulk = true;
+    this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+    try {
+      const wallet = this.web3Svc.captureWallet();
+      const { rows, excluded } = await this.eligiblePurchases();
+      if (generation !== this.buyGeneration) return;
+      this.web3Svc.assertWallet(wallet);
+      this.deselected = excluded;
+      this.buyPreview.set({ wallet, rows, total: formatEther(rows.reduce((sum, row) => sum + row.price, 0n)) });
+    } catch (error) {
+      if (generation === this.buyGeneration) this.buyError.set(txErrorMessage(error));
+    }
+  }
+
+  transferPreview = signal<TransferPreview | null>(null);
+  transferError = signal('');
+  submittingTransfer = signal(false);
+  private transferGeneration = 0;
+
   async transferSelected(): Promise<void> {
+    const generation = ++this.transferGeneration;
+    const owner = this.walletAddress()?.toLowerCase();
+    this.transferPreview.set(null);
+    this.transferError.set('');
     this.isTransferingBulk = true;
     this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
 
-    const { inEscrow, notInEscrow, invalid, wrapped } = await this.checkSelected();
-    const wallet = this.walletAddress();
-    const wrappers = wrapped.filter((item: MarketItem) => !!wrapperToTransfer(item.wrap, wallet));
-    this.deselected = [ ...inEscrow, ...invalid.filter((item: MarketItem) => !wrappers.includes(item)) ];
-
-    const formArray = this.fb.array([...notInEscrow, ...wrappers].map((item: MarketItem) => this.fb.group({
-      tokenId: [item.tokenId],
-      hashId: [item.hashId],
-      sha: [item.sha],
-      listPrice: [''],
-      // Wrapped: its wrapper token is what's sent
-      wrapper: [wrapperToTransfer(item.wrap, wallet)],
-    }))) as FormArray;
-
-    this.bulkActionsForm.setControl('transferItems', formArray);
-    this.selectedMarketItemsFormArray = this.bulkActionsForm.get('transferItems') as FormArray;
-
-    setTimeout(() => this.transferAddressInput.nativeElement.focus(), 100);
+    try {
+      if (!owner) throw new Error('No wallet');
+      const { inEscrow, notInEscrow: direct, invalid, wrapped } = await this.checkSelected();
+      if (generation !== this.transferGeneration) return;
+      const eligible = wrapped.flatMap(item => {
+        const wrapper = wrapperToTransfer(item.wrap, owner);
+        return wrapper ? [{ ...wrapper, hashId: item.hashId }] : [];
+      });
+      const groups = groupVaults(eligible);
+      const vaults = await Promise.all(groups.map(async group => ({
+        ...group, members: await this.dataSvc.transferVaultMembers(group, owner),
+      })));
+      if (generation !== this.transferGeneration) return;
+      if (owner !== this.walletAddress()?.toLowerCase()) throw new Error('Wallet changed');
+      this.deselected = [...inEscrow, ...invalid.filter(item => !eligible.some(selected => selected.hashId === item.hashId))];
+      const items = [...direct, ...vaults.flatMap(vault => vault.members)];
+      const extraCount = items.length - direct.length - eligible.length;
+      this.transferPreview.set({ owner, direct, vaults, items, extraCount });
+      if (!vaults.length) setTimeout(() => this.transferAddressInput?.nativeElement.focus(), 100);
+    } catch {
+      if (generation === this.transferGeneration) {
+        this.transferError.set('Could not verify ownership and all vault contents. Try again or remove wrapped items.');
+      }
+    }
   }
 
   /**
@@ -389,53 +422,70 @@ export class MarketComponent {
     this.selectedMarketItemsFormArray = this.bulkActionsForm.get('withdrawItems') as FormArray;
   }
 
-  /**
-   * Submits a batch transfer transaction for selected items
-   * Validates the transfer address and executes the blockchain transaction
-   */
   async submitBatchTransfer(): Promise<void> {
-
-    if (!this.bulkActionsForm.value.transferItems) return;
-    const items = this.bulkActionsForm.value.transferItems as { hashId: string; wrapper: { contract: string; tokenId: string } | null }[];
-    const hashIds = items.filter((item) => !item.wrapper).map((item) => item.hashId);
-    // Each wrapper token once, with the selected items in it (a bundle's can be several)
-    const wrappers = new Map<string, { contract: string; tokenId: string; hashIds: string[] }>();
-    for (const { hashId, wrapper } of items) {
-      if (!wrapper) continue;
-      const key = `${wrapper.contract}:${wrapper.tokenId}`.toLowerCase();
-      if (!wrappers.has(key)) wrappers.set(key, { ...wrapper, hashIds: [] });
-      wrappers.get(key)!.hashIds.push(hashId);
-    }
-
-    if (!hashIds.length && !wrappers.size) return;
-    if (!this.transferAddress.value) return;
-
-    this.closeSlideout();
-    let toAddress: string | null = this.transferAddress.value;
+    const preview = this.transferPreview();
+    const address = this.transferAddress.value?.trim();
+    if (!preview?.items.length || !address || this.submittingTransfer()) return;
+    this.submittingTransfer.set(true);
+    this.transferError.set('');
     try {
-      toAddress = await this.web3Svc.verifyAddressOrEns(toAddress);
+      const toAddress = await this.web3Svc.verifyAddressOrEns(address);
+      if (preview !== this.transferPreview()) return;
+      if (!toAddress) {
+        this.transferError.set('Enter a valid address or ENS name.');
+        return;
+      }
+      const { direct, vaults, owner } = preview;
+      // Each preceding transaction may have left the next vault waiting for a receipt.
+      // Check its exact membership immediately before requesting its own signature.
+      if (owner !== this.walletAddress()?.toLowerCase()) throw new Error('Wallet changed');
+      if (direct.length) {
+        const hashes = direct.map(item => item.hashId);
+        if (!vaults.length) this.closeSlideout();
+        if (!await this.transferHashesInBatch(hashes, toAddress)) return;
+        if (vaults.length) this.removeTransferred(hashes, preview);
+      }
+      for (const vault of vaults) {
+        if (preview !== this.transferPreview()) return;
+        const members = await this.dataSvc.transferVaultMembers(vault, owner);
+        if (preview !== this.transferPreview()) return;
+        if (owner !== this.walletAddress()?.toLowerCase() || members.length !== vault.members.length
+          || members.some((item, i) => item.hashId !== vault.members[i].hashId)) {
+          throw new Error('Vault changed');
+        }
+        const result = await this.transferWrapper({
+          ...vault, hashIds: members.map(item => item.hashId),
+        }, toAddress, owner);
+        if (result !== 'done') {
+          if (preview === this.transferPreview()) this.closeSlideout();
+          return;
+        }
+        this.removeTransferred(vault.selected, preview);
+      }
+      if (vaults.length && preview === this.transferPreview()) this.closeSlideout();
+      this.clearSelectedAndClose();
     } catch {
-      toAddress = null;
+      if (preview === this.transferPreview()) {
+        this.transferPreview.set(null);
+        this.transferError.set('Transfer stopped. The wallet or vault contents could not be verified. Review the selection again.');
+      }
+    } finally {
+      this.submittingTransfer.set(false);
     }
+  }
 
-    let allDone = hashIds.length ? await this.transferHashesInBatch(hashIds, toAddress) : true;
-
-    // Then the wrappers, one transaction each (the contract has no batch transfer). Turning one
-    // down in the wallet stops the rest.
-    for (const wrapper of wrappers.values()) {
-      const result = await this.transferWrapper(wrapper, toAddress);
-      if (result !== 'done') allDone = false;
-      if (result === 'rejected') break;
-    }
-
-    // Kept for another try if any of it didn't go through
-    if (allDone) this.clearSelectedAndClose();
+  // A rejected later signature must not put the already sent items back in the next batch.
+  private removeTransferred(hashes: string[], preview: TransferPreview): void {
+    if (preview !== this.transferPreview()) return;
+    this.selected = { ...this.selected };
+    for (const hash of hashes) delete this.selected[hash];
   }
 
   /** One wrapper token's transfer, with its own notification */
   private async transferWrapper(
     wrapper: { contract: string; tokenId: string; hashIds: string[] },
-    toAddress: string | null,
+    toAddress: string,
+    owner: string,
   ): Promise<'done' | 'failed' | 'rejected'> {
     const isBatch = wrapper.hashIds.length > 1;
     let notification: Notification = {
@@ -450,13 +500,14 @@ export class MarketComponent {
 
     try {
       if (!toAddress) throw new Error('Invalid address');
-      const hash = await this.web3Svc.transferWrapper(wrapper.contract, wrapper.tokenId, toAddress);
+      const hash = await this.web3Svc.transferWrapper(wrapper.contract, wrapper.tokenId, toAddress, owner);
       if (!hash) throw new Error('Transaction failed');
 
       notification = { ...notification, type: 'pending', hash };
       this.store.dispatch(upsertNotification({ notification }));
 
       const receipt = await this.web3Svc.pollReceipt(hash);
+      if (receipt.status !== 'success') throw new Error('Transfer reverted');
       notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
       this.store.dispatch(upsertNotification({ notification }));
       return 'done';
@@ -498,6 +549,7 @@ export class MarketComponent {
       this.store.dispatch(upsertNotification({ notification }));
 
       const receipt = await this.web3Svc.pollReceipt(hash!);
+      if (receipt.status !== 'success') throw new Error('Transfer reverted');
       notification = {
         ...notification,
         type: 'complete',
@@ -715,91 +767,71 @@ export class MarketComponent {
     }
   }
 
-  /**
-   * Buys the selected items: Mingo Mart's listings in one transaction, then each other market's
-   * (EtherPhunks, Floored) in one transaction of its own. Each gets its own notification; the next
-   * wallet prompt comes as soon as the previous transaction is sent.
-   */
   async submitBatchBuy(): Promise<void> {
-    if (!this.bulkActionsForm.value.buyItems) return;
+    const preview = this.buyPreview();
+    if (!preview?.rows.length || this.buying()) return;
+    this.buying.set(true);
+    const { rows, wallet } = preview;
+    try {
+      const current = await this.eligiblePurchases();
+      if (this.buyPreview() !== preview) return;
+      this.web3Svc.assertWallet(wallet);
+      if (!sameBasket(rows, current.rows)) throw new Error('The available items changed. Review the basket again.');
 
-    const { inEscrow, inVenueEscrow } = await this.checkSelected(true);
-    const venueBuyable = await this.filterVenueBuyable(inVenueEscrow);
-
-    const selected: { [string: MarketItem['hashId']]: MarketItem } = {};
-    [...inEscrow, ...venueBuyable].forEach((item: MarketItem) => selected[item.hashId] = item);
-    this.selected = selected;
-    this.closeSlideout();
-
-    const byVenue = new Map<ExternalEscrowVenue, MarketItem[]>();
-    for (const item of venueBuyable) {
-      const venue = item.externalListing!.venue as ExternalEscrowVenue;
-      byVenue.set(venue, [...(byVenue.get(venue) || []), item]);
+      // Always construct requests from the exact prices and sellers shown in the dialog.
+      const groups = new Map<ExternalEscrowVenue | null, PurchaseRow[]>();
+      for (const row of rows) {
+        const venue = row.venue as ExternalEscrowVenue | null;
+        if (!groups.has(venue)) groups.set(venue, []);
+        groups.get(venue)!.push(row);
+      }
+      // With several prompts, check every venue before committing to the first one.
+      // sendPurchase checks each group again just before it is sent.
+      if (groups.size > 1) {
+        await Promise.all([...groups].map(([venue, items]) => this.web3Svc.checkPurchase(venue, items, wallet)));
+      }
+      if (this.buyPreview() !== preview) return;
+      this.web3Svc.assertWallet(wallet);
+      this.closeSlideout();
+      const generationAfterClose = this.buyGeneration;
+      const confirmations: Promise<boolean>[] = [];
+      for (const [venue, items] of groups) {
+        const hashIds = items.map(item => item.hashId);
+        const fn = venue ? 'buyOnVenue' : 'buyHash';
+        const sent = await this.sendBuy({
+          id: this.utilSvc.createIdFromString(fn + (venue ?? '') + hashIds.map(hash => hash.substring(2)).join('')),
+          timestamp: Date.now(), type: 'wallet', function: fn, venue,
+          slug: items[0].slug, tokenId: items[0].tokenId,
+          hashId: hashIds[0], hashIds, isBatch: items.length > 1,
+        }, () => this.web3Svc.sendPurchase(venue, items, wallet));
+        if (!sent) break;
+        confirmations.push(sent.done);
+      }
+      const results = await Promise.all(confirmations);
+      if (results.length === groups.size && results.every(Boolean)
+        && this.buyGeneration === generationAfterClose && this.walletAddress()?.toLowerCase() === wallet.address) {
+        this.clearSelectedAndClose();
+      }
+    } catch (error) {
+      if (this.buyPreview() === preview) {
+        this.buyPreview.set(null);
+        this.buyError.set(txErrorMessage(error));
+      }
+    } finally {
+      this.buying.set(false);
     }
-
-    const confirmations: Promise<boolean>[] = [];
-
-    if (inEscrow.length || !venueBuyable.length) {
-      const hashIds = inEscrow.map((item: MarketItem) => item.hashId);
-      confirmations.push((await this.sendBuy({
-        id: this.utilSvc.createIdFromString('buyHash' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
-        timestamp: Date.now(),
-        type: 'wallet',
-        function: 'buyHash',
-        hashId: hashIds[0],
-        hashIds,
-        isBatch: true,
-      }, async () => {
-        if (!hashIds.length) throw new Error('One or more items are no longer for sale.');
-        return this.web3Svc.batchBuyHashes(inEscrow);
-      })).done);
-    }
-
-    for (const [venue, items] of byVenue) {
-      const hashIds = items.map((item) => item.hashId);
-      const notification: Notification = {
-        id: this.utilSvc.createIdFromString('buyOnVenue' + venue + hashIds.map((hashId) => hashId.substring(2)).join('')),
-        timestamp: Date.now(),
-        type: 'wallet',
-        function: 'buyOnVenue',
-        venue,
-        slug: items[0].slug,
-        tokenId: items[0].tokenId,
-        hashId: hashIds[0],
-        hashIds,
-        isBatch: hashIds.length > 1,
-      };
-      confirmations.push((await this.sendBuy(notification, async () => {
-        const sent = await this.web3Svc.batchBuyOnVenue(venue, items.map((item) => ({
-          hashId: item.hashId,
-          seller: item.prevOwner!,
-          price: item.externalListing!.minValue,
-        })));
-        // Listings that changed since the page loaded were left out
-        if (sent.hashIds.length !== hashIds.length) {
-          const bought = items.filter((item) => sent.hashIds.includes(item.hashId));
-          Object.assign(notification, {
-            hashIds: sent.hashIds, hashId: sent.hashIds[0], isBatch: sent.hashIds.length > 1,
-            slug: bought[0].slug, tokenId: bought[0].tokenId,
-          });
-        }
-        return sent.hash;
-      })).done);
-    }
-
-    if ((await Promise.all(confirmations)).every(Boolean)) this.clearSelectedAndClose();
   }
 
   /**
    * Sends one buy transaction and keeps its notification up to date. Returns once the transaction
    * is sent (or failed to send); `done` says whether it then went through.
    */
-  private async sendBuy(notification: Notification, send: () => Promise<string | undefined>): Promise<{ done: Promise<boolean> }> {
+  private async sendBuy(notification: Notification, send: () => Promise<string | undefined>): Promise<{ done: Promise<boolean> } | null> {
     this.store.dispatch(upsertNotification({ notification }));
 
     const fail = (err: unknown) => {
       console.log(err);
-      this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'error', detail: err } }));
+      this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'error', hash, detail: err } }));
       return false;
     };
 
@@ -808,7 +840,8 @@ export class MarketComponent {
       hash = await send();
       if (!hash) throw new Error('Transaction failed');
     } catch (err) {
-      return { done: Promise.resolve(fail(err)) };
+      fail(err);
+      return null;
     }
 
     this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'pending', hash } }));
@@ -941,6 +974,12 @@ export class MarketComponent {
    * Called when the slideout is closed or actions are completed
    */
   resetState() {
+    this.buyGeneration++;
+    this.buyPreview.set(null);
+    this.buyError.set('');
+    this.transferGeneration++;
+    this.transferPreview.set(null);
+    this.transferError.set('');
     this.isListingBulk = false;
     this.isTransferingBulk = false;
     this.isEscrowingBulk = false;

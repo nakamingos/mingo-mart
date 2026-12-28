@@ -5,15 +5,17 @@ import { RouterModule } from '@angular/router';
 
 import { Store } from '@ngrx/store';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatest, delay, distinctUntilChanged, filter, firstValueFrom, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { combineLatest, distinctUntilChanged, map, of, shareReplay, startWith, switchMap, tap } from 'rxjs';
 import { formatEther, zeroAddress } from 'viem';
 
 import { Collection } from '@/models/data.state';
 import { Auction, MarketItem } from '@/models/db';
+import { bidWei, sameAuction } from '@/utils/transaction-guards';
+import { txErrorMessage } from '@/utils/tx-error-message';
 import { getMinimumBid } from '@/models/auctions';
 import { GlobalState, Notification } from '@/models/global-state';
 
-import { Web3Service } from '@/services/web3.service';
+import { Web3Service, type WalletIntent } from '@/services/web3.service';
 import { DataService } from '@/services/data.service';
 import { UtilService } from '@/services/util.service';
 
@@ -63,19 +65,32 @@ export class AuctionComponent {
   nextClicked = output<void>();
   prevClicked = output<void>();
 
+  submitting = signal(false);
+  private confirmedAuction: Auction | null = null;
+  private bidWallet?: WalletIntent;
+  private displayedAuction: Auction | null = null;
+
   itemWithAuction$ = combineLatest([this.item$, this.collection$]).pipe(
-    filter(([item]) => !!item?.auction || !!item?.isAuctioned),
-    map(([item, collection]) => {
-      const hasCollection = !!item.collection;
-      if (hasCollection) return item;
-      return { ...item, collection };
+    switchMap(([item, collection]) => {
+      if (!item || (!item.auction && !item.isAuctioned) || !item.prevOwner) return of(null);
+      return this.web3Svc.watchAuctionByPrevOwnerAndHashId({
+        prevOwner: item.prevOwner, hashId: item.hashId,
+      }).pipe(
+        map((auction): MarketItem | null => auction ? { ...item, collection: item.collection ?? collection, auction } : null),
+        startWith(null),
+      );
     }),
-    switchMap((item) => this.web3Svc.watchAuctionByPrevOwnerAndHashId({
-      prevOwner: item!.prevOwner!,
-      hashId: item!.hashId
-    }).pipe(
-      map((auction): MarketItem | null => ({ ...item, auction })),
-    )),
+    tap(item => {
+      const auction = item?.auction ?? null;
+      if (!this.displayedAuction || !sameAuction(this.displayedAuction, auction)) {
+        this.resetBid();
+        this.auctionComplete.set(!!auction?.endTime && Date.parse(auction.endTime) <= Date.now());
+      }
+      this.displayedAuction = auction;
+      if (auction && this.confirmedAuction && !sameAuction(this.confirmedAuction, auction)) {
+        this.confirmedAuction = null;
+      }
+    }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
@@ -90,7 +105,7 @@ export class AuctionComponent {
     map((item: MarketItem) => item.attributes?.filter(attribute => attribute.k === 'Name')[0]?.v),
   );
 
-  bidValue = new FormControl<number | null>(null);
+  bidValue = new FormControl('', { nonNullable: true });
 
   auctionComplete = signal(false);
   /** Why the last bid wasn't sent, shown under the bid form */
@@ -119,9 +134,9 @@ export class AuctionComponent {
   /** For the highest bidder: what a bid of the amount typed in would add to their current bid, in ETH */
   topUpEth(auction: Auction): string | null {
     const value = this.bidValue.value;
-    if (!value || value <= 0) return null;
+    if (!value) return null;
     try {
-      const difference = this.web3Svc.ethToWei(value) - BigInt(auction.amount);
+      const difference = bidWei(value) - BigInt(auction.amount);
       return difference > BigInt(0) ? formatEther(difference) : null;
     } catch {
       return null;
@@ -132,176 +147,71 @@ export class AuctionComponent {
     return BigInt(auction.reservePrice || 0) > BigInt(0);
   }
 
-  /**
-   * Checks a bid against the contract's rules, so the wallet isn't asked to send one that would
-   * fail. Returns why it would fail, or null.
-   */
-  private checkBid(auction: Auction, bidValue: number | null, address: string | null | undefined): string | null {
-    if (!address) return 'Connect a wallet to bid';
-    if (auction.settled || this.auctionComplete()) return 'This auction has ended';
-    if (address.toLowerCase() === auction.prevOwner?.toLowerCase()) return 'You can\'t bid on your own auction';
-    if (!bidValue || bidValue <= 0) return 'Enter a bid';
-
-    let wei: bigint;
-    try {
-      wei = this.web3Svc.ethToWei(bidValue); // the same conversion createBid sends
-    } catch {
-      return 'Enter a valid amount';
-    }
-
-    const minimum = getMinimumBid(auction);
-    if (wei < minimum) return `The lowest bid is ${formatEther(minimum)} ETH`;
-    return null;
+  private stillViewing(auction: Auction): boolean {
+    const item = this.item();
+    return !!item && item.hashId.toLowerCase() === auction.hashId.toLowerCase()
+      && item.prevOwner?.toLowerCase() === auction.prevOwner?.toLowerCase()
+      && sameAuction(auction, this.displayedAuction);
   }
 
-  async submitBid(auction: Auction): Promise<void> {
-    // Get the item
+  async submitAction(auction: Auction, settle = false): Promise<void> {
+    if (this.submitting() || !this.stillViewing(auction)) return;
+    if (this.confirmedAuction && sameAuction(this.confirmedAuction, auction)) {
+      this.bidError.set('Waiting for the latest auction details.');
+      return;
+    }
+    this.submitting.set(true);
+    this.bidError.set(null);
     const item = this.item();
-    if (!item) throw new Error('MarketItem not found');
-
-    // Get the bid value
-    const bidValue: number | null = this.bidValue.value;
-    const address = await firstValueFrom(this.walletAddress$);
-
-    const problem = this.checkBid(auction, bidValue, address);
-    this.bidError.set(problem);
-    if (problem || !bidValue) return;
-
-    // Create the notification
-    let notification: Notification = {
-      id: this.utilSvc.createIdFromString('createBid' + item.hashId),
-      timestamp: Date.now(),
-      slug: item.slug,
-      type: 'wallet',
-      function: 'createBid',
-      hashId: item.hashId,
-      tokenId: item.tokenId,
-      value: bidValue,
-    };
-
-    // Dispatch the notification
-    this.store.dispatch(upsertNotification({ notification }));
-
+    const fn = settle ? 'settleAuction' : 'createBid';
+    let notification: Notification | undefined;
     try {
-      // Get the current active auction
-      // const currentAuction = await this.web3Svc.getAuctionByPrevOwnerAndHashId({
-      //   prevOwner: item.prevOwner!,
-      //   hashId: item.hashId
-      // });
+      const wallet = this.web3Svc.captureWallet();
+      const input = this.bidValue.value;
+      let sendWei: bigint | null = null;
+      if (!settle) {
+        if (this.bidWallet) this.web3Svc.assertWallet(this.bidWallet);
+        if (this.auctionComplete()) throw new Error('This auction has ended');
+        if (wallet.address === auction.prevOwner?.toLowerCase()) throw new Error("You can't bid on your own auction");
+        if (!input) throw new Error('Enter a bid');
+        const total = bidWei(input);
+        const minimum = getMinimumBid(auction);
+        if (total < minimum) throw new Error(`The lowest bid is ${formatEther(minimum)} ETH`);
+        sendWei = this.isTopBidder(auction, wallet.address) ? total - BigInt(auction.amount) : total;
+      }
 
-      // Send the tx: the highest bidder raising their own bid only sends the difference
-      const bidWei = this.web3Svc.ethToWei(bidValue);
-      const sendWei = this.isTopBidder(auction, address) ? bidWei - BigInt(auction.amount) : bidWei;
-      const hash = await this.web3Svc.createBid(sendWei, item.hashId, auction.prevOwner!);
+      notification = {
+        id: this.utilSvc.createIdFromString(fn + item.hashId + auction.auctionId),
+        timestamp: Date.now(), slug: item.slug, type: 'wallet', function: fn,
+        hashId: item.hashId, tokenId: item.tokenId,
+        value: settle ? null : Number(input),
+      };
+      this.store.dispatch(upsertNotification({ notification }));
+      const hash = await this.web3Svc.submitAuctionAction(auction, wallet, sendWei,
+        () => this.stillViewing(auction) && (settle || this.bidValue.value === input));
       if (!hash) throw new Error('Transaction failed');
-
-      // Reset the bid value
-      this.resetBid();
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'pending',
-        hash,
-      };
-
-      // Dispatch the notification
+      if (this.stillViewing(auction)) this.resetBid();
+      notification = { ...notification, type: 'pending', hash };
       this.store.dispatch(upsertNotification({ notification }));
-
-      // Poll the receipt
-      const receipt = await this.web3Svc.pollReceipt(hash!);
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'complete',
-        hash: receipt.transactionHash,
-      };
-
-    } catch (err) {
-      console.log(err);
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'error',
-        detail: err,
-      };
+      const receipt = await this.web3Svc.pollReceipt(hash);
+      if (this.stillViewing(auction)) this.confirmedAuction = auction;
+      notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
+    } catch (error) {
+      if (this.stillViewing(auction)) this.bidError.set(txErrorMessage(error));
+      if (notification) notification = { ...notification, type: 'error', detail: error };
     } finally {
-      // Dispatch the notification
-      this.store.dispatch(upsertNotification({ notification }));
+      if (notification) this.store.dispatch(upsertNotification({ notification }));
+      this.submitting.set(false);
     }
   }
 
-  async settleAuction(auction: Auction): Promise<void> {
-    const item = this.item();
-    if (!item) throw new Error('MarketItem not found');
-    if (auction.settled) return;
-
-    // Create the notification
-    let notification: Notification = {
-      id: this.utilSvc.createIdFromString('settleAuction' + item.hashId),
-      timestamp: Date.now(),
-      slug: item.slug,
-      type: 'wallet',
-      function: 'settleAuction',
-      hashId: item.hashId,
-      tokenId: item.tokenId,
-    };
-
-    // Dispatch the notification
-    this.store.dispatch(upsertNotification({ notification }));
-
-    try {
-      // Get the current active auction
-      // const currentAuction = await this.web3Svc.getAuctionByPrevOwnerAndHashId({
-      //   prevOwner: item.prevOwner!,
-      //   hashId: item.hashId
-      // });
-
-      // Send the tx
-      const hash = await this.web3Svc.settleAuction(item.hashId, auction.prevOwner!);
-      if (!hash) throw new Error('Transaction failed');
-
-      // Reset the bid value
-      this.resetBid();
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'pending',
-        hash,
-      };
-
-      // Dispatch the notification
-      this.store.dispatch(upsertNotification({ notification }));
-
-      // Poll the receipt
-      const receipt = await this.web3Svc.pollReceipt(hash!);
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'complete',
-        hash: receipt.transactionHash,
-      };
-
-    } catch (err) {
-      console.log(err);
-
-      // Update the notification
-      notification = {
-        ...notification,
-        type: 'error',
-        detail: err,
-      };
-    } finally {
-      // Dispatch the notification
-      this.store.dispatch(upsertNotification({ notification }));
-    }
+  editBid(): void {
+    this.bidError.set(null);
+    this.bidWallet = this.web3Svc.getCurrentAddress() ? this.web3Svc.captureWallet() : undefined;
   }
 
   resetBid(): void {
+    this.bidWallet = undefined;
     this.bidValue.reset();
     this.bidError.set(null);
   }

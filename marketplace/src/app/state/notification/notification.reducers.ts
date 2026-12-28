@@ -1,6 +1,7 @@
 import { AppState, NotificationState } from '@/models/global-state';
 import { Action, ActionReducer, createReducer, on } from '@ngrx/store';
 
+import { ConfirmationUnknown } from '@/utils/transaction-guards';
 import * as actions from '../notification/notification.actions';
 
 export const initialState: NotificationState = {
@@ -21,6 +22,11 @@ export const notificationReducer: ActionReducer<NotificationState, Action> = cre
     return removeTransaction
   }),
   on(actions.upsertNotification, (state, { notification }) => {
+    // A timeout or RPC error says nothing about execution. Keep the hash
+    // available for the explorer and for a bounded recheck on reconnect.
+    if (notification.type === 'error' && notification.hash && notification.detail instanceof ConfirmationUnknown) {
+      notification = { ...notification, type: 'pending', detail: notification.detail.message };
+    }
     const txns = [...state.notifications];
     const index = txns.findIndex(tx => tx.id === notification.id);
     if (index > -1) txns.splice(index, 1, notification);

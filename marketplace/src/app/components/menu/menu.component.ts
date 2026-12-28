@@ -239,8 +239,21 @@ export class MenuComponent {
   }
 
   async withdraw(): Promise<void> {
-    await this.web3Svc.withdraw();
-    this.store.dispatch(appStateActions.checkHasWithdrawal());
+    let notification: Notification = {
+      id: 'withdraw-' + Date.now(), timestamp: Date.now(), type: 'wallet',
+      function: 'claimVenueProceeds', venue: 'mingomart-market',
+    };
+    try {
+      await this.web3Svc.withdraw((venue, hash) => {
+        notification = { ...notification, venue, hash, type: hash ? 'pending' : 'wallet' };
+        this.store.dispatch(upsertNotification({ notification }));
+      });
+      if (notification.hash) this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'complete' } }));
+    } catch (detail) {
+      this.store.dispatch(upsertNotification({ notification: { ...notification, type: 'error', detail } }));
+    } finally {
+      this.store.dispatch(appStateActions.checkHasWithdrawal());
+    }
   }
 
   private async getVenueProceeds(address: string): Promise<{ venue: ExternalEscrowVenue; eth: string }[]> {

@@ -19,3 +19,4 @@ supabase/snippets/
 
 # Scratch output from local tools and agents (e.g. the pre-mainnet audit evidence)
 /temp/
+/tmp/

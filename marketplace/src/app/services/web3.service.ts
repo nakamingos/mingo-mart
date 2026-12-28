@@ -6,7 +6,7 @@ import { GlobalState } from '@/models/global-state';
 import { Auction, MarketItem } from '@/models/db';
 import { AuctionRequest, formatAuction, isValidAuction } from '@/models/auctions';
 
-import { Observable, catchError, firstValueFrom, interval, from, of, tap, switchMap, merge, BehaviorSubject, shareReplay } from 'rxjs';
+import { Observable, catchError, firstValueFrom, timer, from, of, tap, exhaustMap, BehaviorSubject, shareReplay } from 'rxjs';
 
 import { localhost, mainnet, sepolia } from 'viem/chains';
 import type { Chain, Transport } from 'viem';
@@ -15,6 +15,8 @@ import { getBlockNumber, getCode, getEnsAddress, getEnsAvatar, getEnsName, getTr
 import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEventReturnType, bytesToHex, decodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, numberToBytes, parseEther, stringToBytes, toHex, zeroAddress, http } from 'viem';
 
 import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData, createConfig, connect, Connector, watchConnectors, injected, switchChain } from '@wagmi/core';
+
+import { checkMarketOffer, ConfirmationUnknown, purchaseRow, requireSuccess, sameAuction, type PurchaseRow } from '@/utils/transaction-guards';
 
 import { walletConnect } from './walletconnect-connector';
 
@@ -74,6 +76,11 @@ export class SmartAccountRecipientError extends Error {
   }
 }
 
+export interface WalletIntent {
+  address: string;
+  revision: number;
+}
+
 const marketAddress = environment.marketAddress;
 const marketAddressL2 = environment.marketAddressL2;
 const pointsAddress = environment.pointsAddress;
@@ -119,6 +126,7 @@ export class Web3Service {
   injectedConnectors = signal<readonly Connector[]>([]);
   /** The WalletConnect pairing link while one is waiting for a wallet */
   walletConnectUri = signal<string | null>(null);
+  private walletRevision = 0;
   private walletConnecting?: Promise<void>;
 
   globalConfig$ = this.store.select(state => state.appState.config);
@@ -214,7 +222,11 @@ export class Web3Service {
   async createListeners(): Promise<void> {
 
     this.connectedState$ = new Observable((observer) => watchAccount(this.config, {
-      onChange: (account) => this.ngZone.run(() => observer.next(account))
+      onChange: (account, previous) => {
+        if (account.address !== previous.address || account.connector?.uid !== previous.connector?.uid
+          || account.chainId !== previous.chainId) this.walletRevision++;
+        this.ngZone.run(() => observer.next(account));
+      }
     }));
 
     this.connectedState$.pipe(
@@ -294,6 +306,28 @@ export class Web3Service {
     } else if (l === 'l2') {
       // if (chainId === magma.id) return;
       // return await walletClient?.switchChain({ id: magma.id });
+    }
+  }
+
+  captureWallet(): WalletIntent {
+    const address = this.getCurrentAddress()?.toLowerCase();
+    if (!address) throw new Error('Connect a wallet first.');
+    return { address, revision: this.walletRevision };
+  }
+
+  assertWallet(intent: WalletIntent, signer?: string): void {
+    if (intent.revision !== this.walletRevision || this.getCurrentAddress()?.toLowerCase() !== intent.address
+      || (signer !== undefined && signer.toLowerCase() !== intent.address)) {
+      throw new Error('Wallet or network changed. Review the transaction again.');
+    }
+  }
+
+  private async prepareSigner(intent?: WalletIntent): Promise<void> {
+    if (intent) this.assertWallet(intent);
+    await this.switchNetwork();
+    if (intent) {
+      this.assertWallet(intent);
+      if (getAccount(this.config).chainId !== environment.chainId) throw new Error('Wrong network.');
     }
   }
 
@@ -416,20 +450,21 @@ export class Web3Service {
     return await this.batchTransferHashes([hashId, sig, ...words], auctionHouseAddress);
   }
 
-  /**
-   * Creates a bid on an auction
-   * @param sendWei What to send, in wei: the whole bid, or for the highest bidder raising their own
-   *   bid, just the difference (the contract adds it to their current bid)
-   * @param hashId The hash ID of the item to bid on
-   * @param prevOwner The previous owner of the item
-   * @returns Promise resolving to the transaction hash if successful
-   */
-  async createBid(
-    sendWei: bigint,
-    hashId: string,
-    prevOwner: string
+  /** The house addresses auctions by seller and hash. That pair can be reused, so
+   * compare the auction ID and bid state again after simulation, before signing. */
+  async submitAuctionAction(
+    auction: Auction, wallet: WalletIntent, sendWei: bigint | null, stillViewing: () => boolean,
   ): Promise<string | undefined> {
-    return await this.writeAuctionContract('createBid', [hashId, prevOwner], sendWei.toString());
+    const { hashId, prevOwner } = auction;
+    if (!prevOwner) throw new Error('Missing auction seller');
+    const check = async () => {
+      const current = await this.getAuctionByPrevOwnerAndHashId({ hashId, prevOwner });
+      if (!stillViewing() || !sameAuction(auction, current)) {
+        throw new Error('The auction changed. Review the latest bid and try again.');
+      }
+    };
+    return this.writeAuctionContract(sendWei === null ? 'settleAuction' : 'createBid',
+      [hashId, prevOwner], sendWei ?? 0n, wallet, check);
   }
 
   /**
@@ -471,13 +506,8 @@ export class Web3Service {
     prevOwner,
     hashId
   }: AuctionRequest): Observable<Auction | null> {
-    const fetchAuction = () => from(this.getAuctionByPrevOwnerAndHashId({ prevOwner, hashId }));
-
-    return merge(
-      fetchAuction(), // Initial value
-      interval(5000).pipe(
-        switchMap(() => fetchAuction()) // Periodic updates
-      )
+    return timer(0, 5000).pipe(
+      exhaustMap(() => from(this.getAuctionByPrevOwnerAndHashId({ prevOwner, hashId }))),
     );
   }
 
@@ -620,20 +650,36 @@ export class Web3Service {
     return this.writeVenueBuy(venue, [result]);
   }
 
-  /**
-   * Buys several of another market's listings in one transaction. Listings that ended or changed
-   * since the page loaded are left out (the market's batch buy would otherwise fail whole). As with
-   * buyOnVenue, callers confirm first that the market still holds each item for its seller.
-   * Returns the transaction hash and the hashIds it buys.
-   */
-  async batchBuyOnVenue(
-    venue: ExternalEscrowVenue,
-    items: { hashId: string; seller: string; price: string }[],
-  ): Promise<{ hash: string | undefined; hashIds: string[] }> {
-    const buyable = (await this.checkVenueListings(venue, items)).filter((item) => !item.problem);
-    if (!buyable.length) throw new Error('None of these listings are still for sale at that price');
-    const hash = await this.writeVenueBuy(venue, buyable);
-    return { hash, hashIds: buyable.map((item) => item.hashId) };
+  /** Validate the entire group. A partial purchase requires a new review. */
+  async checkPurchase(venue: ExternalEscrowVenue | null, rows: PurchaseRow[], wallet: WalletIntent) {
+    this.assertWallet(wallet);
+    if (!rows.length || rows.some(row => row.venue !== venue)) throw new Error('Review the selected listings again.');
+    if (venue) {
+      const checked = await this.checkVenueListings(venue, rows.map(row => ({
+        hashId: row.hashId, seller: row.seller, price: row.price.toString(),
+      })));
+      if (checked.length !== rows.length) throw new Error('Could not verify all listings.');
+      const problem = checked.find(item => item.problem)?.problem;
+      if (problem) throw new Error(problem);
+      return checked;
+    }
+    if (environment.chainId === 11155111 && await firstValueFrom(this.store.select(selectIsBanned))) {
+      throw new Error('User is banned from buying');
+    }
+    const offers = await this.fetchMultipleEscrowAndListing(rows);
+    for (const row of rows) checkMarketOffer(row, offers[row.hashId], wallet.address);
+    return null;
+  }
+
+  async sendPurchase(venue: ExternalEscrowVenue | null, rows: PurchaseRow[], wallet: WalletIntent) {
+    const checked = await this.checkPurchase(venue, rows, wallet);
+    if (venue) {
+      if (!checked) throw new Error('Could not verify all listings.');
+      return this.writeVenueBuy(venue, checked, wallet);
+    }
+    return this.writeMarketContract('batchBuyHash', [
+      rows.map(row => row.seller), rows.map(row => row.hashId), rows.map(row => row.price),
+    ], rows.reduce((sum, row) => sum + row.price, 0n), wallet);
   }
 
   /**
@@ -643,8 +689,8 @@ export class Web3Service {
    * this seller, for the price the page showed.
    */
   async buyOnOpenSea(listing: { hashId: string; tokenId: string; seller: string; price: string }): Promise<string | undefined> {
-    const buyer = getAccount(this.config).address?.toLowerCase();
-    if (!buyer) throw new Error('Connect a wallet');
+    const wallet = this.captureWallet();
+    const buyer = wallet.address;
     if (buyer === listing.seller.toLowerCase()) throw new Error('This is your own listing');
 
     const response = await fetch(`${environment.relayUrl}/opensea/order/${listing.hashId}?buyer=${buyer}`)
@@ -656,7 +702,7 @@ export class Web3Service {
     // No conduit (ETH needs none), and the wrapper goes to the buyer
     const noConduit = `0x${'0'.repeat(64)}`;
     try {
-      return await this.writeVenueContract({ address: SEAPORT_ADDRESS }, seaportAbi, 'fulfillAdvancedOrder', [order, [], noConduit, buyer], value);
+      return await this.writeVenueContract({ address: SEAPORT_ADDRESS }, seaportAbi, 'fulfillAdvancedOrder', [order, [], noConduit, buyer], value, wallet);
     } catch (error) {
       // Everything else was checked: the seller has just sold it, cancelled, or moved the item
       if (isRevert(error)) throw new Error('This listing has ended');
@@ -737,20 +783,21 @@ export class Web3Service {
   private async writeVenueBuy(
     venue: ExternalEscrowVenue,
     listings: { hashId: `0x${string}`; seller: `0x${string}`; price: bigint }[],
+    wallet?: WalletIntent,
   ): Promise<string | undefined> {
     const escrow = this.requireEscrow(venue, 'canBuy');
     switch (venue) {
       case 'etherphunks-market': {
         if (listings.length === 1) {
           const [{ seller, hashId, price }] = listings;
-          return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'buyPhunkFromOwner', [seller, hashId, price], price);
+          return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'buyPhunkFromOwner', [seller, hashId, price], price, wallet);
         }
         const total = listings.reduce((sum, { price }) => sum + price, BigInt(0));
         return this.writeVenueContract(escrow, etherPhunksMarketAbi, 'batchBuyPhunksFromOwners', [
           listings.map(({ seller }) => seller),
           listings.map(({ hashId }) => hashId),
           listings.map(({ price }) => price),
-        ], total);
+        ], total, wallet);
       }
       case 'floored-market': {
         const total = listings.reduce((sum, { price }) => sum + price, BigInt(0));
@@ -758,7 +805,7 @@ export class Web3Service {
           listings.map(({ seller }) => seller),
           listings.map(({ hashId }) => hashId),
           listings.map(({ price }) => price),
-        ], total);
+        ], total, wallet);
       }
       default:
         throw new Error(`Buying on ${venue} is not supported`);
@@ -801,13 +848,15 @@ export class Web3Service {
     functionName: string,
     args: unknown[],
     value?: bigint,
+    wallet?: WalletIntent,
   ): Promise<string | undefined> {
-    await this.switchNetwork();
+    await this.prepareSigner(wallet);
 
     const chainId = getChainId(this.config);
     const walletClient = await getWalletClient(this.config, { chainId });
     const publicClient = getPublicClient(this.config, { chainId });
     if (!publicClient) throw new Error('No public client');
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
 
     const tx: any = {
       address: escrow.address,
@@ -819,6 +868,7 @@ export class Web3Service {
     };
 
     const { request } = await publicClient.simulateContract(tx);
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
     return await walletClient?.writeContract(request);
   }
 
@@ -846,16 +896,18 @@ export class Web3Service {
   async writeMarketContract(
     functionName: string,
     args: any[],
-    value?: string
+    value?: string | bigint,
+    wallet?: WalletIntent,
   ): Promise<string | undefined> {
     if (!functionName) return;
-    await this.switchNetwork();
+    await this.prepareSigner(wallet);
 
     const chainId = getChainId(this.config);
     const walletClient = await getWalletClient(this.config, { chainId });
     const publicClient = getPublicClient(this.config, { chainId });
 
     if (!publicClient) throw new Error('No public client');
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
 
     const { maintenance } = await firstValueFrom(this.globalConfig$);
     if (maintenance && environment.production) throw new Error('In maintenance mode');
@@ -869,7 +921,8 @@ export class Web3Service {
     };
     if (value) tx.value = value;
 
-    const { request, result } = await publicClient.simulateContract(tx);
+    const { request } = await publicClient.simulateContract(tx);
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
     return await walletClient?.writeContract(request);
   }
 
@@ -897,16 +950,19 @@ export class Web3Service {
   async writeAuctionContract(
     functionName: any,
     args: (string | undefined)[],
-    value?: string
+    value?: string | bigint,
+    wallet?: WalletIntent,
+    beforeSign?: () => Promise<void>,
   ): Promise<any | null> {
     if (!functionName) return;
-    await this.switchNetwork();
+    await this.prepareSigner(wallet);
 
     const chainId = getChainId(this.config);
     const walletClient = await getWalletClient(this.config, { chainId });
     const publicClient = getPublicClient(this.config, { chainId });
 
     if (!publicClient) throw new Error('No public client');
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
 
     const { maintenance } = await firstValueFrom(this.globalConfig$);
     if (maintenance && environment.production) throw new Error('In maintenance mode');
@@ -920,7 +976,9 @@ export class Web3Service {
       value: value || '0',
     };
 
-    const { request, result } = await publicClient.simulateContract(tx);
+    const { request } = await publicClient.simulateContract(tx);
+    if (beforeSign) await beforeSign();
+    if (wallet) this.assertWallet(wallet, walletClient.account.address);
     return await walletClient?.writeContract(request);
   }
 
@@ -946,11 +1004,22 @@ export class Web3Service {
    * @throws Error if no public client
    */
   async waitForTransaction(hash: string): Promise<TransactionReceipt> {
-    const chainId = getChainId(this.config);
-    const publicClient = getPublicClient(this.config, { chainId });
-    if (!publicClient) throw new Error('No public client');
-    const transaction = await publicClient.waitForTransactionReceipt({ hash: hash as `0x${string}` });
-    return transaction;
+    const client = getPublicClient(this.config, { chainId: environment.chainId });
+    if (!client) throw new ConfirmationUnknown();
+    let replacement: { reason: string; hash: string } | undefined;
+    let receipt: TransactionReceipt;
+    try {
+      receipt = await client.waitForTransactionReceipt({
+        hash: hash as `0x${string}`,
+        timeout: 180_000,
+        // viem checks recipient, calldata and value before classifying a gas-only reprice.
+        onReplaced: ({ reason, transaction }) => { replacement = { reason, hash: transaction.hash }; },
+      });
+    } catch {
+      throw new ConfirmationUnknown();
+    }
+    requireSuccess(hash, receipt, replacement);
+    return receipt;
   }
 
   /**
@@ -1023,50 +1092,8 @@ export class Web3Service {
    * @returns Promise resolving to the transaction hash if successful
    * @throws Error if user is banned or no items are selected
    */
-  async batchBuyHashes(
-    marketItems: MarketItem[]
-  ): Promise<string | undefined> {
-    const address = getAccount(this.config).address;
-    const escrowAndListing = await this.fetchMultipleEscrowAndListing(marketItems);
-
-    const previousOwners = [];
-    const hashIds = [];
-    const minSalePricesInWei = [];
-
-    let total = BigInt(0);
-
-    if (environment.chainId === 11155111) {
-      const isBanned = await firstValueFrom(this.store.select(selectIsBanned));
-      if (isBanned) throw new Error('User is banned from buying');
-    }
-
-    for (const marketItem of marketItems) {
-      const hashId = marketItem.hashId;
-      const stored = escrowAndListing[hashId].stored;
-      const listed = escrowAndListing[hashId][0];
-      const listedBy = escrowAndListing[hashId][2];
-
-      if (
-        !marketItem.listing ||
-        !listed ||
-        !stored ||
-        listedBy.toLowerCase() !== marketItem.prevOwner?.toLowerCase() ||
-        marketItem.prevOwner?.toLowerCase() === address?.toLowerCase()
-      ) continue;
-
-      previousOwners.push(marketItem.prevOwner);
-      hashIds.push(marketItem.hashId);
-      minSalePricesInWei.push(BigInt(marketItem.listing.minValue));
-      total += BigInt(marketItem.listing.minValue);
-    }
-
-    if (!previousOwners.length || !hashIds.length || !minSalePricesInWei.length) throw new Error('No items selected');
-
-    return this.writeMarketContract(
-      'batchBuyHash',
-      [previousOwners, hashIds, minSalePricesInWei],
-      total as any
-    );
+  async batchBuyHashes(marketItems: MarketItem[]): Promise<string | undefined> {
+    return this.sendPurchase(null, marketItems.map(item => purchaseRow(item, false)), this.captureWallet());
   }
 
   /**
@@ -1120,7 +1147,7 @@ export class Web3Service {
    * @param toAddress The recipient address
    * @returns Promise resolving to the transaction hash if successful
    */
-  async transferWrapper(contract: string, tokenId: string, toAddress: string): Promise<string | undefined> {
+  async transferWrapper(contract: string, tokenId: string, toAddress: string, expectedOwner?: string): Promise<string | undefined> {
     if (!contract || !tokenId) throw new Error('No wrapper');
     if (!toAddress) throw new Error('No address provided');
 
@@ -1132,6 +1159,7 @@ export class Web3Service {
     if (!publicClient) throw new Error('No public client');
 
     const account = walletClient?.account?.address as `0x${string}`;
+    if (expectedOwner && account.toLowerCase() !== expectedOwner) throw new Error('Wallet changed');
     const { request } = await publicClient.simulateContract({
       address: contract as `0x${string}`,
       abi: erc721Abi,
@@ -1214,17 +1242,25 @@ export class Web3Service {
    * Withdraws accumulated ETH from sales
    * @returns Promise resolving to the remaining withdrawal balance
    */
-  async withdraw(): Promise<any> {
-    const address = getAccount(this.config).address;
-    if (!address) throw new Error('No wallet connected');
+  async withdraw(onProgress: (venue: 'mingomart-market' | 'mingomart-auction', hash?: string) => void): Promise<any> {
+    const wallet = this.captureWallet();
+    const address = wallet.address;
 
     // One transaction for each contract holding something for this wallet
     const { market, auctionHouse } = await this.getPendingWithdrawals(address);
     if (market > BigInt(0)) {
-      await this.waitForTransaction((await this.writeMarketContract('withdraw', []))!);
+      onProgress('mingomart-market');
+      const hash = await this.writeMarketContract('withdraw', [], undefined, wallet);
+      if (!hash) throw new Error('Withdrawal failed');
+      onProgress('mingomart-market', hash);
+      await this.waitForTransaction(hash);
     }
     if (auctionHouse > BigInt(0)) {
-      await this.waitForTransaction((await this.writeAuctionContract('withdraw', []))!);
+      onProgress('mingomart-auction');
+      const hash = await this.writeAuctionContract('withdraw', [], undefined, wallet);
+      if (!hash) throw new Error('Withdrawal failed');
+      onProgress('mingomart-auction', hash);
+      await this.waitForTransaction(hash);
     }
     return await this.checkHasWithdrawal(address);
   }
@@ -1285,45 +1321,20 @@ export class Web3Service {
     return call;
   }
 
-  /**
-   * Fetches multiple on-chain escrow and listing information for an array of market items.
-   * @param marketItems - An array of market items for which to fetch the information.
-   * @returns Promise resolving to an object containing the combined escrow and listing information.
-   */
-  async fetchMultipleEscrowAndListing(marketItems: MarketItem[]): Promise<any> {
-    const contract = {
-      address: marketAddress as `0x${string}`,
-      abi: MingoMartMarketABI
-    };
-
-    const calls: any[] = [];
-    for (const marketItem of marketItems) {
-      calls.push({
-        ...contract,
-        functionName: 'userEthscriptionPossiblyStored',
-        args: [marketItem.prevOwner as `0x${string}`, marketItem.hashId as `0x${string}`],
-      });
-      calls.push({
-        ...contract,
-        functionName: 'hashesOfferedForSale',
-        args: [marketItem.prevOwner as `0x${string}`, marketItem.hashId as `0x${string}`],
-      });
-    }
-
-    const res = await multicall(this.l1Client, { contracts: calls });
-
-    // console.log({res})
-
-    const combined: any = {};
-    for (let i = 0; i < res.length; i += 2) {
-      const hashId = (res[i + 1] as any).result[1];
-      if (!hashId) continue;
-      combined[hashId] = {
-        stored: (res[i] as any).result,
-        ...(res[i + 1] as any).result,
-      };
-    }
-    return combined;
+  private async fetchMultipleEscrowAndListing(rows: PurchaseRow[]) {
+    const contract = { address: marketAddress as `0x${string}`, abi: MingoMartMarketABI };
+    const contracts = rows.flatMap(row => {
+      const args = [row.seller as `0x${string}`, row.hashId as `0x${string}`] as const;
+      return [
+        { ...contract, functionName: 'userEthscriptionPossiblyStored', args },
+        { ...contract, functionName: 'hashesOfferedForSale', args },
+      ] as const;
+    });
+    const results = await multicall(this.l1Client, { contracts, allowFailure: false });
+    return Object.fromEntries(rows.map(({ hashId }, index) => {
+      const offer = results[2 * index + 1] as readonly [boolean, string, string, bigint, string];
+      return [hashId, { ...offer, stored: results[2 * index] === true }];
+    }));
   }
 
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1546,27 +1557,9 @@ export class Web3Service {
     return receipt;
   }
 
-  /**
-   * Continuously polls for a transaction receipt until it is found
-   * @param hash The transaction hash to poll for
-   * @returns Promise resolving to the transaction receipt once found
-   */
+  /** Shared by transaction notifications. Only a successful, equivalent receipt resolves. */
   pollReceipt(hash: string): Promise<TransactionReceipt> {
-    let resolved = false;
-    return new Promise(async (resolve, reject) => {
-      while (!resolved) {
-        // console.log('polling');
-        try {
-          const receipt = await this.waitForTransaction(hash);
-          if (receipt) {
-            resolved = true;
-            resolve(receipt);
-          }
-        } catch (err) {
-          console.log(err);
-        }
-      }
-    });
+    return this.waitForTransaction(hash);
   }
 
   //////////////////////////////////

@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 
-import { catchError, delay, filter, from, map, mergeMap, of, switchMap, tap, withLatestFrom } from 'rxjs';
+import { catchError, concatMap, delay, filter, from, map, mergeMap, of, switchMap, tap, withLatestFrom } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
@@ -35,33 +35,33 @@ export class NotificationEffects {
     map((notifications) => setNotifications({ notifications })),
   ));
 
-  onRemoveNotification$ = createEffect(() => this.actions$.pipe(
-    ofType(removeNotification),
-    withLatestFrom(
-      this.store.select(selectNotifications),
-      this.store.select(selectWalletAddress),
-    ),
-    switchMap(([_, notifications, address]) => {
-      const key = `MingoMart_notifs__${environment.chainId}__${address}`;
-      return from(this.storageSvc.setItem(
-        key,
-        notifications.filter((txn: Notification) => txn.type === 'complete' || txn.type === 'event'),
-        true
-      ));
-    }),
-  ), { dispatch: false });
+  // Restoring a wallet may resume a read, never a signature. Ignore a late
+  // response if the wallet or the transaction occupying this card changed.
+  resumePending$ = createEffect(() => this.actions$.pipe(
+    ofType(setNotifications),
+    withLatestFrom(this.store.select(selectWalletAddress)),
+    switchMap(([{ notifications }, owner]) => from(notifications).pipe(
+      filter(txn => !!owner && txn.type === 'pending' && !!txn.hash),
+      mergeMap(txn => from(this.web3Svc.pollReceipt(txn.hash!)).pipe(
+        map((receipt): Notification => ({ ...txn, type: 'complete', hash: receipt.transactionHash, detail: undefined })),
+        catchError(detail => of<Notification>({ ...txn, type: 'error', detail })),
+        withLatestFrom(this.store.select(selectWalletAddress), this.store.select(selectNotifications)),
+        filter(([, address, current]) => address === owner && current.some(card =>
+          card.id === txn.id && card.type === 'pending' && card.hash === txn.hash && !card.dismissed)),
+        map(([notification]) => upsertNotification({ notification })),
+      ), 4),
+    )),
+  ));
 
-  onNotificationEvent$ = createEffect(() => this.actions$.pipe(
-    ofType(upsertNotification),
-    withLatestFrom(
-      this.store.select(selectNotifications),
-      this.store.select(selectWalletAddress),
-    ),
-    switchMap(([action, notifications, address]) => {
+  persistNotifications$ = createEffect(() => this.actions$.pipe(
+    ofType(removeNotification, upsertNotification),
+    withLatestFrom(this.store.select(selectNotifications), this.store.select(selectWalletAddress)),
+    concatMap(([, notifications, address]) => {
       const key = `MingoMart_notifs__${environment.chainId}__${address}`;
       return from(this.storageSvc.setItem(
         key,
-        notifications.filter((txn: Notification) => txn.type === 'complete' || txn.type === 'event'),
+        notifications.filter(txn => txn.type === 'complete' || txn.type === 'event'
+          || (address && txn.type === 'pending' && txn.hash && !txn.dismissed && txn.function !== 'profile')),
         true
       ));
     }),

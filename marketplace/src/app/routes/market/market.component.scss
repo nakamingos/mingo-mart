@@ -735,6 +735,11 @@ form {
     }
   }
 
+  &.buy .value-wrapper {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   &.transfer {
     height: auto;
 

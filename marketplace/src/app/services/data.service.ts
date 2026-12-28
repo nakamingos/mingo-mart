@@ -1,3 +1,4 @@
+import { verifyVault, type VaultSelection, type VaultMember } from '@/utils/vault-transfer';
 import { staticImageUrl } from '@/utils/static-image-url';
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -1485,6 +1486,30 @@ export class DataService {
     if (error) throw error;
     for (const row of data ?? []) venues.set(row.vaultAddress, row.wrapperVenue as EventVenue);
     return venues;
+  }
+
+  async transferVaultMembers(vault: VaultSelection, owner: string): Promise<VaultMember[]> {
+    const signal = AbortSignal.timeout(10000);
+    const [metadata, result] = await Promise.all([
+      fetch('https://v2.emblemvault.io/meta/' + encodeURIComponent(vault.tokenId), {
+        signal, cache: 'no-store', referrerPolicy: 'no-referrer',
+      }).then(response => {
+        if (!response.ok) throw new Error('Vault metadata unavailable');
+        return response.json();
+      }),
+      supabase.from('wrapped_ethscriptions' + this.suffix)
+        .select(`wrappedOwner,vaultAddress,item:ethscriptions${this.suffix}(owner,hashId,sha,slug,tokenId)`, { count: 'exact' })
+        .eq('active', true).eq('wrapperContract', vault.contract).eq('wrapperTokenId', vault.tokenId)
+        .abortSignal(signal),
+    ]);
+    if (result.error) throw result.error;
+    const members = result.data.map((row: any) => {
+      if (row.wrappedOwner !== owner || !row.vaultAddress || row.item?.owner !== row.vaultAddress) {
+        throw new Error('Vault ownership changed');
+      }
+      return row.item;
+    });
+    return verifyVault(vault, owner, metadata, members, result.count);
   }
 
   /** How many items the wrapper token holding this item has right now (a vault can hold several) */

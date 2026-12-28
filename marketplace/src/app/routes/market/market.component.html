@@ -264,35 +264,52 @@
       </div>
     </form>
   } @else if (isTransferingBulk) {
-    <form [formGroup]="bulkActionsForm" class="transfer">
-      <div class="top-bar">
-        <h2 i18n>Bulk transfer <span class="highlight">{{ bulkActionsForm.value.transferItems?.length }}</span> items</h2>
-        @if (deselected.length) {
-          <div class="ineligible">{{ deselected.length }} Selected items are not eligible to be transferred</div>
-        }
-      </div>
-
-      <div class="image-grid-wrapper">
-        @for (item of selectedMarketItemsFormArray.controls; track item.value.sha; let i = $index) {
-          <div class="image">
-            <img
-              [lazyLoad]="dataSvc.imageUrl(item.value.sha)"
-              [defaultImage]="'/loadingmingo.gif'"
-            />
-          </div>
-        }
-      </div>
-
-      @if (bulkActionsForm.value.transferItems?.length) {
-        <div class="form-group">
-          <label i18n for="transfer-address">Transfer to address</label>
-          <input #transferAddressInput type="text" id="transfer-address" [formControl]="transferAddress"
-            placeholder="0x or .ens" role="presentation" autocomplete="off" />
+    <form class="transfer" (ngSubmit)="submitBatchTransfer()">
+      @if (transferPreview(); as preview) {
+        <div class="top-bar">
+          <h2>Bulk transfer <span class="highlight">{{ preview.items.length }}</span> {{ preview.items.length === 1 ? 'item' : 'items' }}</h2>
+          @if (deselected.length) {
+            <div class="ineligible">{{ deselected.length }} selected items are not eligible to be transferred</div>
+          }
+          @if (preview.vaults.length) {
+            <p class="description">
+              Emblem Vaults transfer in full.
+              @if (preview.extraCount) {
+                This includes {{ preview.extraCount }} extra {{ preview.extraCount === 1 ? 'item' : 'items' }}.
+              }
+            </p>
+          }
         </div>
 
+        <div class="image-grid-wrapper">
+          @for (item of preview.items; track item.hashId) {
+            <div class="image">
+              <img [lazyLoad]="dataSvc.imageUrl(item.sha)" [defaultImage]="'/loadingmingo.gif'" [alt]="item.slug + ' #' + item.tokenId" />
+            </div>
+          }
+        </div>
+
+        @if (preview.items.length) {
+          <div class="form-group">
+            <label for="transfer-address">Transfer to address</label>
+            <input type="text" id="transfer-address" #transferAddressInput [formControl]="transferAddress"
+              [readOnly]="submittingTransfer()" placeholder="0x or .ens" autocomplete="off" />
+          </div>
+        }
+        @if (transferError()) { <p role="alert">{{ transferError() }}</p> }
         <div class="form-actions">
-          <button type="reset" (click)="closeSlideout()">Cancel</button>
-          <button type="submit" (click)="submitBatchTransfer()" [class.disabled]="indexerIsBehind">Transfer All</button>
+          <button type="button" (click)="closeSlideout()">Cancel</button>
+          @if (preview.items.length) {
+            <button type="submit" [disabled]="indexerIsBehind || submittingTransfer()" [class.disabled]="indexerIsBehind || submittingTransfer()">
+              {{ submittingTransfer() ? 'Transferring…' : 'Transfer All' }}
+            </button>
+          }
+        </div>
+      } @else {
+        <p role="status">{{ transferError() || 'Checking transfer details…' }}</p>
+        <div class="form-actions">
+          <button type="button" (click)="closeSlideout()">Cancel</button>
+          @if (transferError()) { <button type="button" (click)="transferSelected()">Review again</button> }
         </div>
       }
     </form>
@@ -351,63 +368,47 @@
       }
     </form>
   } @else if (isBuyingBulk) {
-    <form [formGroup]="bulkActionsForm" class="buy">
-      <div class="top-bar">
-        <h2 i18n>Buy <span class="highlight">{{ bulkActionsForm.value.buyItems?.length }}</span> items</h2>
-        @if (deselected.length) {
-          <div class="ineligible">{{ deselected.length }} Selected items are not eligible to be purchased</div>
-        }
-      </div>
-
-      <div class="items-wrapper">
-        @for (item of selectedMarketItemsFormArray.controls; track item.value.hashId; let i = $index) {
-          <div class="image-wrapper">
-            <img
-              [lazyLoad]="dataSvc.imageUrl(item.value.sha)"
-              [defaultImage]="'/loadingmingo.gif'"
-            />
-          </div>
-          <div class="value-wrapper">
-            <span class="token">
-              #{{ item.value.groupNumber ?? item.value.tokenId }}
-              @if (item.value.venue) {
-                <app-venue-logo [venue]="item.value.venue" />
-              }
-            </span>
-            <span class="eth">
-              {{ ($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) | number }}Ξ
-            </span>
-            <span class="usd">
-              ${{ (($safeNavigationMigration(item.value.listing?.minValue) | weiToEth) * ((usd$ | async) || 0)) | formatCash }}
-            </span>
-          </div>
-        }
-      </div>
-      <div class="total-wrapper">
-        <div class="label">Total</div>
-        <div class="value-wrapper">
-          @if ((bulkActionsForm.value.buyItems || []) | calc : 'totalListingsValue'; as totalValue) {
-            <span class="eth">
-              {{ (totalValue) | number : '1.0-5' }}Ξ
-            </span>
-            <span class="usd">
-              ${{ (totalValue * ((usd$ | async) || 0)) | formatCash }}
-            </span>
-          } @else {
-            <span class="eth">0Ξ</span>
-            <span class="usd">$0</span>
+    <form class="buy" (ngSubmit)="submitBatchBuy()">
+      @if (buyPreview(); as preview) {
+        <div class="top-bar">
+          <h2>Buy <span class="highlight">{{ preview.rows.length }}</span> {{ preview.rows.length === 1 ? 'item' : 'items' }}</h2>
+          @if (deselected.length) {
+            <div class="ineligible">{{ deselected.length }} selected items are not eligible to be purchased</div>
           }
         </div>
-      </div>
-
-      @if (bulkActionsForm.value.buyItems?.length) {
+        <div class="items-wrapper">
+          @for (item of preview.rows; track item.hashId) {
+            <div class="image-wrapper">
+              <img [lazyLoad]="dataSvc.imageUrl(item.sha)" [defaultImage]="'/loadingmingo.gif'" />
+            </div>
+            <div class="value-wrapper">
+              <span class="token">
+                #{{ item.groupNumber ?? item.tokenId }}
+                @if (item.venue) { <app-venue-logo [venue]="item.venue" /> }
+              </span>
+              <span class="eth">{{ item.eth }}Ξ</span>
+              <span class="usd">${{ (number(item.eth) * ((usd$ | async) || 0)) | formatCash }}</span>
+            </div>
+          }
+        </div>
+        <div class="total-wrapper">
+          <div class="label">Total</div>
+          <div class="value-wrapper">
+            <span class="eth">{{ preview.total }}Ξ</span>
+            <span class="usd">${{ (number(preview.total) * ((usd$ | async) || 0)) | formatCash }}</span>
+          </div>
+        </div>
         <div class="form-actions">
-          <button type="reset" (click)="closeSlideout()">Cancel</button>
-          <button type="submit" (click)="submitBatchBuy()" [class.disabled]="indexerIsBehind">Buy All</button>
+          <button type="button" (click)="closeSlideout()">Cancel</button>
+          @if (preview.rows.length) {
+            <button type="submit" [disabled]="indexerIsBehind || buying()" [class.disabled]="indexerIsBehind || buying()">Buy All</button>
+          }
         </div>
       } @else {
+        <p role="status">{{ buyError() || 'Checking listings…' }}</p>
         <div class="form-actions">
-          <button type="reset" (click)="closeSlideout()">Close</button>
+          <button type="button" (click)="closeSlideout()">Close</button>
+          @if (buyError()) { <button type="button" (click)="buySelected()">Review again</button> }
         </div>
       }
     </form>

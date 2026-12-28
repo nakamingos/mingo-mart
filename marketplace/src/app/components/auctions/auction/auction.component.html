@@ -85,10 +85,12 @@
         } @else {
           <button
             class="settle-auction"
-            (click)="settleAuction(auction)">
+            [disabled]="submitting()"
+            (click)="submitAction(auction, true)">
 
             Anyone can settle this auction
           </button>
+          @if (bidError(); as error) { <p class="bid-error">{{ error }}</p> }
         }
       </div>
     } @else {
@@ -96,15 +98,17 @@
         <div class="form">
           <div class="input-wrapper">
             <input
-              type="number"
+              type="text" inputmode="decimal"
+              [readOnly]="submitting()"
               [formControl]="bidValue"
               [placeholder]="minimumBidEth(auction) + ' ETH or more'"
-              (input)="bidError.set(null)"
+              (input)="editBid()"
             />
           </div>
 
           <button
-            (click)="submitBid(auction)"
+            [disabled]="submitting()"
+            (click)="submitAction(auction)"
             type="submit">
 
             Place Bid
@@ -167,8 +171,7 @@
     <div class="form">
       <div class="input-wrapper">
         <input
-          type="number"
-          [formControl]="bidValue"
+          type="text" readonly
           [placeholder]="'Loading...'"
         />
 

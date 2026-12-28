@@ -1129,8 +1129,8 @@ export class ItemActionsComponent {
   /** After a send to auction the wallet wrapped, shows the auction it left behind once it lands */
   private async recheckAfterRoutedAuction(err: unknown): Promise<void> {
     if (!(err instanceof WalletRoutedTransactionError)) return;
-    await this.web3Svc.pollReceipt(err.hash);
-    this.recheckLeftoverAuction$.next();
+    const receipt = await this.web3Svc.pollReceipt(err.hash).catch(() => null);
+    if (receipt) this.recheckLeftoverAuction$.next();
   }
 
   /** Shows the item's cooldown until the market will let a deposit made in `depositBlock` be withdrawn */
@@ -1145,8 +1145,8 @@ export class ItemActionsComponent {
    */
   private async cooldownAfterRoutedDeposit(err: unknown, hashId: string): Promise<void> {
     if (!(err instanceof WalletRoutedTransactionError)) return;
-    const receipt = await this.web3Svc.pollReceipt(err.hash);
-    this.startWithdrawCooldown(hashId, Number(receipt.blockNumber));
+    const receipt = await this.web3Svc.pollReceipt(err.hash).catch(() => null);
+    if (receipt) this.startWithdrawCooldown(hashId, Number(receipt.blockNumber));
   }
 
   /**

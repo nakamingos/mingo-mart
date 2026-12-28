@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 
 import { Web3Service } from '@/modules/shared/services/web3.service';
 import { StorageService } from '@/modules/storage/storage.service';
@@ -77,7 +77,8 @@ export class ProcessingService {
       await this.processTransactions(transactions, createdAt);
     } catch (error) {
       console.log(error);
-      await this.retryBlock(blockNumber);
+      if (!updateBlockDb && error instanceof ConflictException) throw error;
+      await this.retryBlock(blockNumber, updateBlockDb);
     }
 
     // Update the block in db
@@ -96,7 +97,7 @@ export class ProcessingService {
    * @param blockNumber - The block number to retry.
    * @returns A Promise that resolves when the block processing is complete.
    */
-  async retryBlock(blockNumber: number): Promise<void> {
+  async retryBlock(blockNumber: number, live = true): Promise<void> {
     try {
       Logger.debug(`Retrying block ${blockNumber}`);
 
@@ -110,10 +111,11 @@ export class ProcessingService {
       await this.processTransactions(transactions, createdAt);
     } catch (error) {
       console.log(error);
+      if (!live && error instanceof ConflictException) throw error;
       // Pause for 5 seconds
       await this.utilSvc.delay(5000);
       // Retry the block
-      return this.retryBlock(blockNumber);
+      return this.retryBlock(blockNumber, live);
     }
   }
 
@@ -242,7 +244,8 @@ export class ProcessingService {
       await this.processTransactions([{ transaction: txn, receipt }], createdAt);
     } catch (error) {
       console.log(error);
-      await this.retryBlock(Number(txn.blockNumber));
+      if (error instanceof ConflictException) throw error;
+      await this.retryBlock(Number(txn.blockNumber), false);
     }
   }
 

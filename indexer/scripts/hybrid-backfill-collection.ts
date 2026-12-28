@@ -7,14 +7,14 @@
  * historical block:
  * 1. Loads collection metadata JSON
  * 2. Validates and normalizes data
- * 3. Populates the attributes table
- * 4. Creates/verifies the collection exists
- * 5. Fetches creation + transfer history from the Ethscriptions API
- * 6. Fetches collection-scoped marketplace, auction, and external wrapper tx hashes from L1 logs
- * 7. Replays the union of those tx blocks through the indexer block path
+ * 3. Fetches creation and transfer history from the Ethscriptions API
+ * 4. Finds collection-scoped marketplace, auction, and wrapper transactions in L1 logs
+ * 5. Plans attribute changes and, on execution, writes collection metadata
+ * 6. Replays the selected blocks through the indexer
  *
  * This preserves ownership-sensitive ordering because replay still happens
- * in block order through the existing indexer pipeline.
+ * in block order through the existing indexer pipeline. Only the live indexer
+ * advances the network checkpoint. An explicit --to-block bounds the replay.
  *
  * Catch-up mode (--catch-up) brings existing collections up to date instead of onboarding:
  * it skips the attribute/collection writes and existence checks, and accepts several
@@ -33,7 +33,7 @@ import * as readline from 'readline';
 import { createHash } from 'crypto';
 
 import * as dotenv from 'dotenv';
-import { createClient } from '@supabase/supabase-js';
+import { createImportClient, planAttributes, writeAttributes } from './collection-import-db';
 import {
   createPublicClient,
   decodeEventLog,
@@ -217,7 +217,6 @@ interface HybridBackfillOptions {
   toBlock?: number;
   logChunkSize: number;
   reindexDelayMs: number;
-  chainId: number;
   tableSuffix: string;
   apiBaseUrl: string;
 }
@@ -265,7 +264,6 @@ function parseArgs(): HybridBackfillOptions {
     stopAfterSales: 0,
     logChunkSize: DEFAULT_LOG_CHUNK_SIZE,
     reindexDelayMs: DEFAULT_REINDEX_DELAY_MS,
-    chainId: 1,
     tableSuffix: '',
     apiBaseUrl: DEFAULT_ETHSCRIPTIONS_API_BASE_URLS.mainnet,
   };
@@ -355,7 +353,7 @@ function parseArgs(): HybridBackfillOptions {
   dotenv.config({ path: `.env.${options.network}` });
   dotenv.config({ path: '.env' });
 
-  if (!options.apiKey) {
+  if (!options.dryRun && !options.apiKey) {
     options.apiKey = process.env.API_PRIVATE_KEY;
     if (!options.apiKey) {
       console.error('Error: API key required. Provide via --api-key or set API_PRIVATE_KEY in .env');
@@ -383,7 +381,6 @@ function parseArgs(): HybridBackfillOptions {
     process.exit(1);
   }
 
-  options.chainId = options.network === 'mainnet' ? 1 : 11155111;
   options.tableSuffix = options.network === 'sepolia' ? '_sepolia' : '';
   options.apiBaseUrl = (
     apiBaseUrlOverride ||
@@ -392,18 +389,6 @@ function parseArgs(): HybridBackfillOptions {
   ).replace(/\/$/, '');
 
   return options;
-}
-
-function initSupabase() {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE;
-
-  if (!supabaseUrl || !supabaseKey) {
-    console.error('Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE must be set in .env.supabase');
-    process.exit(1);
-  }
-
-  return createClient(supabaseUrl, supabaseKey);
 }
 
 function initL1Client(network: 'mainnet' | 'sepolia') {
@@ -689,10 +674,8 @@ const ATTRIBUTE_ORDER = [
   'Wisdom/Magic',
 ];
 
-async function populateAttributes(supabase: any, slug: string, items: CollectionItem[]) {
-  console.log(`\nPopulating attributes for ${items.length} items...`);
-
-  const attributeRecords = items.map((item) => {
+function attributeRows(slug: string, items: CollectionItem[]) {
+  return items.map((item) => {
     const unorderedValues = item.attributes?.reduce((acc: Record<string, string | string[]>, attr) => {
       const { trait_type, value } = attr;
       const existing = acc[trait_type];
@@ -719,19 +702,13 @@ async function populateAttributes(supabase: any, slug: string, items: Collection
     if (item.description) values.Description = item.description;
 
     return {
+      hashId: item.id,
       slug,
       sha: item.sha,
       values,
       tokenId: item.index,
     };
   });
-
-  const { error: errorNew } = await supabase
-    .from('attributes')
-    .upsert(attributeRecords, { onConflict: 'sha' });
-  if (errorNew) throw errorNew;
-
-  console.log(`Populated ${attributeRecords.length} attribute records`);
 }
 
 function deriveSingleNameFromSlug(slug: string): string {
@@ -1752,21 +1729,9 @@ async function countNotifiableSales(supabase: any, tableSuffix: string, blockNum
   return sales.filter((sale: { hashId: string }) => notifiable.has(sale.hashId)).length;
 }
 
-async function updateBlockTracker(supabase: any, chainId: number, latestBlock: number) {
-  const { error } = await supabase
-    .from('blocks')
-    .upsert({
-      network: chainId,
-      blockNumber: latestBlock,
-      createdAt: new Date().toISOString(),
-    });
-
-  if (error) throw error;
-}
-
-async function main() {
+export async function main() {
   const options = parseArgs();
-  const supabase = initSupabase();
+  const supabase = createImportClient(options.dryRun);
   const client = initL1Client(options.network);
   const marketAddress = getRequiredAddress('MARKET_ADDRESS_L1');
   const auctionHouseAddress = getOptionalAddress('AUCTION_HOUSE_ADDRESS_L1');
@@ -1913,15 +1878,6 @@ async function main() {
       }
     }
 
-    if (options.dryRun) {
-      console.log('\nDry run: skipping attribute and collection upserts');
-    } else if (options.catchUp) {
-      console.log('\nCatch-up mode: skipping attribute and collection upserts');
-    } else {
-      await populateAttributes(supabase, metadata.slug, itemsToProcess);
-      await ensureCollection(supabase, client, metadata, options.tableSuffix);
-    }
-
     // The Ethscriptions API returns transfer block numbers/indexes as strings.
     const transferTransactions: TransactionToProcess[] = transfers.map((transfer) => ({
       hash: transfer.transaction_hash.toLowerCase(),
@@ -2032,6 +1988,15 @@ async function main() {
     const blockNumbers = getUniqueSortedBlockNumbers(transactions);
     console.log(`  Total unique blocks to replay: ${blockNumbers.length}`);
 
+    if (!options.catchUp) {
+      const attributes = await planAttributes(supabase, options.tableSuffix, attributeRows(metadata.slug, itemsToProcess));
+      console.log(`  Attributes to insert: ${attributes.inserts.length}, to update: ${attributes.updates.length}`);
+      if (!options.dryRun) {
+        await writeAttributes(supabase, attributes);
+        await ensureCollection(supabase, client, metadata, options.tableSuffix);
+      }
+    }
+
     const result = await processBlocks(
       blockNumbers,
       transactions,
@@ -2051,19 +2016,20 @@ async function main() {
         : undefined,
     );
 
+    if (result.errors > 0) {
+      throw new Error(`Replay failed for ${result.errors} blocks. Failed blocks: ${summarizeFailedBlocks(result.failedBlocks)}`);
+    }
+
     if (result.stoppedAtBlock !== undefined) {
-      console.log(`Paused. Block tracker not advanced. Resume with: --from-block ${result.stoppedAtBlock + 1} --to-block ${toBlock}`);
+      if (result.stoppedAtBlock < toBlock) {
+        console.log(`Collection replay paused. Resume with --from-block ${result.stoppedAtBlock + 1} --to-block ${toBlock}`);
+      } else {
+        console.log(`Reached the end of the collection replay range at ${toBlock}.`);
+      }
       return;
     }
 
-    if (!options.dryRun && result.errors > 0) {
-      throw new Error(
-        `Replay failed for ${result.errors} blocks; block tracker was not advanced. Failed blocks: ${summarizeFailedBlocks(result.failedBlocks)}`
-      );
-    }
-
-    if (!options.dryRun) {
-      let finalBlock = toBlock;
+    if (!options.dryRun && options.toBlock === undefined) {
       const latestBlockNow = Number(await client.getBlockNumber());
 
       if (latestBlockNow > toBlock) {
@@ -2135,22 +2101,17 @@ async function main() {
 
         if (catchUpResult.errors > 0) {
           throw new Error(
-            `Final catch-up replay failed for ${catchUpResult.errors} blocks; block tracker was not advanced. Failed blocks: ${summarizeFailedBlocks(catchUpResult.failedBlocks)}`
+            `Final catch-up replay failed for ${catchUpResult.errors} blocks. Failed blocks: ${summarizeFailedBlocks(catchUpResult.failedBlocks)}`
           );
         }
-
-        finalBlock = latestBlockNow;
       }
-
-      await updateBlockTracker(supabase, options.chainId, finalBlock);
-      console.log(`Updated block tracker to ${finalBlock}`);
     }
 
-    console.log('\nHybrid backfill complete.');
+    console.log(options.dryRun ? '\nDry run complete.' : '\nHybrid backfill complete.');
   } catch (error) {
     console.error('\nHybrid backfill failed:', error);
     process.exit(1);
   }
 }
 
-void main();
+if (require.main === module) void main();

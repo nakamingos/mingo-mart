@@ -10,7 +10,7 @@ jest.mock('@/modules/points/points.service', () => ({ PointsService: class {} })
 jest.mock('@/modules/auctions/auctions.service', () => ({ AuctionsService: class {} }));
 jest.mock('@/modules/external-venues/external-venues.service', () => ({ ExternalVenuesService: class {} }));
 
-import { Logger } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 
 import { EthscriptionsService } from '@/modules/ethscriptions/ethscriptions.service';
 import { ProcessingService } from './processing.service';
@@ -53,6 +53,8 @@ class FakeStorage {
     this.prevOwner = prevOwner;
     this.owner = newOwner;
   }
+
+  async reconcileLegacyNativeEvents() {}
 
   async updateLastBlock() {}
 }
@@ -152,6 +154,16 @@ describe('ProcessingService', () => {
     expect([...storage.events.keys()]).toEqual(before);
     expect([storage.owner, storage.prevOwner]).toEqual([CAROL, BOB]);
     expect(storage.ownerUpdates).toBe(2);
+  });
+
+  it('returns unresolved ownership history to the replay caller before changing the owner', async () => {
+    const { storage, processing } = setup({ [BLOCK]: [transferTxn(1, ALICE, BOB)] });
+    const conflict = new ConflictException('Unresolved legacy ownership');
+    jest.spyOn(storage, 'reconcileLegacyNativeEvents').mockRejectedValueOnce(conflict);
+    const retry = jest.spyOn(processing, 'retryBlock');
+    await expect(processing.processBlock(BLOCK, false)).rejects.toBe(conflict);
+    expect(retry).not.toHaveBeenCalled();
+    expect(storage.ownerUpdates).toBe(0);
   });
 
   it("doesn't replay an old transfer when its sender owns the item again", async () => {

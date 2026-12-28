@@ -72,8 +72,11 @@ export class EthscriptionsService {
       if (isDuplicate) {
         // If this transaction created it, its event might not have been saved yet
         const isCreator = await this.storageSvc.checkEthscriptionExistsByHashId(transaction.hash);
-        return isCreator ? [this.getCreatedEvent(transaction, createdAt)] : [];
+        if (!isCreator) return [];
       }
+
+      await this.storageSvc.reconcileLegacyNativeEvents(transaction, receipt, true);
+      if (isDuplicate) return [this.getCreatedEvent(transaction, createdAt)];
 
       Logger.debug('Processing new ethscription', transaction.hash);
       const event = await this.processEthscriptionCreationEvent(transaction as Transaction, createdAt, attributesData);
@@ -82,6 +85,13 @@ export class EthscriptionsService {
 
     // Check if possible transfer
     const possibleTransfer = this.utilitySvc.possibleTransfer(input);
+    const possibleBatchTransfer = this.utilitySvc.possibleBatchTransfer(input);
+    const logs = receipt.logs as (Log & { topics: readonly string[] })[];
+    const esip1Transfers = logs.filter(log => log.topics[0] === esips.TransferEthscriptionSignature);
+    const esip2Transfers = logs.filter(log => log.topics[0] === esips.TransferEthscriptionForPreviousOwnerSignature);
+    if (possibleTransfer || possibleBatchTransfer || esip1Transfers.length || esip2Transfers.length) {
+      await this.storageSvc.reconcileLegacyNativeEvents(transaction, receipt, false);
+    }
     if (possibleTransfer) {
       const event = await this.processTransferEvent(
         input,
@@ -92,7 +102,6 @@ export class EthscriptionsService {
     }
 
     // Check if possible batch transfer
-    const possibleBatchTransfer = this.utilitySvc.possibleBatchTransfer(input);
     if (!possibleTransfer && possibleBatchTransfer) {
       // console.log({ possibleBatchTransfer });
       const eventArr = await this.processEsip5(
@@ -103,9 +112,6 @@ export class EthscriptionsService {
     }
 
     // Filter logs for ethscription transfers (esip1)
-    const esip1Transfers = receipt.logs.filter(
-      (log: any) => log.topics[0] === esips.TransferEthscriptionSignature
-    );
     if (esip1Transfers.length) {
       Logger.debug(
         `Processing marketplace event (ESIP1)`,
@@ -120,9 +126,6 @@ export class EthscriptionsService {
     }
 
     // Filter logs for ethscription transfers (esip2)
-    const esip2Transfers = receipt.logs.filter(
-      (log: any) => log.topics[0] === esips.TransferEthscriptionForPreviousOwnerSignature
-    );
     if (esip2Transfers.length) {
       Logger.debug(
         `Processing marketplace event (ESIP2)`,

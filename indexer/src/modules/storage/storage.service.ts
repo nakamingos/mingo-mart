@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-import { Transaction, zeroAddress } from 'viem';
+import { Transaction, TransactionReceipt, zeroAddress } from 'viem';
 import { Observable } from 'rxjs';
 
 import * as db from '@/modules/storage/models/db';
@@ -10,7 +10,7 @@ import { Ethscription } from '@/modules/storage/models/db';
 
 import { TIC } from '@/modules/comments/models/tic';
 import { AppConfigService } from '@/config/config.service';
-import { getEventKey, isLegacyEventId } from '@/utils/event-id';
+import { getEventKey, getInputEventId, isLegacyEventId } from '@/utils/event-id';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
 
 @Injectable()
@@ -981,6 +981,43 @@ export class StorageService {
     return keys;
   }
 
+  /** Upgrade an ordinal native input event only when its stored history agrees with the receipt. */
+  async reconcileLegacyNativeEvents(txn: Transaction, receipt: TransactionReceipt, creation: boolean): Promise<void> {
+    const txHash = txn.hash.toLowerCase();
+    const table = 'events' + this.suffix;
+    const { data, error } = await this.supabase.from(table)
+      .select('txId,txHash,hashId,type,from,to,value,blockHash,blockNumber,txIndex')
+      .eq('txHash', txHash).is('venue', null).in('type', ['created', 'transfer']).limit(2);
+    if (error) throw error;
+    if (!data?.length) return;
+
+    const row = data[0];
+    const hashId = creation ? txHash : txn.input.toLowerCase();
+    const receiptMatches = txn.blockHash && receipt.status === 'success'
+      && receipt.transactionHash?.toLowerCase() === txHash
+      && receipt.blockHash?.toLowerCase() === txn.blockHash.toLowerCase()
+      && receipt.blockNumber === txn.blockNumber && receipt.transactionIndex === txn.transactionIndex;
+    const positionMatches = isLegacyEventId(row.txId)
+      && row.txId.toLowerCase().startsWith(`${txHash}-${txn.transactionIndex}-`)
+      && row.blockHash?.toLowerCase() === txn.blockHash?.toLowerCase()
+      && row.blockNumber === Number(txn.blockNumber) && row.txIndex === txn.transactionIndex;
+    const inputMatches = row.type === (creation ? 'created' : 'transfer') && row.hashId?.toLowerCase() === hashId
+      && row.from?.toLowerCase() === txn.from.toLowerCase()
+      && row.to?.toLowerCase() === (txn.to ?? zeroAddress).toLowerCase()
+      && row.value === (creation ? '0' : txn.value.toString())
+      && (creation || (/^0x[0-9a-f]{64}$/.test(hashId) && receipt.logs.length === 0));
+    if (data.length !== 1 || !receiptMatches || !positionMatches || !inputMatches) {
+      throw new ConflictException(`Legacy ownership history needs reconciliation for ${txHash} (${row.txId})`);
+    }
+
+    // Change both identity fields together. A collision with an existing stable ID needs review.
+    const { error: updateError } = await this.supabase.from(table)
+      .update({ txId: getInputEventId(txn, hashId), venue: 'native-ethscriptions' })
+      .match(row).is('venue', null).select('txId').single();
+    if (updateError?.code === '23505') throw new ConflictException(`Conflicting ownership event IDs for ${txHash} (${row.txId})`);
+    if (updateError) throw updateError;
+  }
+
   /** Last verified owner and sender before a transaction, optionally including its transfers. */
   async getNativeOwnershipAt(hashId: string, txn: { blockNumber: bigint | number; transactionIndex: number }, includeTransaction = false): Promise<Pick<db.Event, 'from' | 'to'> | null> {
     const block = Number(txn.blockNumber);
@@ -1025,15 +1062,23 @@ export class StorageService {
   ): Promise<boolean> {
     const blockNumber = Number(txn.blockNumber);
 
-    const { data, error } = await this.supabase
-      .from('events' + this.suffix)
-      .select('txId')
-      .eq('hashId', hashId.toLowerCase())
-      .in('venue', venues)
-      .or(`blockNumber.gt.${blockNumber},and(blockNumber.eq.${blockNumber},txIndex.gt.${txn.transactionIndex})`)
-      .limit(1);
-
+    const laterPosition = `blockNumber.gt.${blockNumber},and(blockNumber.eq.${blockNumber},txIndex.gt.${txn.transactionIndex})`;
+    let query = this.supabase.from('events' + this.suffix)
+      .select('txId,blockNumber,txIndex')
+      .eq('hashId', hashId.toLowerCase());
+    if (venues.includes('native-ethscriptions')) {
+      // Unclassified ownership history can block a replay without attesting to its provenance.
+      query = query.or(`venue.in.(${venues.join(',')}),and(venue.is.null,type.in.(created,transfer))`)
+        .or(`${laterPosition},blockNumber.is.null,and(blockNumber.eq.${blockNumber},or(txIndex.is.null,txIndex.lt.0))`);
+    } else {
+      query = query.in('venue', venues).or(laterPosition);
+    }
+    const { data, error } = await query.limit(1);
     if (error) throw error;
+    const row = data?.[0];
+    if (row && (row.blockNumber == null || (row.blockNumber === blockNumber && (row.txIndex == null || row.txIndex < 0)))) {
+      throw new ConflictException(`Unknown ownership event position for ${hashId} (${row.txId})`);
+    }
     return !!data?.length;
   }
 

@@ -259,3 +259,31 @@ For issues and questions:
 - Review the database migration requirements
 - Ensure all prerequisites are met
 - Check the troubleshooting section above
+
+## Recovering indexed state on staging
+
+The event allowlist command exports a block inventory. Its event count includes off-chain rows such as expired OpenSea offers. Those rows have no replay block. Use `--manifest-only --manifest <file>` to export and `--inspect --manifest <file>` to read an existing inventory. The former `--confirm-reset` option exits before connecting to a database.
+
+1. Pause writers at a recorded block. Take a consistent database backup and retain it outside both indexer environments. A full Supabase backup preserves off-chain events, the numbers in `early_items`, wrapper membership and foreign-key dependents together. Restore it into a separate reference database and confirm it opens before starting a replay.
+2. Use a disposable staging Supabase instance, a separate Redis queue, and an indexer that can reach only the staging write services. Disable outgoing notifications and OpenSea polling. Start from a known-good backup before the suspect range. Run the normal contiguous block processor through the recorded block using a chain endpoint pinned to that height. The manifest alone can miss blocks that the source indexer skipped.
+3. Stop candidate writers. In a new private backup directory, export the reference's unreplayable events and numbered early positions. Use the same directory to restore them to the candidate after the corresponding items and creation events exist. The restore adds missing events, fills missing numbers at matching positions and rolls back the transaction on a conflict. Both databases should run the same schema revision.
+
+   ```sh
+   set -e
+   umask 077
+   # Set INDEXER_SCRIPTS to the absolute path of this checkout's indexer/scripts directory.
+   PGSERVICE=rebuild_reference psql -X -f "$INDEXER_SCRIPTS/export-rebuild-history.sql"
+   PGSERVICE=rebuild_candidate psql -X -f "$INDEXER_SCRIPTS/restore-staged-history.sql"
+   ```
+
+4. With writers still stopped, run the following from the indexer directory. Supply PostgreSQL service names for the two restored databases. Each export reads one consistent snapshot. Store the reports privately alongside the backup.
+
+   ```sh
+   set -e
+   umask 077
+   PGSERVICE=rebuild_reference psql -XqAt -v ON_ERROR_STOP=1 -f scripts/rebuild-state-audit.sql > reference.rows
+   PGSERVICE=rebuild_candidate psql -XqAt -v ON_ERROR_STOP=1 -f scripts/rebuild-state-audit.sql > candidate.rows
+   diff -u reference.rows candidate.rows
+   ```
+
+   The comparison covers complete event rows, early positions and numbers, current and previous owners, wrapper members, NFTs, orders, auctions, bids and foreign-key definitions. Verify each intended correction against its chain receipt. Resolve every other difference, including missing or unvalidated foreign keys, before switching readers. An interrupted replay can be discarded and restarted on staging while the original database and reference backup remain available.

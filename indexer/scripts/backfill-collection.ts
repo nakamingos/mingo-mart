@@ -6,10 +6,10 @@
  * This script backfills an Ethscription collection's data from Ethereum Mainnet or Sepolia:
  * 1. Loads collection metadata JSON
  * 2. Validates and normalizes data
- * 3. Populates attributes table with SHA → traits mapping
- * 4. Creates/verifies collection exists in database
- * 5. Fetches all transfer history from Ethscriptions API
- * 6. Processes transactions in correct order via indexer's reindex endpoint
+ * 3. Checks SHA mappings and fetches transfer history to plan the replay
+ * 4. On execution, writes collection metadata and replays its transactions in order
+ *
+ * Only the live indexer advances the network checkpoint.
  * 
  * Usage:
  *   ts-node scripts/backfill-collection.ts --metadata=./metadata/collection.json
@@ -18,7 +18,7 @@
  *   --metadata: Path to metadata JSON file (required, must contain "slug" field)
  *   --network: Network to use - "mainnet" or "sepolia" (default: mainnet)
  *   --indexer-url: Indexer URL (default: http://localhost:3069)
- *   --dry-run: Don't actually process transactions, just show what would happen
+ *   --dry-run: Preview metadata changes and transactions using read-only requests
  *   --no-strict: Disable strict mode (warnings won't cause failure)
  *   --force: Skip collection exists check
  */
@@ -26,8 +26,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
-import fetch from 'node-fetch';
-import { createClient } from '@supabase/supabase-js';
+import { createImportClient, planAttributes, writeAttributes } from './collection-import-db';
 import dotenv from 'dotenv';
 
 // Load environment variables (network-specific env will be loaded in parseArgs)
@@ -165,7 +164,7 @@ function parseArgs() {
   dotenv.config({ path: `.env.${options.network}` });
 
   // Get API key from env if not provided
-  if (!options.apiKey) {
+  if (!options.dryRun && !options.apiKey) {
     options.apiKey = process.env.API_PRIVATE_KEY;
     if (!options.apiKey) {
       console.error('Error: API key required. Provide via --api-key or set API_PRIVATE_KEY in .env');
@@ -181,19 +180,6 @@ function parseArgs() {
     : 'https://sepolia-api.ethscriptions.com/v2';
 
   return options;
-}
-
-// Initialize Supabase client
-function initSupabase() {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE;
-
-  if (!supabaseUrl || !supabaseKey) {
-    console.error('Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE must be set in .env.supabase');
-    process.exit(1);
-  }
-
-  return createClient(supabaseUrl, supabaseKey);
 }
 
 // Load and parse metadata JSON from local file or URL
@@ -509,11 +495,9 @@ const ATTRIBUTE_ORDER = [
   'Wisdom/Magic'
 ];
 
-// Populate attributes table
-async function populateAttributes(supabase: any, slug: string, items: CollectionItem[]) {
-  console.log(`\n🎨 Populating attributes for ${items.length} items...`);
-
-  const attributeRecords = items.map(item => {
+// Build the attribute rows used by both preview and execution.
+function attributeRows(slug: string, items: CollectionItem[]) {
+  return items.map(item => {
     // First, collect all attributes into an unordered object
     const unorderedValues = item.attributes?.reduce((acc: any, attr: any) => {
       const { trait_type, value } = attr;
@@ -547,27 +531,13 @@ async function populateAttributes(supabase: any, slug: string, items: Collection
     }
 
     return {
+      hashId: item.id,
       slug,
       sha: item.sha,
       values,
       tokenId: item.index,
     };
   });
-
-  // Upsert to attributes table
-  const { error: errorNew } = await supabase
-    .from('attributes')
-    .upsert(attributeRecords, {
-      onConflict: 'sha'
-      // Will overwrite existing records with mainnet data as source of truth
-    });
-
-  if (errorNew) {
-    console.error('❌ Error populating attributes:', errorNew);
-    throw errorNew;
-  }
-
-  console.log(`✅ Populated ${attributeRecords.length} attribute records`);
 }
 
 // Create or verify collection exists
@@ -627,14 +597,11 @@ async function fetchEthscriptionData(items: CollectionItem[], apiBaseUrl: string
   const maxRetries = 3;
   
   // Helper function to fetch complete ethscription data (creation + transfers) with retry logic
-  async function fetchItemData(item: CollectionItem, index: number): Promise<{ creation: TransactionToProcess | null, transfers: EthscriptionTransfer[] }> {
+  async function fetchItemData(item: CollectionItem, index: number): Promise<{ creation: TransactionToProcess, transfers: EthscriptionTransfer[] }> {
     const ethscriptionHash = item.id;
     
     // Validate that we have an ethscription hash
-    if (!ethscriptionHash) {
-      console.error(`❌ Item at index ${index} is missing 'id' field:`, JSON.stringify(item).substring(0, 200));
-      return { creation: null, transfers: [] };
-    }
+    if (!ethscriptionHash) throw new Error(`Missing ethscription ID at index ${index}`);
     
     if (index % 100 === 0) {
       console.log(`  Progress: ${index}/${items.length}`);
@@ -691,6 +658,7 @@ async function fetchEthscriptionData(items: CollectionItem[], apiBaseUrl: string
       }
     }
     
+    if (!creation) throw new Error(`Missing creation history for ${ethscriptionHash}`);
     return { creation, transfers };
   }
   
@@ -703,7 +671,7 @@ async function fetchEthscriptionData(items: CollectionItem[], apiBaseUrl: string
     
     const batchResults = await Promise.all(batchPromises);
     batchResults.forEach(({ creation, transfers }) => {
-      if (creation) allCreations.push(creation);
+      allCreations.push(creation);
       allTransfers.push(...transfers);
     });
     
@@ -756,20 +724,10 @@ function combineAndSortTransactions(creations: TransactionToProcess[], transfers
 async function processTransactions(
   transactions: TransactionToProcess[],
   indexerUrl: string,
-  apiKey: string,
-  dryRun: boolean
+  apiKey: string
 ) {
   console.log(`\n⚙️  Processing ${transactions.length} transactions...`);
   
-  if (dryRun) {
-    console.log('🏃 DRY RUN MODE - Not actually processing transactions');
-    console.log('\nFirst 5 transactions that would be processed:');
-    transactions.slice(0, 5).forEach((tx, i) => {
-      console.log(`  ${i + 1}. Block ${tx.block_number}, TX Index ${tx.transaction_index}: ${tx.hash}`);
-    });
-    return;
-  }
-
   let processed = 0;
   let errors = 0;
 
@@ -802,53 +760,18 @@ async function processTransactions(
     }
   }
 
-  console.log(`\n✅ Processed ${processed}/${transactions.length} transactions (${errors} errors)`);
-}
-
-// Update block tracker to latest
-async function updateBlockTracker(supabase: any, chainId: number, apiBaseUrl: string) {
-  console.log(`\n🔄 Updating block tracker to latest...`);
-
-  try {
-    // Fetch latest block from Ethscriptions API
-    const response = await fetch(`${apiBaseUrl}/status`);
-    const data: any = await response.json();
-    const latestBlock = data.current_block_number;
-
-    if (!latestBlock) {
-      console.error('❌ Could not fetch latest block number');
-      return;
-    }
-
-    // Update blocks table
-    const { error } = await supabase
-      .from('blocks')
-      .upsert({
-        network: chainId,
-        blockNumber: latestBlock,
-        createdAt: new Date().toISOString(),
-      });
-
-    if (error) {
-      console.error('❌ Error updating block tracker:', error);
-      throw error;
-    }
-
-    console.log(`✅ Updated block tracker to block ${latestBlock}`);
-  } catch (error) {
-    console.error('❌ Error updating block tracker:', error);
-  }
+  if (errors) throw new Error(`Replay failed for ${errors} of ${transactions.length} transactions`);
+  console.log(`\n✅ Processed ${processed} transactions`);
 }
 
 // Main execution
-async function main() {
+export async function main() {
   const options = parseArgs();
-  const supabase = initSupabase();
+  const supabase = createImportClient(options.dryRun);
 
   console.log('\n🚀 Starting collection backfill...');
   console.log(`   Network: ${options.network} (chain ID: ${options.chainId})`);
   console.log(`   Indexer URL: ${options.indexerUrl}`);
-  console.log(`   API Key: ${options.apiKey ? '***' + options.apiKey.slice(-4) : 'none'}`);
   console.log(`   Dry Run: ${options.dryRun}`);
   console.log(`   Strict Mode: ${options.strict}`);
   console.log(`   Force: ${options.force}`);
@@ -923,40 +846,37 @@ async function main() {
     const collectionExists = await checkCollectionExists(supabase, slug, options.tableSuffix);
     if (collectionExists && !options.force) {
       console.error(`\n❌ Collection "${slug}" already exists in database.`);
-      console.error('   Use --force to overwrite existing collection data.');
+      console.error('   Use --force to import an existing collection.');
       process.exit(1);
     } else if (collectionExists && options.force) {
-      console.warn(`\n⚠️  Collection "${slug}" exists - will overwrite with --force flag`);
+      console.warn(`\n⚠️  Continuing with existing collection "${slug}" (--force)`);
     }
 
     // 5. Check for duplicate ethscription IDs already in database
     const dbCheck = await checkDuplicateIdsInDatabase(supabase, itemsToProcess, options.tableSuffix);
     if (dbCheck.duplicates.length > 0 && !options.force) {
       console.error(`\n❌ Found ${dbCheck.duplicates.length} ethscription ID(s) already in database.`);
-      console.error('   Use --force to overwrite existing ethscription data.');
+      console.error('   Use --force to include existing ethscription IDs.');
       process.exit(1);
     } else if (dbCheck.duplicates.length > 0 && options.force) {
-      console.warn(`\n⚠️  ${dbCheck.duplicates.length} ethscriptions exist - will overwrite with --force flag`);
+      console.warn(`\n⚠️  Including ${dbCheck.duplicates.length} existing ethscription IDs (--force)`);
     }
 
-    // 6. Populate attributes (use validated/normalized items)
-    await populateAttributes(supabase, slug, itemsToProcess);
-
-    // 7. Ensure collection exists
-    await ensureCollection(supabase, metadata, options.tableSuffix);
-
-    // 8. Fetch ethscription data (creations + transfers)
+    const attributes = await planAttributes(supabase, options.tableSuffix, attributeRows(slug, itemsToProcess));
     const { creations, transfers } = await fetchEthscriptionData(itemsToProcess, options.apiBaseUrl);
-
-    // 9. Combine and sort all transactions
     const transactions = combineAndSortTransactions(creations, transfers);
 
-    // 10. Process transactions
-    await processTransactions(transactions, options.indexerUrl, options.apiKey, options.dryRun);
-
-    // 11. Update block tracker (skip in dry run)
-    if (!options.dryRun) {
-      await updateBlockTracker(supabase, options.chainId, options.apiBaseUrl);
+    console.log(`   Attributes to insert: ${attributes.inserts.length}, to update: ${attributes.updates.length}`);
+    console.log(`   Collection: ${collectionExists ? 'already exists' : 'would be created'}`);
+    if (options.dryRun) {
+      console.log('First 5 transactions in the replay plan:');
+      for (const tx of transactions.slice(0, 5)) {
+        console.log(`  Block ${tx.block_number}, TX index ${tx.transaction_index}: ${tx.hash}`);
+      }
+    } else {
+      await writeAttributes(supabase, attributes);
+      await ensureCollection(supabase, metadata, options.tableSuffix);
+      await processTransactions(transactions, options.indexerUrl, options.apiKey);
     }
 
     // Final summary
@@ -965,7 +885,7 @@ async function main() {
     console.log('='.repeat(60));
     console.log(`   Collection: ${metadata.name} (${slug})`);
     console.log(`   Network: ${options.network}`);
-    console.log(`   Items processed: ${itemsToProcess.length}/${validation.stats.totalItems}`);
+    console.log(`   Validated items: ${itemsToProcess.length}/${validation.stats.totalItems}`);
     console.log(`   Transactions: ${transactions.length}`);
     if (validation.stats.normalizedShas > 0) {
       console.log(`   SHAs normalized: ${validation.stats.normalizedShas}`);
@@ -975,11 +895,11 @@ async function main() {
     }
     console.log('='.repeat(60));
 
-    console.log('\n✅ Backfill complete!\n');
+    console.log(options.dryRun ? '\nDry run complete.' : '\n✅ Backfill complete!');
   } catch (error) {
     console.error('\n❌ Backfill failed:', error);
     process.exit(1);
   }
 }
 
-main();
+if (require.main === module) void main();

@@ -584,10 +584,7 @@ export class ExternalVenuesService {
           value: value.toString(),
         };
 
-        // Save the event first. Without the listing, a retry would ignore the sale.
-        await this.storageSvc.addEvents([event]);
-        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
-        events.push(event);
+        if (await this.storageSvc.applyMarketListingEvent(event)) events.push(event);
       }
 
       if (decoded.eventName === 'PhunkNoLongerForSale') {
@@ -602,12 +599,10 @@ export class ExternalVenuesService {
             value: '0',
           };
 
-          // Save the event first. Without the listing, a retry would ignore the delisting.
-          await this.storageSvc.addEvents([event]);
-          events.push(event);
+          if (await this.storageSvc.applyMarketListingEvent(event, true)) events.push(event);
+        } else {
+          await this.storageSvc.removeListing(hashId, 'etherphunks-market');
         }
-
-        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
       }
 
       // Since the V2_2 upgrade: listings are per seller, so a delisting only ends that seller's
@@ -625,12 +620,10 @@ export class ExternalVenuesService {
             value: '0',
           };
 
-          // Save the event first. Without the listing, a retry would ignore the delisting.
-          await this.storageSvc.addEvents([event]);
-          events.push(event);
+          if (await this.storageSvc.applyMarketListingEvent(event)) events.push(event);
+        } else {
+          await this.storageSvc.removeListing(hashId, 'etherphunks-market');
         }
-
-        await this.storageSvc.removeListing(hashId, 'etherphunks-market');
       }
 
       if (decoded.eventName === 'PhunkOfferedByOwner') {
@@ -645,14 +638,14 @@ export class ExternalVenuesService {
           continue;
         }
 
-        await this.storageSvc.createListing(transaction, createdAt, hashId, toAddress, minValue, 'etherphunks-market', false, seller);
-        events.push({
+        const event: Event = {
           ...base,
           type: 'HashOffered',
           from: seller,
           to: toAddress.toLowerCase(),
           value: minValue.toString(),
-        });
+        };
+        if (await this.storageSvc.applyMarketListingEvent(event)) events.push(event);
       }
 
       if (decoded.eventName === 'PhunkOffered') {
@@ -667,14 +660,14 @@ export class ExternalVenuesService {
           continue;
         }
 
-        await this.storageSvc.createListing(transaction, createdAt, hashId, toAddress, minValue, 'etherphunks-market');
-        events.push({
+        const event: Event = {
           ...base,
           type: 'HashOffered',
           from: txFrom,
           to: toAddress.toLowerCase(),
           value: minValue.toString(),
-        });
+        };
+        if (await this.storageSvc.applyMarketListingEvent(event)) events.push(event);
       }
     }
 
@@ -715,18 +708,17 @@ export class ExternalVenuesService {
         hashId, from: seller, blockHash: transaction.blockHash, txHash: transaction.hash,
         txIndex: transaction.transactionIndex, blockNumber: Number(transaction.blockNumber), blockTimestamp: createdAt,
       };
+      let event: Event;
       if (decoded.eventName === 'EthscriptionListed') {
-        if (!historical) await this.storageSvc.createListing(transaction, createdAt, hashId, zeroAddress, decoded.args.price, 'memescribe-market', false, seller);
-        events.push({ ...base, type: 'HashOffered', to: zeroAddress, value: decoded.args.price.toString() });
+        event = { ...base, type: 'HashOffered', to: zeroAddress, value: decoded.args.price.toString() };
       } else if (decoded.eventName === 'EthscriptionPurchased') {
         const buyer = decoded.args.buyer.toLowerCase();
         if (!await this.storageSvc.hasNativeTransfer(hashId, transaction.hash, MEMESCRIBE_MARKET_ADDRESS_L1, buyer)) continue;
-        events.push({ ...base, type: 'HashBought', to: buyer, value: decoded.args.price.toString() });
-        if (!historical) await this.storageSvc.removeListing(hashId, 'memescribe-market');
+        event = { ...base, type: 'HashBought', to: buyer, value: decoded.args.price.toString() };
       } else {
-        events.push({ ...base, type: 'HashNoLongerForSale', to: zeroAddress, value: '0' });
-        if (!historical) await this.storageSvc.removeListing(hashId, 'memescribe-market');
+        event = { ...base, type: 'HashNoLongerForSale', to: zeroAddress, value: '0' };
       }
+      if (historical || await this.storageSvc.applyMarketListingEvent(event)) events.push(event);
     }
     return events;
   }

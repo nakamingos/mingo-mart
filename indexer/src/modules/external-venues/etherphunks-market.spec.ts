@@ -30,7 +30,7 @@ function setup(listing: { listedBy: string } | null, prevOwner = SELLER) {
     getListing: jest.fn(async () => listing),
     addEvents: jest.fn(async () => {}),
     removeListing: jest.fn(async () => {}),
-    createListing: jest.fn(async () => {}),
+    applyMarketListingEvent: jest.fn(async () => true),
   };
   const svc = new ExternalVenuesService({ chain: { chainIdL1: 1 } } as any, storageSvc as any);
   const run = (logs: any[]) => (svc as any).processEtherPhunksMarketEvents(transaction, { logs }, new Date(0));
@@ -38,11 +38,23 @@ function setup(listing: { listedBy: string } | null, prevOwner = SELLER) {
 }
 
 describe("EtherPhunks market (V2_2 per-seller listings)", () => {
+  it('propagates a failed sale write and retries the same event identity', async () => {
+    const { run, storageSvc } = setup({ listedBy: SELLER });
+    const logs = [log('PhunkBought', { phunkId: HASH, fromAddress: SELLER, toAddress: BUYER }, [['uint256', 49n]])];
+    const write = storageSvc.applyMarketListingEvent;
+    write.mockRejectedValueOnce(new Error('event write failed'));
+    await expect(run(logs)).rejects.toThrow('event write failed');
+    const events = await run(logs);
+    expect(events).toHaveLength(1);
+    expect(write.mock.calls).toEqual([[events[0]], [events[0]]]);
+    expect(events[0]).toMatchObject({ type: 'HashBought', value: '49' });
+  });
+
   it('stores a listing by the escrowing owner', async () => {
     const { storageSvc, run } = setup(null);
     const events = await run([log('PhunkOfferedByOwner', { seller: SELLER, phunkId: HASH, toAddress: zeroAddress }, [['uint256', BigInt(49)]])]);
 
-    expect(storageSvc.createListing).toHaveBeenCalledWith(transaction, expect.any(Date), HASH, zeroAddress, BigInt(49), 'etherphunks-market', false, SELLER);
+    expect(storageSvc.applyMarketListingEvent).toHaveBeenCalledWith(expect.objectContaining({ hashId: HASH, venue: 'etherphunks-market', from: SELLER, to: zeroAddress, value: '49' }));
     expect(events).toEqual([expect.objectContaining({ type: 'HashOffered', from: SELLER, value: '49' })]);
   });
 
@@ -50,7 +62,7 @@ describe("EtherPhunks market (V2_2 per-seller listings)", () => {
     const { storageSvc, run } = setup({ listedBy: SELLER });
     const events = await run([log('PhunkOfferedByOwner', { seller: FAKE, phunkId: HASH, toAddress: zeroAddress }, [['uint256', BigInt(1)]])]);
 
-    expect(storageSvc.createListing).not.toHaveBeenCalled();
+    expect(storageSvc.applyMarketListingEvent).not.toHaveBeenCalled();
     expect(storageSvc.removeListing).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
@@ -58,7 +70,7 @@ describe("EtherPhunks market (V2_2 per-seller listings)", () => {
   it("ends only the delisting seller's listing", async () => {
     const real = setup({ listedBy: SELLER });
     const events = await real.run([log('PhunkNoLongerForSaleByOwner', { seller: SELLER, phunkId: HASH })]);
-    expect(real.storageSvc.removeListing).toHaveBeenCalledWith(HASH, 'etherphunks-market');
+    expect(real.storageSvc.applyMarketListingEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'HashNoLongerForSale' }));
     expect(events).toEqual([expect.objectContaining({ type: 'HashNoLongerForSale', from: SELLER })]);
 
     const fake = setup({ listedBy: SELLER });
@@ -70,7 +82,7 @@ describe("EtherPhunks market (V2_2 per-seller listings)", () => {
     const real = setup({ listedBy: SELLER });
     const events = await real.run([log('PhunkBought', { phunkId: HASH, fromAddress: SELLER, toAddress: BUYER }, [['uint256', BigInt(49)]])]);
     expect(events).toEqual([expect.objectContaining({ type: 'HashBought', from: SELLER, to: BUYER, value: '49' })]);
-    expect(real.storageSvc.removeListing).toHaveBeenCalled();
+    expect(real.storageSvc.applyMarketListingEvent).toHaveBeenCalled();
 
     const fake = setup({ listedBy: SELLER });
     expect(await fake.run([log('PhunkBought', { phunkId: HASH, fromAddress: FAKE, toAddress: BUYER }, [['uint256', BigInt(1)]])])).toEqual([]);

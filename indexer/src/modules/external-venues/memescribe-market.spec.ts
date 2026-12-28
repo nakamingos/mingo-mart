@@ -20,7 +20,7 @@ function setup({ historical = false, seller = SELLER, transfer = true, known = t
     hasLaterEvent: jest.fn(async () => historical),
     getNativeOwnershipAt: jest.fn(async () => ({ to: MARKET, from: seller })),
     hasNativeTransfer: jest.fn(async () => transfer),
-    createListing: jest.fn(async () => {}), removeListing: jest.fn(async () => {}),
+    applyMarketListingEvent: jest.fn(async () => true), removeListing: jest.fn(async () => {}),
   };
   const service = new ExternalVenuesService({ chain: { chainIdL1: 1 } } as any, storage as any);
   const run = (logs: any[], status = 'success') => (service as any).processMemeScribeMarketEvents(transaction, { logs, status }, new Date(0));
@@ -28,36 +28,48 @@ function setup({ historical = false, seller = SELLER, transfer = true, known = t
 }
 
 describe('MemeScribe verified market events', () => {
+  it('propagates a failed sale write and retries the same event identity', async () => {
+    const { run, storage } = setup();
+    const logs = [log('EthscriptionPurchased')];
+    const write = storage.applyMarketListingEvent;
+    write.mockRejectedValueOnce(new Error('event write failed'));
+    await expect(run(logs)).rejects.toThrow('event write failed');
+    const events = await run(logs);
+    expect(events).toHaveLength(1);
+    expect(write.mock.calls).toEqual([[events[0]], [events[0]]]);
+    expect(events[0]).toMatchObject({ type: 'HashBought', value: '49' });
+  });
+
   it('stores real offers with the depositor as seller, including smart-wallet callers', async () => {
     const { run, storage } = setup();
     expect(await run([log('EthscriptionListed')])).toEqual([expect.objectContaining({ type: 'HashOffered', venue: 'memescribe-market', from: SELLER, to: zeroAddress, value: '49' })]);
-    expect(storage.createListing).toHaveBeenCalledWith(transaction, new Date(0), HASH, zeroAddress, 49n, 'memescribe-market', false, SELLER);
+    expect(storage.applyMarketListingEvent).toHaveBeenCalledWith(expect.objectContaining({ hashId: HASH, venue: 'memescribe-market', from: SELLER, to: zeroAddress, value: '49' }));
     expect(storage.getNativeOwnershipAt).toHaveBeenCalledWith(HASH, transaction, true);
   });
   it('ignores fake depositor offers, clearing the overwritten on-chain offer', async () => {
     const { run, storage } = setup({ seller: OTHER });
     expect(await run([log('EthscriptionListed')])).toEqual([]);
-    expect(storage.createListing).not.toHaveBeenCalled();
+    expect(storage.applyMarketListingEvent).not.toHaveBeenCalled();
     expect(storage.removeListing).toHaveBeenCalledWith(HASH, 'memescribe-market');
   });
   it.each(['EthscriptionListed', 'EthscriptionPurchased', 'EthscriptionDelisted'])('backfills %s without altering current listings', async (name) => {
     const { run, storage } = setup({ historical: true });
     expect(await run([log(name)])).toHaveLength(1);
-    expect(storage.createListing).not.toHaveBeenCalled();
+    expect(storage.applyMarketListingEvent).not.toHaveBeenCalled();
     expect(storage.removeListing).not.toHaveBeenCalled();
   });
   it('records the emitted sale price only with an accepted protocol transfer', async () => {
     const { run, storage } = setup();
     expect(await run([log('EthscriptionPurchased')])).toEqual([expect.objectContaining({ type: 'HashBought', from: SELLER, to: BUYER, value: '49' })]);
     expect(storage.hasNativeTransfer).toHaveBeenCalledWith(HASH, transaction.hash, MARKET, BUYER);
-    expect(storage.removeListing).toHaveBeenCalledWith(HASH, 'memescribe-market');
+    expect(storage.applyMarketListingEvent).toHaveBeenCalled();
     expect(await setup({ transfer: false }).run([log('EthscriptionPurchased')])).toEqual([]);
     expect(await setup({ seller: OTHER }).run([log('EthscriptionPurchased')])).toEqual([]);
   });
   it('records delistings even after their listing row is removed', async () => {
     const { run, storage } = setup();
     expect(await run([log('EthscriptionDelisted')])).toEqual([expect.objectContaining({ type: 'HashNoLongerForSale', from: SELLER, value: '0' })]);
-    expect(storage.removeListing).toHaveBeenCalledWith(HASH, 'memescribe-market');
+    expect(storage.applyMarketListingEvent).toHaveBeenCalled();
   });
   it('clears withdrawn offers without duplicating native transfers', async () => {
     const { run, storage } = setup();

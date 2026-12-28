@@ -124,8 +124,6 @@ export class MarketplaceService {
     if (eventName === 'HashBought') {
       const { hashId, fromAddress, toAddress, value } = args;
 
-      if (!await this.isListedBySeller(hashId, fromAddress, market.venue)) return;
-
       const event: Event = {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
@@ -141,8 +139,8 @@ export class MarketplaceService {
         value: value.toString(),
       };
 
-      await this.saveEventAndRemoveListing(event);
-      return event;
+      if (await this.storageSvc.applyMarketListingEvent(event)) return event;
+      return;
     }
 
     if (eventName === 'HashNoLongerForSale') {
@@ -150,8 +148,6 @@ export class MarketplaceService {
 
       // Also emitted by withdrawHash, after the item has already left escrow, so the seller can't
       // be checked against prevOwner here. The listing it removes was validated when created.
-      if (!await this.isListedBySeller(hashId, seller, market.venue)) return;
-
       const event: Event = {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
@@ -167,8 +163,8 @@ export class MarketplaceService {
         value: BigInt(0).toString(),
       };
 
-      await this.saveEventAndRemoveListing(event);
-      return event;
+      if (await this.storageSvc.applyMarketListingEvent(event)) return event;
+      return;
     }
 
     if (eventName === 'HashOffered') {
@@ -194,8 +190,7 @@ export class MarketplaceService {
         return;
       }
 
-      await this.storageSvc.createListing(txn, createdAt, hashId, toAddress, minValue, market.venue, false, seller);
-      return {
+      const event: Event = {
         txId: getLogEventId(txn, log.logIndex, hashId),
         type: eventName,
         venue: market.venue,
@@ -209,32 +204,7 @@ export class MarketplaceService {
         blockTimestamp: createdAt,
         value: minValue.toString(),
       };
+      if (await this.storageSvc.applyMarketListingEvent(event)) return event;
     }
-  }
-
-  /**
-   * Checks that the item has a listing and that `seller` created it.
-   */
-  private async isListedBySeller(hashId: string, seller: string, venue: EventVenue): Promise<boolean> {
-    const listing = await this.storageSvc.getListing(hashId, venue);
-    if (!listing) return false;
-
-    if (!seller || listing.listedBy?.toLowerCase() !== seller.toLowerCase()) {
-      Logger.warn(
-        `Ignoring market event from ${seller}: the listing belongs to ${listing.listedBy}`,
-        hashId
-      );
-      return false;
-    }
-
-    return true;
-  }
-
-  /**
-   * Saves the event first. Without the listing, a retry would ignore the sale or delisting.
-   */
-  private async saveEventAndRemoveListing(event: Event): Promise<void> {
-    await this.storageSvc.addEvents([event]);
-    await this.storageSvc.removeListing(event.hashId, event.venue);
   }
 }

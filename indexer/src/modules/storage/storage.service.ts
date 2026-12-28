@@ -167,11 +167,21 @@ export class StorageService {
       }, { onConflict: 'hashId,venue' });
 
     const { error } = response;
-    if (error) return Logger.error(error.details, error.message);
+    if (error) throw error;
     Logger.log(
       'Listing created',
       hashId
     );
+  }
+
+  async applyMarketListingEvent(event: db.Event, legacyDelist = false): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('apply_market_listing_event', {
+      p_event: event,
+      p_legacy_delist: legacyDelist,
+      p_sepolia: this.suffix === '_sepolia',
+    });
+    if (error) throw error;
+    return data === true;
   }
 
   /**

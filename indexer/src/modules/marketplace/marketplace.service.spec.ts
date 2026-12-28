@@ -51,25 +51,21 @@ class FakeStorage {
     return this.hasLater;
   }
 
-  /** Saved events, and whether the item was still listed when each was saved. */
-  saved: { type: string; wasListed: boolean }[] = [];
+  saved: { type: string; value: string }[] = [];
 
-  async addEvents(events: { type: string; hashId: string }[]) {
-    for (const { type, hashId } of events) this.saved.push({ type, wasListed: this.listings.has(hashId) });
+  async applyMarketListingEvent(event: { type: string; value: string; venue: string; hashId: string; from: string; to: string }) {
+    const listings = this.map(event.venue);
+    const key = this.key(event.hashId, event.venue);
+    if (event.type === 'HashOffered') {
+      listings.set(key, { hashId: event.hashId, listedBy: event.from, minValue: event.value, toAddress: event.to });
+    } else {
+      if (listings.get(key)?.listedBy !== event.from) return false;
+      listings.delete(key);
+    }
+    this.saved.push({ type: event.type, value: event.value });
+    return true;
   }
 
-  async removeListing(hashId: string, venue: string) {
-    return this.map(venue).delete(this.key(hashId, venue));
-  }
-
-  async createListing(
-    txn: any, _createdAt: Date, hashId: string, toAddress: string, minValue: bigint,
-    venue: string, _l2 = false, listedBy: string = txn.from,
-  ) {
-    this.map(venue).set(this.key(hashId, venue), {
-      hashId, listedBy: listedBy.toLowerCase(), minValue: minValue.toString(), toAddress: toAddress.toLowerCase(),
-    });
-  }
 }
 
 function setup(market: { address: string; venue: EventVenue } = { address: MARKET, venue: 'mingomart-market' }) {
@@ -179,6 +175,27 @@ describe('MarketplaceService listing removal', () => {
       expect(storage.listings.has(HASH)).toBe(false);
     });
 
+    it('retries failed offer and sale writes and counts the sale price once', async () => {
+      const { storage, emit } = setup();
+      storage.items.set(HASH, { hashId: HASH, owner: MARKET, prevOwner: SELLER });
+      const offer = { seller: SELLER, minValue: 20n, toAddress: BUYER };
+      const sale = { fromAddress: SELLER, toAddress: BUYER, value: 20n };
+      const write = jest.spyOn(storage, 'applyMarketListingEvent');
+      write.mockRejectedValueOnce(new Error('listing write failed'));
+      await expect(emit('HashOffered', offer)).rejects.toThrow('listing write failed');
+      expect(storage.saved).toHaveLength(0);
+      await emit('HashOffered', offer);
+      storage.items.set(HASH, { hashId: HASH, owner: BUYER, prevOwner: MARKET });
+      write.mockRejectedValueOnce(new Error('sale write failed'));
+      await expect(emit('HashBought', sale)).rejects.toThrow('sale write failed');
+      expect(storage.listings.get(HASH)?.listedBy).toBe(SELLER);
+      await emit('HashBought', sale);
+      await emit('HashBought', sale);
+      expect(storage.saved.filter(e => e.type === 'HashBought')).toEqual([{ type: 'HashBought', value: '20' }]);
+      expect(storage.listings.has(HASH)).toBe(false);
+      expect(storage.items.get(HASH)?.owner).toBe(BUYER);
+    });
+
     it('sells, and the sale is recorded with its price', async () => {
       const { storage, emit } = await withGenuineListing();
       // The ESIP-2 transfer to the buyer is processed before the market event.
@@ -193,12 +210,12 @@ describe('MarketplaceService listing removal', () => {
     it.each([
       ['HashBought', { fromAddress: SELLER, toAddress: BUYER, value: BigInt(1e18) }],
       ['HashNoLongerForSale', { seller: SELLER }],
-    ])('saves %s before removing the listing, so a retry can\'t lose it', async (type, args) => {
+    ])('commits %s with the listing removal', async (type, args) => {
       const { storage, emit } = await withGenuineListing();
 
       await emit(type, args);
 
-      expect(storage.saved).toEqual([{ type, wasListed: true }]);
+      expect(storage.saved.map(event => event.type)).toEqual(['HashOffered', type]);
       expect(storage.listings.has(HASH)).toBe(false);
     });
 

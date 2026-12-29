@@ -226,32 +226,21 @@ export class StorageService {
     return (data ?? []) as db.Listing[];
   }
 
-  /**
-   * Saves a listing that doesn't come from a transaction: an OpenSea listing is an off-chain
-   * order, so its txHash is the order hash.
-   */
-  async saveOffchainListing(listing: {
-    hashId: string;
-    venue: db.EventVenue;
-    createdAt: Date;
-    listedBy: string;
-    minValue: string;
-    orderHash: string;
-  }): Promise<void> {
-    const { error } = await this.supabase
-      .from('listings' + this.suffix)
-      .upsert({
-        hashId: listing.hashId.toLowerCase(),
-        venue: listing.venue,
-        createdAt: listing.createdAt,
-        txHash: listing.orderHash.toLowerCase(),
-        listed: true,
-        minValue: listing.minValue,
-        listedBy: listing.listedBy.toLowerCase(),
-        toAddress: zeroAddress,
-        l2: false,
-      }, { onConflict: 'hashId,venue' });
+  /** Saves one OpenSea order change and its activity together. A stale order is ignored. */
+  async applyOpenSeaListingChange(
+    hashId: string,
+    expectedOrderHash: string | null,
+    listing: { createdAt: Date; txHash: string; minValue: string; listedBy: string } | null,
+    event: db.Event | null,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('apply_opensea_listing_change', {
+      p_hash_id: hashId,
+      p_expected_order: expectedOrderHash,
+      p_listing: listing,
+      p_event: event,
+    });
     if (error) throw error;
+    return data === true;
   }
 
   /**

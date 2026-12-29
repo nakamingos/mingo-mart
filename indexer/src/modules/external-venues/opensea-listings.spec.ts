@@ -282,3 +282,83 @@ describe('OpenSeaListingsService.getOrder', () => {
     expect(await setup(saved, 200, {}).service.getOrder('0xitem', OTHER)).toBe('unavailable');
   });
 });
+
+describe('OpenSeaListingsService.sync', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  function setup(initial: db.Listing | null, active: OpenSeaListing[]) {
+    jest.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
+    let saved = initial;
+    const events = new Map<string, db.Event>();
+    const apply = jest.fn(async (_hashId, expectedOrder, next, event: db.Event | null) => {
+      if ((saved?.txHash ?? null) !== expectedOrder) return false;
+      saved = next ? stored(next) : null;
+      if (event) events.set(event.txId, event);
+      return true;
+    });
+    const readContract = jest.fn(async () => SELLER);
+    const service = new OpenSeaListingsService(
+      {} as any, {
+        getActiveWraps: async () => [wrap()],
+        getListingsByVenue: async () => saved ? [saved] : [],
+        getLatestEvent: async () => null,
+        applyOpenSeaListingChange: apply,
+      } as any, { publicClientL1: { readContract } } as any,
+    );
+    jest.spyOn(service as any, 'fetchActiveListings').mockResolvedValue(active);
+    return { service, apply, events, saved: () => saved, readContract };
+  }
+
+  it('retries the same new offer when writing its history fails', async () => {
+    const { service, apply, events, saved } = setup(null, [listing()]);
+    apply.mockRejectedValueOnce(new Error('write failed'));
+    await service.sync();
+    expect(saved()).toBeNull();
+    expect(events.size).toBe(0);
+
+    await service.sync();
+    await service.sync();
+    expect(apply.mock.calls[0]).toEqual(apply.mock.calls[1]);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(saved()?.txHash).toBe('0xorder1');
+    expect([...events.values()]).toMatchObject([{ type: 'HashOffered' }]);
+  });
+
+  it('keeps the expired listing until the withdrawal can be recorded', async () => {
+    // Keep another order in the feed so this tests a removal from a complete, nonempty page.
+    const { service, apply, events, saved } = setup(stored(), [listing({ tokenId: '222', orderHash: '0xother' })]);
+    apply.mockRejectedValueOnce(new Error('write failed'));
+    await service.sync();
+    expect(saved()?.txHash).toBe('0xorder1');
+    expect(events.size).toBe(0);
+
+    await service.sync();
+    await service.sync();
+    expect(apply.mock.calls[0]).toEqual(apply.mock.calls[1]);
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(saved()).toBeNull();
+    expect([...events.values()]).toMatchObject([{ type: 'HashNoLongerForSale' }]);
+  });
+
+  it('keeps the listing if the holder check fails, then retries the withdrawal', async () => {
+    const { service, apply, readContract, saved } = setup(stored(), [listing({ tokenId: '222', orderHash: '0xother' })]);
+    readContract.mockRejectedValueOnce(new Error('RPC unavailable'));
+    await service.sync();
+    expect(apply).not.toHaveBeenCalled();
+    expect(saved()?.txHash).toBe('0xorder1');
+
+    await service.sync();
+    expect(apply).toHaveBeenCalledWith('0xitem1', '0xorder1', null, expect.objectContaining({ type: 'HashNoLongerForSale' }));
+  });
+
+  it('updates a same-price relisting with its original listing time and no history event', async () => {
+    const initial = stored();
+    const { service, apply, events, saved } = setup(initial, [listing({ orderHash: '0xreplacement' })]);
+    await service.sync();
+    expect(apply).toHaveBeenCalledWith('0xitem1', '0xorder1', expect.objectContaining({
+      txHash: '0xreplacement', createdAt: initial.createdAt,
+    }), null);
+    expect(saved()?.txHash).toBe('0xreplacement');
+    expect(events.size).toBe(0);
+  });
+});

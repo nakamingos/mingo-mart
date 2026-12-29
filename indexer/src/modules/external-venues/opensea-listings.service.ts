@@ -9,6 +9,7 @@ import * as db from '@/modules/storage/models/db';
 import { EMBLEM_VAULT_WRAPPER_ADDRESS_L1 } from './external-venues.constants';
 import {
   bestListingsByItem,
+  BestListing,
   diffListings,
   HistoricListing,
   historicOfferedEvents,
@@ -94,42 +95,47 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const diff = diffListings(best, stored);
-      const events: db.Event[] = [];
-
-      // A listing gets an "Offered" when it's news after the item's last one (isNewOffer): not for
-      // the same seller and price again, or a quick price change
-      for (const { best: item } of [...diff.added.map((best) => ({ best })), ...diff.changed]) {
-        await this.saveListing(item.hashId, item.listing, item.listing.createdAt);
-        const last = await this.storageSvc.getLatestEvent(item.hashId, 'HashOffered', VENUE);
-        if (isNewOffer(last, item.listing.maker, item.listing.price, new Date(now))) events.push(offeredEvent(item));
+      // Keep expiry times for orders still in the feed or saved for any item in a vault.
+      const orderHashes = new Set([...listings.map(order => order.orderHash), ...stored.map(order => order.txHash)]);
+      for (const hash of this.endTimes.keys()) {
+        if (!orderHashes.has(hash)) this.endTimes.delete(hash);
       }
 
-      // Same seller and price, new order: keep the original listing time
+      const diff = diffListings(best, stored);
+      let changes = 0;
+
+      // Only publish new offers, using the existing seller, price and timing rules.
+      for (const { best: item, stored: previous } of [
+        ...diff.added.map(best => ({ best, stored: null })),
+        ...diff.changed,
+      ]) {
+        const last = await this.storageSvc.getLatestEvent(item.hashId, 'HashOffered', VENUE);
+        const event = isNewOffer(last, item.listing.maker, item.listing.price, new Date(now))
+          ? offeredEvent(item) : null;
+        if (await this.saveListing(item, previous?.txHash ?? null, item.listing.createdAt, event)) changes++;
+      }
+
+      // Same seller and price, new order: keep the original listing time.
       for (const { best: item, stored: saved } of diff.relisted) {
-        await this.saveListing(item.hashId, item.listing, new Date(saved.createdAt));
+        if (await this.saveListing(item, saved.txHash, new Date(saved.createdAt), null)) changes++;
       }
 
       if (diff.removed.length) {
-        const removedWraps = await this.storageSvc.getActiveWraps(wrapper, { hashIds: diff.removed.map((l) => l.hashId) });
-        const wrapByItem = new Map(removedWraps.map((wrap) => [wrap.hashId, wrap]));
+        const removedWraps = await this.storageSvc.getActiveWraps(wrapper, { hashIds: diff.removed.map(l => l.hashId) });
+        const wrapByItem = new Map(removedWraps.map(wrap => [wrap.hashId, wrap]));
+
         for (const saved of diff.removed) {
-          await this.storageSvc.removeListing(saved.hashId, VENUE);
-          if (await this.endedWithoutSale(saved, wrapByItem.get(saved.hashId))) {
-            const endTime = this.endTimes.get(saved.txHash);
-            const at = endTime && endTime * 1000 <= now ? new Date(endTime * 1000) : new Date(now);
-            events.push(withdrawnEvent(saved, at));
-          }
-          this.endTimes.delete(saved.txHash);
+          const ended = await this.endedWithoutSale(saved, wrapByItem.get(saved.hashId));
+          if (ended === null) continue; // Retry the holder check on the next pass.
+          const endTime = this.endTimes.get(saved.txHash);
+          const at = endTime && endTime * 1000 <= now ? new Date(endTime * 1000) : new Date(now);
+          const event = ended ? withdrawnEvent(saved, at) : null;
+          if (await this.storageSvc.applyOpenSeaListingChange(saved.hashId, saved.txHash, null, event)) changes++;
         }
       }
-
-      await this.storageSvc.addOffchainEvents(events);
-
-      const changes = diff.added.length + diff.changed.length + diff.removed.length;
       if (changes) {
         Logger.log(
-          `OpenSea listings: ${best.size} live (${diff.added.length} new, ${diff.changed.length} changed, ${diff.removed.length} ended)`,
+          `OpenSea listings: ${best.size} live, ${changes} changes saved`,
           'OpenSeaListingsService',
         );
       }
@@ -206,15 +212,14 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private saveListing(hashId: string, listing: OpenSeaListing, createdAt: Date) {
-    return this.storageSvc.saveOffchainListing({
-      hashId,
-      venue: VENUE,
+  private saveListing(item: BestListing, expectedOrderHash: string | null, createdAt: Date, event: db.Event | null) {
+    const { listing } = item;
+    return this.storageSvc.applyOpenSeaListingChange(item.hashId, expectedOrderHash, {
       createdAt,
-      listedBy: listing.maker,
+      txHash: listing.orderHash,
       minValue: listing.price.toString(),
-      orderHash: listing.orderHash,
-    });
+      listedBy: listing.maker,
+    }, event);
   }
 
   /**
@@ -280,7 +285,7 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
   private async endedWithoutSale(
     saved: db.Listing,
     wrap: { wrapperTokenId: string; vaultAddress: string | null; owner: string | null } | undefined,
-  ): Promise<boolean> {
+  ): Promise<boolean | null> {
     if (!wrap?.vaultAddress || wrap.owner !== wrap.vaultAddress) return false;
     try {
       const holder = await this.evmSvc.publicClientL1.readContract({
@@ -293,7 +298,7 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
       return holder.toLowerCase() === saved.listedBy.toLowerCase();
     } catch (error: any) {
       Logger.warn(`Could not check the holder of wrapper token ${wrap.wrapperTokenId}: ${error?.message || error}`, 'OpenSeaListingsService');
-      return false;
+      return null;
     }
   }
 }

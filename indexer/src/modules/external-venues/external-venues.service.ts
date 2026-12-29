@@ -1,13 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 
 import { ContractEventName, DecodeEventLogReturnType, Log, Transaction, TransactionReceipt, decodeEventLog, erc721Abi, toHex, zeroAddress } from 'viem';
 import { ExtractAbiEvent } from 'abitype';
 
 import { AppConfigService } from '@/config/config.service';
 import { StorageService } from '@/modules/storage/storage.service';
-import { Event, WrappedEthscription } from '@/modules/storage/models/db';
+import { Event, WrappedEthscription, WrappedEthscriptionUpsert } from '@/modules/storage/models/db';
 import { getLogEventId } from '@/utils/event-id';
-import { getWrapperSales, WrapperOrder } from '@/modules/external-venues/wrapper-sales';
+import { getWrapperSales, WrapperOrder, WrapperTransfer } from '@/modules/external-venues/wrapper-sales';
+import type { EmblemVaultMovement } from './emblem-vault-movement';
 
 import {
   MEMESCRIBE_MARKET_ADDRESS_L1,
@@ -66,15 +67,6 @@ export type EmblemVaultMapping = {
   metadata: null;
 };
 
-type EmblemVaultTransfer = {
-  hashId: string;
-  wrapperContract: string;
-  wrapperTokenId: string;
-  from: string;
-  to: string;
-  logIndex: number;
-};
-
 type SeaportItem = {
   itemType: number;
   token: string;
@@ -91,8 +83,15 @@ type BlurOrder = {
   price: bigint;
 };
 
+const ERC721_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+class EmblemMetadataError extends Error {}
+
 @Injectable()
-export class ExternalVenuesService {
+export class ExternalVenuesService implements OnModuleInit, OnModuleDestroy {
+  private emblemRetryTimer: ReturnType<typeof setInterval> | null = null;
+  private retryingEmblemMovements = false;
+  private emblemMetadataRetryAt = 0;
+
 
   constructor(
     private readonly configSvc: AppConfigService,
@@ -106,7 +105,7 @@ export class ExternalVenuesService {
   ): Promise<Event[]> {
     if (this.configSvc.chain.chainIdL1 !== 1) return [];
 
-    const emblemVaultEvents = await this.processEmblemVaultWrapperEvents(transaction, receipt, createdAt);
+    await this.processEmblemVaultWrapperEvents(transaction, receipt, createdAt);
 
     const events = [
       ...await this.processEtherPhunksMarketEvents(transaction, receipt, createdAt),
@@ -114,303 +113,217 @@ export class ExternalVenuesService {
       ...await this.processEtchMarketEvents(transaction, receipt, createdAt),
       ...await this.processOrdexMarketEvents(transaction, receipt, createdAt),
       ...await this.processMemeScribeMarketEvents(transaction, receipt, createdAt),
-      ...emblemVaultEvents.events,
-      ...this.getWrapperSaleEvents(transaction, receipt, createdAt, emblemVaultEvents.transfers),
     ];
 
     return events.sort((a, b) => a.txId.localeCompare(b.txId));
   }
 
-  async resolveEmblemVaultToken(wrapperTokenId: string | bigint): Promise<EmblemVaultMapping | null> {
+  onModuleInit(): void {
+    if (this.configSvc.chain.chainIdL1 === 1 && this.configSvc.features.queue) {
+      this.emblemRetryTimer = setInterval(() => void this.retryEmblemVaultMovements(), 15_000);
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.emblemRetryTimer) clearInterval(this.emblemRetryTimer);
+  }
+
+  async resolveEmblemVaultToken(wrapperTokenId: string | bigint): Promise<EmblemVaultMapping> {
     const tokenId = wrapperTokenId.toString();
+    if (Date.now() < this.emblemMetadataRetryAt) throw new EmblemMetadataError('Emblem metadata is cooling down');
     const metadataUrl = `${EMBLEM_VAULT_METADATA_BASE_URL}/${tokenId}`;
-    const response = await fetch(metadataUrl);
-
-    if (!response.ok) {
-      Logger.warn(`Could not fetch Emblem Vault metadata ${response.status}`, tokenId);
-      return null;
+    let metadata: EmblemVaultMetadata;
+    try {
+      const response = await fetch(metadataUrl, { signal: AbortSignal.timeout(8_000) });
+      if (!response.ok) {
+        if (response.status === 429 || response.status === 503) {
+          const header = response.headers.get('retry-after') || '';
+          const deadline = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
+          this.emblemMetadataRetryAt = Math.max(Date.now() + 30_000, Number.isFinite(deadline) ? deadline : 0);
+        }
+        throw new Error(`HTTP ${response.status}`);
+      }
+      metadata = await response.json();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new EmblemMetadataError(`Could not read Emblem Vault ${tokenId}: ${reason}`);
     }
 
-    const metadata = await response.json() as EmblemVaultMetadata;
-    // A vault can hold several items: every ethscription in it, in the order Emblem lists them
-    const hashIds = [...new Set(
-      [...(metadata.values || []), ...(metadata.ownershipInfo?.balances || [])]
-        .filter((balance) => balance.coin === 'ethscription' && balance.id?.startsWith('0x'))
-        .map((balance) => balance.id!.toLowerCase()),
-    )];
-
-    if (!hashIds.length) {
-      Logger.warn('Emblem Vault metadata missing ethscription hashId', tokenId);
-      return null;
+    const balances = metadata?.ownershipInfo?.balances;
+    if (!Array.isArray(metadata?.values) && !Array.isArray(balances)) {
+      throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has no asset list`);
+    }
+    const assets = [...(Array.isArray(metadata.values) ? metadata.values : []), ...(Array.isArray(balances) ? balances : [])];
+    const hashIds = new Set<string>();
+    for (const asset of assets) {
+      if (asset?.coin !== 'ethscription') continue;
+      if (!/^0x[0-9a-f]{64}$/i.test(asset.id ?? '')) {
+        throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has an invalid ethscription ID`);
+      }
+      hashIds.add(asset.id.toLowerCase());
     }
 
-    const wrapperContract = (
-      metadata.targetContract?.['1'] ||
-      metadata.ownershipInfo?.contract ||
-      EMBLEM_VAULT_WRAPPER_ADDRESS_L1
-    ).toLowerCase();
-
+    const contract = metadata.targetContract?.['1'] || metadata.ownershipInfo?.contract || EMBLEM_VAULT_WRAPPER_ADDRESS_L1;
+    const vaultAddress = metadata.addresses?.[0]?.address;
+    if (typeof contract !== 'string' || contract.toLowerCase() !== EMBLEM_VAULT_WRAPPER_ADDRESS_L1
+        || (metadata.tokenId != null && String(metadata.tokenId) !== tokenId)
+        || !/^0x[0-9a-f]{40}$/i.test(vaultAddress ?? '')) {
+      throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has an invalid wrapper or custody address`);
+    }
     return {
-      hashIds,
+      hashIds: [...hashIds],
       wrapperVenue: 'emblem-vault',
-      wrapperContract,
-      wrapperTokenId: metadata.tokenId || tokenId,
-      vaultAddress: metadata.addresses?.[0]?.address?.toLowerCase() || null,
-      wrappedOwner: metadata.ownershipInfo?.owner?.toLowerCase() || null,
+      wrapperContract: EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
+      wrapperTokenId: tokenId,
+      vaultAddress: vaultAddress.toLowerCase(),
+      wrappedOwner: /^0x[0-9a-f]{40}$/i.test(metadata.ownershipInfo?.owner ?? '') ? metadata.ownershipInfo.owner.toLowerCase() : null,
       status: metadata.ownershipInfo?.status || metadata.status || null,
       metadataUrl,
-      // The full Emblem Vault response (~4 KB each) isn't stored: the fields above are all we
-      // use, and it can always be re-fetched from metadataUrl.
       metadata: null,
     };
   }
 
-  /**
-   * Records a wrapper token's items from Emblem's metadata (every item we index; a vault can hold
-   * several) as actively wrapped. Returns the token's wraps, first-recorded first.
-   */
-  async syncEmblemVaultToken(
-    wrapperTokenId: string | bigint,
-    args: {
-      wrappedAtBlock?: number | null;
-      wrappedTxHash?: string | null;
-      wrappedOwner?: string | null;
-    } = {},
-  ): Promise<WrappedEthscription[]> {
-    if (this.configSvc.chain.chainIdL1 !== 1) return [];
+  /** Index the complete metadata result before marking this vault resolved. */
+  private async readEmblemVaultMembers(tokenId: string, movement?: EmblemVaultMovement): Promise<WrappedEthscriptionUpsert[]> {
+    const stored = await this.storageSvc.getWrappedEthscriptionsByWrapper('emblem-vault', EMBLEM_VAULT_WRAPPER_ADDRESS_L1, tokenId);
+    if (movement && stored.length && await this.storageSvc.isEmblemVaultResolved(tokenId)) return stored;
 
-    const mapping = await this.resolveEmblemVaultToken(wrapperTokenId);
-    if (!mapping) return [];
+    const { hashIds, ...mapping } = await this.resolveEmblemVaultToken(tokenId);
+    const known = await this.storageSvc.checkEthscriptionsExistsByHashIds(hashIds);
+    const indexed = new Set((known ?? []).map(item => item.hashId));
+    const inCustody = await this.storageSvc.getItemsInEmblemVault(mapping.vaultAddress, movement);
+    const present = new Map(stored.map(row => [row.hashId, row]));
+    const members = new Set([...present.keys(), ...hashIds.filter(hashId => indexed.has(hashId)), ...inCustody]);
 
-    const existing = await this.storageSvc.getWrappedEthscriptionsByWrapper(
-      mapping.wrapperVenue,
-      mapping.wrapperContract,
-      mapping.wrapperTokenId,
-    );
-
-    for (const hashId of mapping.hashIds) {
-      if (!await this.storageSvc.checkEthscriptionExistsByHashId(hashId)) {
-        Logger.warn('Emblem Vault maps to unknown local ethscription', hashId);
-        continue;
-      }
-      const row = existing.find((wrap) => wrap.hashId === hashId) ?? existing[0];
-      await this.storageSvc.upsertWrappedEthscription({
-        hashId,
-        wrapperVenue: mapping.wrapperVenue,
-        wrapperContract: mapping.wrapperContract,
-        wrapperTokenId: mapping.wrapperTokenId,
+    // Keep the recorded primary member first, followed by new members in metadata order.
+    return [...members].map(hashId => {
+      const row = present.get(hashId);
+      return {
+        ...(row ?? {
+          ...mapping, hashId, active: true,
+          wrappedAtBlock: null, unwrappedAtBlock: null, wrappedTxHash: null, unwrappedTxHash: null,
+        }),
         vaultAddress: mapping.vaultAddress,
-        status: mapping.status,
-        metadataUrl: mapping.metadataUrl,
-        metadata: null,
-        active: true,
         lastMetadataSyncAt: new Date(),
-        wrappedOwner: args.wrappedOwner?.toLowerCase() || mapping.wrappedOwner,
-        wrappedAtBlock: args.wrappedAtBlock ?? row?.wrappedAtBlock ?? null,
-        wrappedTxHash: args.wrappedTxHash ?? row?.wrappedTxHash ?? null,
-        unwrappedAtBlock: null,
-        unwrappedTxHash: null,
-      });
-    }
-
-    return this.storageSvc.getWrappedEthscriptionsByWrapper(
-      mapping.wrapperVenue,
-      mapping.wrapperContract,
-      mapping.wrapperTokenId,
-    );
+      };
+    });
   }
 
-  /**
-   * Adds the items of a wrapper token that weren't recorded (only the first item of a vault used
-   * to be), copying the token's current wrap state from the item that was. Doesn't touch items
-   * already recorded. Returns the hashIds added. One-time repair; the indexer now records every
-   * item when it first sees a token.
-   */
-  async addMissingVaultItems(wrapperTokenId: string): Promise<string[]> {
-    const wraps = await this.storageSvc.getWrappedEthscriptionsByWrapper(
-      'emblem-vault',
-      EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
-      wrapperTokenId,
-    );
-    const primary = wraps[0];
-    if (!primary) return [];
-
-    const mapping = await this.resolveEmblemVaultToken(wrapperTokenId);
-    if (!mapping) return [];
-
-    const added: string[] = [];
-    for (const hashId of mapping.hashIds) {
-      if (wraps.some((wrap) => wrap.hashId === hashId)) continue;
-      if (!await this.storageSvc.checkEthscriptionExistsByHashId(hashId)) continue;
-      // Straight insert of the token's state: upsertWrappedEthscription would end the item's other wraps
-      await this.storageSvc.insertWrappedEthscription({
-        ...primary,
-        hashId,
-        lastMetadataSyncAt: new Date(),
-      });
-      added.push(hashId);
-    }
-    return added;
+  /** Manual discovery can add members but can't displace a newer wrap. */
+  async syncEmblemVaultToken(wrapperTokenId: string | bigint): Promise<WrappedEthscription[]> {
+    if (this.configSvc.chain.chainIdL1 !== 1) return [];
+    const tokenId = wrapperTokenId.toString();
+    const members = await this.readEmblemVaultMembers(tokenId);
+    await this.storageSvc.applyEmblemVaultMovement(tokenId, members, []);
+    return this.storageSvc.getWrappedEthscriptionsByWrapper('emblem-vault', EMBLEM_VAULT_WRAPPER_ADDRESS_L1, tokenId);
   }
 
-  private async processEmblemVaultWrapperEvents(
-    transaction: Transaction,
-    receipt: TransactionReceipt,
-    createdAt: Date,
-  ): Promise<{ events: Event[]; transfers: EmblemVaultTransfer[] }> {
-    const events: Event[] = [];
-    // Each token's transfers, first-recorded item first: wrapper sales go to that item
-    const transfers: EmblemVaultTransfer[] = [];
-    const logs = (receipt.logs as Log[]).filter((log) => log.address.toLowerCase() === EMBLEM_VAULT_WRAPPER_ADDRESS_L1);
-
-    for (const log of logs) {
-      let decoded: DecodeEventLogReturnType<typeof erc721Abi, 'Transfer'>;
-      try {
-        decoded = decodeEventLog({
-          abi: erc721Abi,
-          data: log.data,
-          topics: (log as any).topics,
-        }) as DecodeEventLogReturnType<typeof erc721Abi, 'Transfer'>;
-      } catch (error) {
-        Logger.warn('Could not decode Emblem Vault wrapper transfer log', transaction.hash);
-        continue;
-      }
-
-      if (decoded.eventName !== 'Transfer') continue;
-
-      const from = decoded.args.from.toLowerCase();
-      const to = decoded.args.to.toLowerCase();
-      const wrapperTokenId = decoded.args.tokenId.toString();
-      const isWrap = from === zeroAddress;
-      const isUnwrap = to === zeroAddress;
-      const wrapperContract = log.address.toLowerCase();
-
-      let wraps = await this.storageSvc.getWrappedEthscriptionsByWrapper(
-        'emblem-vault',
-        wrapperContract,
-        wrapperTokenId,
-      );
-
-      if (!wraps.length && !isUnwrap) {
-        wraps = await this.syncEmblemVaultToken(wrapperTokenId, {
-          wrappedOwner: to,
-          wrappedAtBlock: isWrap ? Number(transaction.blockNumber) : null,
-          wrappedTxHash: isWrap ? transaction.hash : null,
-        });
-      }
-
-      if (!wraps.length) {
-        Logger.warn('Could not map Emblem Vault wrapper token to local ethscription', `${transaction.hash}:${wrapperTokenId}`);
-        continue;
-      }
-
-      let unwrapSaved = false;
-      for (const wrapped of wraps) {
-        // Processing an old block again: the wrapper's current state is newer than this event
-        const isOutdated = await this.storageSvc.hasLaterEvent(wrapped.hashId, transaction, ['emblem-vault']);
-
-        if (isOutdated) {
-          // Its event is still returned below, in case it isn't saved yet
-        } else if (isWrap) {
-          await this.storageSvc.upsertWrappedEthscription({
-            ...wrapped,
-            wrappedOwner: to,
-            active: true,
-            status: wrapped.status || 'minted',
-            wrappedAtBlock: wrapped.wrappedAtBlock ?? Number(transaction.blockNumber),
-            wrappedTxHash: wrapped.wrappedTxHash ?? transaction.hash,
-            lastMetadataSyncAt: wrapped.lastMetadataSyncAt || null,
-            unwrappedAtBlock: null,
-            unwrappedTxHash: null,
-          });
-        } else if (isUnwrap) {
-          // Unwrapping ends the whole token's wrap, every item at once
-          if (!unwrapSaved) {
-            await this.storageSvc.markWrappedEthscriptionUnwrapped(
-              'emblem-vault',
-              wrapperContract,
-              wrapperTokenId,
-              {
-                unwrappedAtBlock: Number(transaction.blockNumber),
-                unwrappedTxHash: transaction.hash,
-              },
-            );
-            unwrapSaved = true;
-          }
-        } else {
-          await this.storageSvc.upsertWrappedEthscription({
-            ...wrapped,
-            wrappedOwner: to,
-            active: true,
-            status: wrapped.status || 'minted',
-            lastMetadataSyncAt: wrapped.lastMetadataSyncAt || null,
-            unwrappedAtBlock: null,
-            unwrappedTxHash: null,
-          });
+  private async retryEmblemVaultMovements(): Promise<void> {
+    if (this.retryingEmblemMovements || Date.now() < this.emblemMetadataRetryAt) return;
+    this.retryingEmblemMovements = true;
+    try {
+      for (const record of await this.storageSvc.getPendingEmblemVaultMovements()) {
+        if (Date.now() < this.emblemMetadataRetryAt) break;
+        try {
+          await this.indexEmblemVaultMovement(record.movement, record.attempts);
+        } catch (error) {
+          await this.deferEmblemVaultMovement(record.movement, record.attempts, error);
         }
-
-        transfers.push({
-          hashId: wrapped.hashId.toLowerCase(),
-          wrapperContract,
-          wrapperTokenId,
-          from,
-          to,
-          logIndex: Number(log.logIndex),
-        });
-
-        events.push({
-          txId: getLogEventId(transaction, log.logIndex, wrapped.hashId),
-          type: isWrap ? 'wrapped' : isUnwrap ? 'unwrapped' : 'transfer',
-          venue: 'emblem-vault',
-          hashId: wrapped.hashId.toLowerCase(),
-          from,
-          to,
-          blockHash: transaction.blockHash,
-          txIndex: transaction.transactionIndex,
-          txHash: transaction.hash,
-          blockNumber: Number(transaction.blockNumber),
-          blockTimestamp: createdAt,
-          value: null,
-        });
       }
+    } catch (error) {
+      Logger.warn(error instanceof Error ? error.message : 'Could not retry pending Emblem Vault transfers', ExternalVenuesService.name);
+    } finally {
+      this.retryingEmblemMovements = false;
     }
-
-    return { events, transfers };
   }
 
-  private getWrapperSaleEvents(
-    transaction: Transaction,
-    receipt: TransactionReceipt,
-    createdAt: Date,
-    wrapperTransfers: EmblemVaultTransfer[],
-  ): Event[] {
-    const tokenIds = [...new Set(wrapperTransfers.map((transfer) => transfer.wrapperTokenId))];
+  private async processEmblemVaultWrapperEvents(transaction: Transaction, receipt: TransactionReceipt, createdAt: Date): Promise<void> {
+    const transfers = new Map<string, WrapperTransfer[]>();
+    for (const log of receipt.logs as Log<bigint, number, false, ExtractAbiEvent<typeof erc721Abi, 'Transfer'>>[]) {
+      if (log.address.toLowerCase() !== EMBLEM_VAULT_WRAPPER_ADDRESS_L1 || log.topics[0] !== ERC721_TRANSFER_TOPIC) continue;
+      const decoded = decodeEventLog({
+        abi: erc721Abi, eventName: 'Transfer', data: log.data, topics: log.topics,
+      });
+      const { tokenId, from, to } = decoded.args;
+      const key = tokenId.toString();
+      const entries = transfers.get(key) ?? [];
+      entries.push({ from: from.toLowerCase(), to: to.toLowerCase(), logIndex: Number(log.logIndex) });
+      transfers.set(key, entries);
+    }
 
-    return tokenIds.flatMap((tokenId) => {
-      // A vault can hold several items: its sale is recorded once, on the first-recorded item
-      // (the others get the wrapper's transfer), so volume counts it once
-      const { hashId } = wrapperTransfers.find((transfer) => transfer.wrapperTokenId === tokenId)!;
-      const transfers = wrapperTransfers.filter((transfer) => transfer.wrapperTokenId === tokenId && transfer.hashId === hashId);
+    for (const [tokenId, entries] of transfers) {
       const orders = [
         ...this.getOpenSeaWrapperOrders(receipt, tokenId),
         ...this.getBlurWrapperOrders(receipt, tokenId),
-      ];
-
-      return getWrapperSales(transfers, orders, transaction.to).map((sale): Event => ({
-        txId: getLogEventId(transaction, sale.logIndex, hashId),
-        type: 'HashBought',
-        venue: sale.venue,
-        hashId,
-        from: sale.from,
-        to: sale.to,
-        blockHash: transaction.blockHash,
-        txIndex: transaction.transactionIndex,
-        txHash: transaction.hash,
+      ].map(order => ({ ...order, price: order.price.toString() }));
+      await this.indexEmblemVaultMovement({
+        tokenId,
+        txHash: transaction.hash.toLowerCase(),
+        blockHash: transaction.blockHash.toLowerCase(),
         blockNumber: Number(transaction.blockNumber),
-        blockTimestamp: createdAt,
-        value: sale.price.toString(),
-      }));
-    });
+        txIndex: transaction.transactionIndex,
+        calledContract: transaction.to,
+        timestamp: createdAt.toISOString(),
+        transfers: entries.sort((a, b) => a.logIndex - b.logIndex),
+        orders,
+      });
+    }
+  }
+
+  private async indexEmblemVaultMovement(movement: EmblemVaultMovement, attempts = 0): Promise<void> {
+    const { tokenId, blockNumber, blockHash, txIndex, txHash } = movement;
+    let members: WrappedEthscriptionUpsert[];
+    try {
+      members = await this.readEmblemVaultMembers(tokenId, movement);
+    } catch (error) {
+      if (!(error instanceof EmblemMetadataError)) throw error;
+      await this.deferEmblemVaultMovement(movement, attempts, error);
+      return;
+    }
+
+    const txn = { hash: txHash, transactionIndex: txIndex };
+    const base = { txHash, txIndex, blockHash, blockNumber, blockTimestamp: new Date(movement.timestamp) };
+    const last = movement.transfers.at(-1);
+    const mint = movement.transfers.find(transfer => transfer.from === zeroAddress);
+    const unwrapped = last.to === zeroAddress;
+    const wraps = members.map(member => ({
+      ...member,
+      active: !unwrapped,
+      status: unwrapped ? 'unwrapped' : member.status === 'unwrapped' ? 'minted' : member.status || 'minted',
+      wrappedOwner: unwrapped ? null : last.to,
+      wrappedAtBlock: member.wrappedAtBlock ?? (mint ? blockNumber : null),
+      wrappedTxHash: member.wrappedTxHash ?? (mint ? txHash : null),
+      unwrappedAtBlock: unwrapped ? blockNumber : null,
+      unwrappedTxHash: unwrapped ? txHash : null,
+    }));
+    const events: Event[] = movement.transfers.flatMap(transfer => members.map(({ hashId }) => ({
+      ...base,
+      txId: getLogEventId(txn, transfer.logIndex, hashId),
+      type: transfer.from === zeroAddress ? 'wrapped' : transfer.to === zeroAddress ? 'unwrapped' : 'transfer',
+      venue: 'emblem-vault',
+      hashId,
+      from: transfer.from,
+      to: transfer.to,
+      value: null,
+    })));
+    if (members.length) {
+      const { hashId } = members[0];
+      const orders = movement.orders.map(order => ({ ...order, price: BigInt(order.price) }));
+      for (const sale of getWrapperSales(movement.transfers, orders, movement.calledContract)) {
+        events.push({ ...base, txId: getLogEventId(txn, sale.logIndex, hashId),
+          type: 'HashBought', venue: sale.venue, hashId, from: sale.from, to: sale.to, value: sale.price.toString() });
+      }
+    }
+
+    await this.storageSvc.applyEmblemVaultMovement(tokenId, wraps, events, movement);
+  }
+
+  private async deferEmblemVaultMovement(movement: EmblemVaultMovement, attempts: number, error: unknown): Promise<void> {
+    const delay = Math.min(3_600_000, 15_000 * 2 ** Math.min(attempts, 8));
+    const retryAt = new Date(Math.max(Date.now() + delay, this.emblemMetadataRetryAt));
+    await this.storageSvc.deferEmblemVaultMovement(movement, attempts + 1, retryAt);
+    const reason = error instanceof Error ? error.message : 'database write failed';
+    Logger.warn(`Deferred Emblem Vault ${movement.tokenId} transfer ${movement.txHash}: ${reason}`, ExternalVenuesService.name);
   }
 
   private getOpenSeaWrapperOrders(receipt: TransactionReceipt, wrapperTokenId: string): WrapperOrder[] {

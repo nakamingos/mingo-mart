@@ -10,6 +10,7 @@ import { Ethscription } from '@/modules/storage/models/db';
 
 import { TIC } from '@/modules/comments/models/tic';
 import { AppConfigService } from '@/config/config.service';
+import type { EmblemVaultMovement, PendingEmblemVaultMovement } from '@/modules/external-venues/emblem-vault-movement';
 import { getEventKey, getInputEventId, isLegacyEventId } from '@/utils/event-id';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
 
@@ -1174,18 +1175,57 @@ export class StorageService {
     return (data ?? []) as db.WrappedEthscription[];
   }
 
-  /** Adds a wrap row as given (recorded now, so it sorts after the token's existing items) */
-  async insertWrappedEthscription(row: db.WrappedEthscriptionUpsert): Promise<void> {
-    const now = new Date();
-    const { error } = await this.supabase
-      .from('wrapped_ethscriptions' + this.suffix)
-      .insert({
-        ...row,
-        hashId: row.hashId.toLowerCase(),
-        wrapperContract: row.wrapperContract.toLowerCase(),
-        createdAt: now,
-        updatedAt: now,
-      });
+  async isEmblemVaultResolved(tokenId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.from('emblem_vault_resolved')
+      .select('token_id').eq('token_id', tokenId).maybeSingle();
+    if (error) throw error;
+    return !!data;
+  }
+
+  async getItemsInEmblemVault(address: string, movement?: EmblemVaultMovement): Promise<string[]> {
+    const query = movement
+      ? this.supabase.rpc('emblem_vault_items_at', {
+        p_address: address, p_block: movement.blockNumber, p_tx_index: movement.txIndex,
+        p_include_tx: movement.transfers.at(-1).to !== zeroAddress,
+      })
+      : this.supabase.from('ethscriptions').select('hashId').eq('owner', address);
+    const items: string[] = [];
+    const pageSize = 500;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error } = await query.order('hashId').range(start, start + pageSize - 1);
+      if (error) throw error;
+      items.push(...data.map(row => row.hashId));
+      if (data.length < pageSize) return items;
+    }
+  }
+
+  async deferEmblemVaultMovement(movement: EmblemVaultMovement, attempts: number, retryAt: Date): Promise<void> {
+    const { error } = await this.supabase.from('emblem_vault_pending').upsert({
+      token_id: movement.tokenId, tx_hash: movement.txHash, movement, attempts, retry_at: retryAt,
+    }, { onConflict: 'token_id,tx_hash', ignoreDuplicates: attempts === 1 });
+    if (error) throw error;
+  }
+
+  async getPendingEmblemVaultMovements(): Promise<PendingEmblemVaultMovement[]> {
+    const { data, error } = await this.supabase.from('emblem_vault_pending').select('movement,attempts')
+      .lte('retry_at', new Date().toISOString()).order('retry_at').limit(10);
+    if (error) throw error;
+    return data as PendingEmblemVaultMovement[];
+  }
+
+  async applyEmblemVaultMovement(
+    tokenId: string, wraps: db.WrappedEthscriptionUpsert[], events: db.Event[], movement?: EmblemVaultMovement,
+  ): Promise<void> {
+    const legacyKeys = events.length ? await this.getLegacyEventKeys(events) : new Set<string>();
+    const { error } = await this.supabase.rpc('apply_emblem_vault_movement', {
+      p_token_id: tokenId,
+      p_wrappers: wraps,
+      p_events: events.filter(event => !legacyKeys.has(getEventKey(event))),
+      p_tx_hash: movement?.txHash ?? null,
+      p_block: movement?.blockNumber ?? null,
+      p_tx_index: movement?.txIndex ?? null,
+      p_log_index: movement?.transfers.at(-1)?.logIndex ?? null,
+    });
     if (error) throw error;
   }
 
@@ -1204,75 +1244,6 @@ export class StorageService {
     const { data, error } = response;
     if (error) throw error;
     return data?.[0] || null;
-  }
-
-  async upsertWrappedEthscription(
-    args: db.WrappedEthscriptionUpsert
-  ): Promise<db.WrappedEthscription> {
-    const now = new Date();
-    const hashId = args.hashId.toLowerCase();
-    const wrapperContract = args.wrapperContract.toLowerCase();
-
-    if (args.active) {
-      const { error } = await this.supabase
-        .from('wrapped_ethscriptions' + this.suffix)
-        .update({
-          active: false,
-          updatedAt: now,
-        })
-        .eq('hashId', hashId)
-        .eq('wrapperVenue', args.wrapperVenue)
-        .neq('wrapperTokenId', args.wrapperTokenId);
-
-      if (error) throw error;
-    }
-
-    const response: db.WrappedEthscriptionResponse = await this.supabase
-      .from('wrapped_ethscriptions' + this.suffix)
-      .upsert({
-        ...args,
-        hashId,
-        wrapperContract,
-        vaultAddress: args.vaultAddress?.toLowerCase() || null,
-        wrappedOwner: args.wrappedOwner?.toLowerCase() || null,
-        wrappedTxHash: args.wrappedTxHash?.toLowerCase() || null,
-        unwrappedTxHash: args.unwrappedTxHash?.toLowerCase() || null,
-        updatedAt: now,
-      }, {
-        onConflict: 'wrapperVenue,wrapperContract,wrapperTokenId,hashId',
-      })
-      .select();
-
-    const { data, error } = response;
-    if (error) throw error;
-    return data[0];
-  }
-
-  async markWrappedEthscriptionUnwrapped(
-    wrapperVenue: db.EventVenue,
-    wrapperContract: string,
-    wrapperTokenId: string,
-    args: {
-      unwrappedAtBlock?: number | null;
-      unwrappedTxHash?: string | null;
-    } = {},
-  ): Promise<void> {
-    const response: db.WrappedEthscriptionResponse = await this.supabase
-      .from('wrapped_ethscriptions' + this.suffix)
-      .update({
-        active: false,
-        status: 'unwrapped',
-        wrappedOwner: null,
-        unwrappedAtBlock: args.unwrappedAtBlock || null,
-        unwrappedTxHash: args.unwrappedTxHash?.toLowerCase() || null,
-        updatedAt: new Date(),
-      })
-      .eq('wrapperVenue', wrapperVenue)
-      .eq('wrapperContract', wrapperContract.toLowerCase())
-      .eq('wrapperTokenId', wrapperTokenId);
-
-    const { error } = response;
-    if (error) throw error;
   }
 
   async addAttributesNew(data: db.AttributeItem[]) {

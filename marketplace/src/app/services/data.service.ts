@@ -33,8 +33,21 @@ import { upsertNotification } from '@/state/notification/notification.actions';
 import { environment } from '@environments/environment';
 
 const ETHSCRIPTIONS_API = 'https://api.ethscriptions.com';
+const CONSENSUS_BATCH_SIZE = 50;
 /** Floored's keyless copy of api.ethscriptions.com (the same open-source API), when that one's down */
 const FLOORED_ETHSCRIPTIONS_API = 'https://ethscriptions-api.flooredape.io';
+
+interface ConsensusApiItem {
+  transaction_hash: string;
+  current_owner: string;
+  previous_owner: string | null;
+  ethscription_number?: number | string | null;
+}
+
+interface ConsensusApiPage {
+  result?: ConsensusApiItem[];
+  pagination?: { has_more: boolean; page_key: string };
+}
 
 const supabaseUrl = environment.supabaseUrl;
 const supabaseKey = environment.supabaseKey;
@@ -1592,62 +1605,44 @@ export class DataService {
       return marketItems.map((marketItem: MarketItem) => ({ ...marketItem, consensus: true }));
     }
 
-    const apiBaseUrl = 'https://api.ethscriptions.com/v2';
+    const checkedItems: MarketItem[] = [];
+    // Keep each request below the API's 100-result page size and keep GET URLs short.
+    for (let offset = 0; offset < marketItems.length; offset += CONSENSUS_BATCH_SIZE) {
+      const batch = marketItems.slice(offset, offset + CONSENSUS_BATCH_SIZE);
+      const params = new HttpParams({ fromObject: {
+        max_results: CONSENSUS_BATCH_SIZE,
+        'transaction_hash[]': batch.map(item => item.hashId),
+      } });
+      const fetchPage = (pageKey?: string) => this.http.get<ConsensusApiPage>(
+        `${ETHSCRIPTIONS_API}/v2/ethscriptions`,
+        { params: pageKey ? params.set('page_key', pageKey) : params },
+      );
 
-    // One transaction_hash[] per item. Repeating plain transaction_hash returns only one of them,
-    // so every other item looked "not found" and failed the check (bulk actions said they weren't
-    // eligible).
-    let params = new HttpParams().set('max_results', '100');
-    marketItems.forEach((marketItem: MarketItem) => {
-      params = params.append('transaction_hash[]', marketItem.hashId);
-    });
+      try {
+        const apiResults = await firstValueFrom(fetchPage().pipe(
+          expand(page => page.pagination?.has_more ? fetchPage(page.pagination.page_key) : EMPTY),
+          reduce((items: ConsensusApiItem[], page) => items.concat(page.result ?? []), []),
+        ));
+        const resultsByHash = new Map(apiResults.map(item => [item.transaction_hash?.toLowerCase(), item]));
 
-    const fetchPage = (pageKey?: string): Observable<any> => {
-      let pageParams = params;
-      if (pageKey) {
-        pageParams = pageParams.set('page_key', pageKey);
+        const checkedBatch = batch.map(item => {
+          const apiItem = resultsByHash.get(item.hashId.toLowerCase());
+          if (!apiItem) {
+            return { ...item, consensus: false };
+          }
+
+          const consensus = item.owner?.toLowerCase() === apiItem.current_owner?.toLowerCase()
+            && (!item.prevOwner || item.prevOwner.toLowerCase() === apiItem.previous_owner?.toLowerCase());
+          const ethscriptionNumber = apiItem.ethscription_number?.toString() ?? null;
+          return { ...item, consensus, ethscriptionNumber };
+        });
+        checkedItems.push(...checkedBatch);
+      } catch (err) {
+        console.log('checkConsensus error', err);
+        checkedItems.push(...batch.map(item => ({ ...item, consensus: false })));
       }
-      return this.http.get<any>(`${apiBaseUrl}/ethscriptions`, { params: pageParams });
-    };
-
-    return await firstValueFrom(
-      fetchPage().pipe(
-        expand((res: any) => res.pagination?.has_more ? fetchPage(res.pagination.page_key) : EMPTY),
-        reduce((acc: any[], res) => res?.result ? [...acc, ...res.result] : acc, []),
-        map((apiResults: any[]) => {
-          // Map each item to check consensus against API results
-          return marketItems.map((marketItem: MarketItem) => {
-            const apiItem = apiResults.find((item: any) => 
-              item.transaction_hash?.toLowerCase() === marketItem.hashId?.toLowerCase()
-            );
-            
-            if (!apiItem) {
-              console.log('checkConsensus: ethscription not found in API', marketItem.hashId);
-              return { ...marketItem, consensus: false };
-            }
-
-            const consensus = 
-              marketItem.owner?.toLowerCase() === apiItem.current_owner?.toLowerCase() && 
-              (marketItem.prevOwner?.toLowerCase() === apiItem.previous_owner?.toLowerCase() || !marketItem.prevOwner);
-            
-            console.log('Consensus check:', {
-              hashId: marketItem.hashId,
-              localOwner: marketItem.owner,
-              apiOwner: apiItem.current_owner,
-              localPrevOwner: marketItem.prevOwner,
-              apiPrevOwner: apiItem.previous_owner,
-              consensus
-            });
-
-            return { ...marketItem, consensus, ethscriptionNumber: apiItem.ethscription_number ?? null };
-          });
-        }),
-        catchError((err) => {
-          console.log('checkConsensus error', err);
-          return of(marketItems.map(p => ({ ...p, consensus: false })));
-        })
-      )
-    );
+    }
+    return checkedItems;
   }
 
   ////////////////////////////////////////////////////////

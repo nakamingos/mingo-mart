@@ -13,7 +13,8 @@ jest.mock('@/modules/external-venues/external-venues.service', () => ({ External
 import { ConflictException, Logger } from '@nestjs/common';
 
 import { EthscriptionsService } from '@/modules/ethscriptions/ethscriptions.service';
-import { ProcessingService } from './processing.service';
+import type { BlockCheckpoint } from '@/modules/storage/storage.service';
+import { CanonicalChainError, ProcessingService } from './processing.service';
 
 const address = (n: number) => '0x' + n.toString(16).padStart(40, '0');
 const hash = (n: number) => '0x' + n.toString(16).padStart(64, '0');
@@ -29,6 +30,7 @@ class FakeStorage {
   events = new Map<string, any>();
   ownerUpdates = 0;
   failOwnerUpdates = 0;
+  checkpoint: BlockCheckpoint | null = null;
 
   async checkEthscriptionExistsByHashId(hashId: string) {
     return hashId === ITEM ? { hashId, owner: this.owner, prevOwner: this.prevOwner } : null;
@@ -56,7 +58,22 @@ class FakeStorage {
 
   async reconcileLegacyNativeEvents() {}
 
-  async updateLastBlock() {}
+  async getBlockCheckpoint() {
+    return this.checkpoint;
+  }
+
+  async markBlockPending(pendingBlockNumber: number, pendingBlockHash: string) {
+    this.checkpoint = {
+      blockNumber: this.checkpoint?.blockNumber ?? 0,
+      blockHash: this.checkpoint?.blockHash ?? null,
+      pendingBlockNumber,
+      pendingBlockHash,
+    };
+  }
+
+  async updateLastBlock(blockNumber: number, _createdAt: Date, blockHash: string) {
+    this.checkpoint = { blockNumber, blockHash, pendingBlockNumber: null, pendingBlockHash: null };
+  }
 }
 
 type Txn = { transaction: any; receipt: any };
@@ -69,7 +86,7 @@ function transferTxn(n: number, from: string, to: string, blockNumber = BLOCK): 
   return { transaction, receipt: { status: 'success', logs: [], transactionIndex: n, transactionHash: hash(n) } };
 }
 
-function setup(blocks: Record<number, Txn[]>) {
+function setup(blocks: Record<number, Txn[]>, headers: Record<number, { hash: string; parentHash: string }> = {}) {
   const storage = new FakeStorage();
   /** Runs after each transaction's transfers are processed, like the marketplace steps. */
   const laterStep = jest.fn(async (_txn: any, _receipt: any, _createdAt: Date): Promise<any[]> => []);
@@ -78,6 +95,7 @@ function setup(blocks: Record<number, Txn[]>) {
     getBlock: async ({ blockNumber }: { blockNumber: number }) => ({
       number: BigInt(blockNumber), hash: hash(blockNumber), parentHash: hash(blockNumber - 1),
       timestamp: BigInt(0), transactions: blocks[blockNumber],
+      ...headers[blockNumber],
     }),
   };
   const utility = { delay: async () => {}, possibleTransfer: () => true, possibleBatchTransfer: () => false };
@@ -164,6 +182,59 @@ describe('ProcessingService', () => {
     finishCheckpoint();
     await job;
     expect(laterStep).toHaveBeenCalledTimes(1);
+  });
+
+  it('halts on a replaced parent before writing or advancing, including after restart', async () => {
+    const blocks = { [BLOCK]: [transferTxn(1, ALICE, BOB)], [BLOCK + 1]: [] };
+    const original = setup(blocks, { [BLOCK + 1]: { hash: hash(401), parentHash: hash(400) } });
+    await original.processing.processBlock(BLOCK);
+    await expect(original.processing.processBlock(BLOCK + 1)).rejects.toBeInstanceOf(CanonicalChainError);
+    expect(original.storage.checkpoint?.blockNumber).toBe(BLOCK);
+    expect(original.storage.owner).toBe(BOB);
+
+    const restart = setup(blocks, { [BLOCK]: { hash: hash(400), parentHash: hash(BLOCK - 1) } });
+    restart.storage.checkpoint = original.storage.checkpoint;
+    await expect(restart.processing.verifySavedCheckpoint()).rejects.toBeInstanceOf(CanonicalChainError);
+    expect(restart.processing.halted).toBe(true);
+  });
+
+  it('rejects a replaced pending block and replays the canonical branch from a repaired snapshot', async () => {
+    const replacement = transferTxn(2, ALICE, CAROL);
+    replacement.transaction.blockHash = hash(400);
+    const blocks = { [BLOCK - 1]: [], [BLOCK]: [replacement] };
+    const headers = { [BLOCK]: { hash: hash(400), parentHash: hash(BLOCK - 1) } };
+    const interrupted = setup(blocks, headers);
+    await interrupted.storage.updateLastBlock(BLOCK - 1, new Date(0), hash(BLOCK - 1));
+    await interrupted.storage.markBlockPending(BLOCK, hash(BLOCK));
+    await expect(interrupted.processing.processBlock(BLOCK)).rejects.toBeInstanceOf(CanonicalChainError);
+    expect(interrupted.storage.owner).toBe(ALICE);
+    expect(interrupted.storage.events.size).toBe(0);
+
+    // Model operator recovery from a trusted state immediately before the fork.
+    const repaired = setup(blocks, headers);
+    await repaired.storage.updateLastBlock(BLOCK - 1, new Date(0), hash(BLOCK - 1));
+    await repaired.processing.verifySavedCheckpoint();
+    await repaired.processing.processBlock(BLOCK);
+    expect(repaired.storage.owner).toBe(CAROL);
+    expect([...repaired.storage.events.values()].map(event => event.txHash)).toEqual([replacement.transaction.hash]);
+    expect(repaired.storage.checkpoint?.blockHash).toBe(hash(400));
+    expect(repaired.storage.checkpoint?.pendingBlockHash).toBeNull();
+  });
+
+  it('preserves the pending hash if the branch is replaced during a write', async () => {
+    const headers: Record<number, { hash: string; parentHash: string }> = {};
+    const { storage, processing, laterStep } = setup({ [BLOCK]: [transferTxn(1, ALICE, BOB)] }, headers);
+    await storage.updateLastBlock(BLOCK - 1, new Date(0), hash(BLOCK - 1));
+    laterStep.mockImplementationOnce(async () => {
+      headers[BLOCK] = { hash: hash(400), parentHash: hash(BLOCK - 1) };
+      return [];
+    });
+
+    await expect(processing.processBlock(BLOCK)).rejects.toBeInstanceOf(CanonicalChainError);
+    expect(storage.checkpoint).toEqual({
+      blockNumber: BLOCK - 1, blockHash: hash(BLOCK - 1),
+      pendingBlockNumber: BLOCK, pendingBlockHash: hash(BLOCK),
+    });
   });
 
   it("doesn't change anything when a block is processed again", async () => {

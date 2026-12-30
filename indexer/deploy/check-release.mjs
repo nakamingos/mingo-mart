@@ -28,6 +28,7 @@ try {
       const { paths } = await readDatabase('/rest/v1/', 'application/openapi+json');
       const missing = requiredPaths.filter(path => !Object.hasOwn(paths ?? {}, path));
       if (missing.length) throw new Error(`Missing database prerequisites: ${missing.join(', ')}`);
+      await readDatabase('/rest/v1/blocks?select=blockHash,pendingBlockNumber,pendingBlockHash&limit=0', 'application/json');
       break;
     }
     case 'checkpoint': {

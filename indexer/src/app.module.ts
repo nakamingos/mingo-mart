@@ -30,7 +30,6 @@ import { AppGateway } from '@/app.gateway';
 
 import { DataService } from '@/modules/shared/services/data.service';
 import { RecentInscriptionsService } from '@/modules/shared/services/recent-inscriptions.service';
-import { ProcessingService } from '@/modules/processing/processing.service';
 
 import { ApiKeyMiddleware } from '@/middleware/api-key.middleware';
 import { PROTECTED_ROUTES } from '@/middleware/protected-routes';
@@ -94,7 +93,6 @@ import { CardsModule } from './modules/cards/cards.module';
   providers: [
     AppService,
     AppGateway,
-    ProcessingService,
     DataService,
     RecentInscriptionsService,
   ],

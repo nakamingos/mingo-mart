@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 import { Web3Service } from '@/modules/shared/services/web3.service';
 import { StorageService } from '@/modules/storage/storage.service';
@@ -14,22 +14,18 @@ import { ExternalVenuesService } from '@/modules/external-venues/external-venues
 
 import { Event } from '@/modules/storage/models/db';
 
-import { FormattedTransaction, GetBlockReturnType, Transaction, TransactionReceipt } from 'viem';
+import { FormattedTransaction, Transaction, TransactionReceipt } from 'viem';
 
-const CONFIRMATIONS = 6;
-const BLOCK_HISTORY = 30;
-
-interface ProcessedBlock {
-  number: number,
-  hash: `0x${string}`,
-  parentHash: `0x${string}`,
-  confirmed: boolean,
-};
+export class CanonicalChainError extends ServiceUnavailableException {}
 
 @Injectable()
 export class ProcessingService {
 
-  processedBlocks: Array<ProcessedBlock> = [];
+  private haltReason: CanonicalChainError | null = null;
+
+  get halted(): boolean {
+    return this.haltReason !== null;
+  }
 
   constructor(
     @Inject('WEB3_SERVICE_L1') private readonly web3SvcL1: Web3Service,
@@ -44,6 +40,35 @@ export class ProcessingService {
     private readonly pointsSvc: PointsService
   ) {}
 
+  assertIndexingActive(): void {
+    if (this.haltReason) throw this.haltReason;
+  }
+
+  private async verifyBlockHash(blockNumber: number, expected: string): Promise<void> {
+    const canonical = await this.web3SvcL1.getBlock({ blockNumber });
+    this.requireHash(blockNumber, expected, canonical.hash);
+  }
+
+  private requireHash(blockNumber: number, expected: string, actual: string): void {
+    if (actual === expected) return;
+    this.haltReason = new CanonicalChainError(
+      `L1 indexing halted at block ${blockNumber}: saved hash ${expected}, canonical hash ${actual}. Reconcile before restarting.`,
+    );
+    Logger.error(this.haltReason.message, ProcessingService.name);
+    throw this.haltReason;
+  }
+
+  /** Validate durable state even if there is no new block to process after restart. */
+  async verifySavedCheckpoint() {
+    this.assertIndexingActive();
+    const checkpoint = await this.storageSvc.getBlockCheckpoint();
+    if (checkpoint?.blockHash) await this.verifyBlockHash(checkpoint.blockNumber, checkpoint.blockHash);
+    if (checkpoint?.pendingBlockHash && checkpoint.pendingBlockNumber !== null) {
+      await this.verifyBlockHash(checkpoint.pendingBlockNumber, checkpoint.pendingBlockHash);
+    }
+    return checkpoint;
+  }
+
   /**
    * Processes a block by retrieving its transactions, processing them, and adding the events to the database.
    * Optionally, updates the last block in the database.
@@ -53,6 +78,7 @@ export class ProcessingService {
    * @returns A Promise that resolves when the block processing is complete.
    */
   async processBlock(n: number, updateBlockDb = true): Promise<void> {
+    this.assertIndexingActive();
 
     const block = await this.web3SvcL1.getBlock({ blockNumber: n, includeTransactions: true });
     const { number, hash, parentHash, timestamp, transactions } = block;
@@ -62,8 +88,31 @@ export class ProcessingService {
     const blockNumber = Number(number);
     const createdAt = new Date(Number(timestamp) * 1000);
 
-    // Check for reorgs
-    // await this.checkForReorg(block);
+    if (updateBlockDb) {
+      const checkpoint = await this.storageSvc.getBlockCheckpoint();
+      if (checkpoint?.blockHash) {
+        if (n < checkpoint.blockNumber) return;
+        if (n === checkpoint.blockNumber) {
+          this.requireHash(n, checkpoint.blockHash, hash);
+          return;
+        }
+        if (n !== checkpoint.blockNumber + 1) {
+          throw new Error(`L1 checkpoint is ${checkpoint.blockNumber}; cannot process block ${n} out of order`);
+        }
+        this.requireHash(checkpoint.blockNumber, checkpoint.blockHash, parentHash);
+      }
+      if (checkpoint?.pendingBlockHash) {
+        if (checkpoint.pendingBlockNumber !== n) {
+          throw new Error(`L1 block ${checkpoint.pendingBlockNumber} is pending; cannot process block ${n}`);
+        }
+        this.requireHash(n, checkpoint.pendingBlockHash, hash);
+      } else {
+        await this.storageSvc.markBlockPending(n, hash);
+      }
+    } else {
+      await this.verifySavedCheckpoint();
+      await this.verifyBlockHash(n, hash);
+    }
 
     // Log the block
     const timeAgo = this.timeSvc.howLongAgo(createdAt as any);
@@ -78,15 +127,16 @@ export class ProcessingService {
     } catch (error) {
       console.log(error);
       if (!updateBlockDb) throw error;
-      await this.retryBlock(blockNumber);
+      await this.retryBlock(blockNumber, hash);
     }
 
     // Update the block in db
     if (updateBlockDb) {
       // Keep the queue on this block until its checkpoint is durable.
       while (true) {
+        await this.verifyBlockHash(blockNumber, hash);
         try {
-          await this.storageSvc.updateLastBlock(blockNumber, createdAt);
+          await this.storageSvc.updateLastBlock(blockNumber, createdAt, hash);
           break;
         } catch (error) {
           Logger.error(`Failed to checkpoint L1 block ${blockNumber}`, error);
@@ -95,9 +145,6 @@ export class ProcessingService {
       }
     }
 
-    // Add the block to the processed blocks
-    this.processedBlocks.push({ number: blockNumber, hash, parentHash, confirmed: false });
-    if (this.processedBlocks.length > BLOCK_HISTORY) this.processedBlocks.shift();
   }
 
   /**
@@ -105,24 +152,18 @@ export class ProcessingService {
    * @param blockNumber - The block number to retry.
    * @returns A Promise that resolves when the block processing is complete.
    */
-  async retryBlock(blockNumber: number): Promise<void> {
-    try {
-      Logger.debug(`Retrying block ${blockNumber}`);
-
-      // Pause for 5 seconds
+  async retryBlock(blockNumber: number, expectedHash: string): Promise<void> {
+    while (true) {
       await this.utilSvc.delay(5000);
-
-      // Get the transactions from the block
-      const { timestamp, transactions } = await this.web3SvcL1.getBlock({ blockNumber, includeTransactions: true });
-      const createdAt = new Date(Number(timestamp) * 1000);
-
-      await this.processTransactions(transactions, createdAt);
-    } catch (error) {
-      console.log(error);
-      // Pause for 5 seconds
-      await this.utilSvc.delay(5000);
-      // Retry the block
-      return this.retryBlock(blockNumber);
+      try {
+        const { hash, timestamp, transactions } = await this.web3SvcL1.getBlock({ blockNumber, includeTransactions: true });
+        this.requireHash(blockNumber, expectedHash, hash);
+        await this.processTransactions(transactions, new Date(Number(timestamp) * 1000));
+        return;
+      } catch (error) {
+        if (error instanceof CanonicalChainError) throw error;
+        console.log(error);
+      }
     }
   }
 
@@ -240,36 +281,17 @@ export class ProcessingService {
    * @param hash - The hash of the transaction to process.
    */
   async processSingleTransaction(hash: `0x${string}`) {
+    await this.verifySavedCheckpoint();
     const txn = await this.web3SvcL1.getTransaction(hash);
     const receipt = await this.web3SvcL1.getTransactionReceipt(hash);
 
     const block = await this.web3SvcL1.getBlock({ blockNumber: Number(txn.blockNumber) });
+    if (block.hash !== txn.blockHash || block.hash !== receipt.blockHash) {
+      throw new ServiceUnavailableException('Replay transaction and receipt are not on the same canonical block');
+    }
     const createdAt = new Date(Number(block.timestamp) * 1000);
 
     await this.processTransactions([{ transaction: txn, receipt }], createdAt);
   }
 
-  /**
-   * Checks for reorganization in the blockchain by comparing the parent hash of the given block
-   * with the hash of the last processed block. If a reorg is detected, an error is thrown.
-   * Also marks the block at CONFIRMATIONS distance from the last processed block as confirmed.
-   * @param block - The block to check for reorg.
-   * @throws Error if a reorg is detected at the given block.
-   */
-  async checkForReorg(block: GetBlockReturnType<any, any>) {
-    const { number, parentHash } = block;
-
-    const blockNumber = Number(number);
-    if (this.processedBlocks.length > 0) {
-      const lastProcessedBlock = this.processedBlocks[this.processedBlocks.length - 1];
-
-      if (lastProcessedBlock.hash !== parentHash) {
-        throw new Error(`Reorg detected at block ${blockNumber}`);
-      }
-
-      if (this.processedBlocks[this.processedBlocks.length - CONFIRMATIONS]) {
-        this.processedBlocks[this.processedBlocks.length - CONFIRMATIONS].confirmed = true;
-      }
-    }
-  }
 }

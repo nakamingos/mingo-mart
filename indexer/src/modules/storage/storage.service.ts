@@ -14,6 +14,13 @@ import type { EmblemVaultMovement, PendingEmblemVaultMovement } from '@/modules/
 import { getEventKey, getInputEventId, isLegacyEventId } from '@/utils/event-id';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
 
+export interface BlockCheckpoint {
+  blockNumber: number;
+  blockHash: string | null;
+  pendingBlockNumber: number | null;
+  pendingBlockHash: string | null;
+}
+
 @Injectable()
 export class StorageService {
 
@@ -38,17 +45,38 @@ export class StorageService {
    * @param blockNumber - The block number to update to
    * @param createdAt - Timestamp of when this block was processed
    */
-  async updateLastBlock(blockNumber: number, createdAt: Date): Promise<void> {
+  async updateLastBlock(blockNumber: number, createdAt: Date, blockHash: string): Promise<void> {
     const response = await this.supabase
       .from('blocks')
       .upsert({
         network: this.configSvc.chain.chainIdL1,
         blockNumber,
         createdAt,
+        blockHash,
+        pendingBlockNumber: null,
+        pendingBlockHash: null,
       });
 
     const { error } = response;
     if (error) throw error;
+  }
+
+  async markBlockPending(blockNumber: number, blockHash: string): Promise<void> {
+    const { error } = await this.supabase.from('blocks').upsert({
+      network: this.configSvc.chain.chainIdL1,
+      pendingBlockNumber: blockNumber,
+      pendingBlockHash: blockHash,
+    });
+    if (error) throw error;
+  }
+
+  async getBlockCheckpoint(): Promise<BlockCheckpoint | null> {
+    const { data, error } = await this.supabase.from('blocks')
+      .select('blockNumber, blockHash, pendingBlockNumber, pendingBlockHash')
+      .eq('network', this.configSvc.chain.chainIdL1)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
   }
 
   /**

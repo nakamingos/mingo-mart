@@ -119,7 +119,7 @@ describe.each([['transaction', importTransactions], ['hybrid', importBlocks]] as
     const indexer = new AppService(
       { getBlock: async () => ({ number: 200n }) } as unknown as Web3Service,
       { addBlockToQueue: enqueue } as unknown as BlockProcessingQueue,
-      null, storage, null, null, null,
+      null, null, null, null, null,
     );
     await indexer.startBackfill(await storage.getLastBlock(11155111));
     expect(enqueue.mock.calls.filter(([block]) => block === 120)).toHaveLength(1);

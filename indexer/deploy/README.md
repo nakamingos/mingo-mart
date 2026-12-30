@@ -144,6 +144,28 @@ It runs the same release checks and keeps the shared Compose volumes and product
 Check that the chosen image is compatible with the deployed schema before rolling back, then
 reconcile any blocks processed during the rollback window if the older image wrote them differently.
 
+### Mainnet reorg response
+
+The L1 indexer stores the hash of the last completed block and the identity of the block it has
+started writing. A mismatch logs `L1 indexing halted` with the height and both hashes, and
+prevents indexing and administrative replays from proceeding. The saved hashes are checked again
+on startup. The first run after adding these columns starts from the existing ten-block overlap
+if the checkpoint has no hash. This does not establish whether older indexed history is canonical.
+
+1. Stop the indexer and save the checkpoint, logs, and affected database state. Compare the
+   reported hashes and parent links against another RPC before deciding where the branches diverged.
+2. Find the last common block and rehearse repair on an isolated database copy. Restore the
+   affected indexed state to that block or reconcile the orphaned writes there. Include owner
+   state, history, and any listing, auction, vault, or payment state touched by the orphaned
+   blocks. Updating the checkpoint by itself leaves those effects behind.
+3. After verifying the repair, set the checkpoint to the repaired height and its canonical hash,
+   clear both pending fields, and restart the only live writer. Verify that the replacement
+   blocks' events and derived state match the canonical branch. Keep unrelated marketplace
+   changes intact when applying a scoped repair.
+
+A rollback to an image that predates checkpoint hashes can move the height without updating the
+hash. Before restoring a guarded release, reconcile the interval and record a verified checkpoint.
+
 ### Setup (once)
 
 1. **Deploy key.** On your machine, create a key with no passphrase that is used only for this:

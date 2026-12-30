@@ -59,7 +59,10 @@ export class AdminController {
       throw new HttpException('Wrapper token ID is required', HttpStatus.BAD_REQUEST);
     }
 
-    return serializeIndexedWrite(() => this.externalVenuesSvc.syncEmblemVaultToken(wrapperTokenId));
+    return serializeIndexedWrite(async () => {
+      await this.processingSvc.verifySavedCheckpoint();
+      return this.externalVenuesSvc.syncEmblemVaultToken(wrapperTokenId);
+    });
   }
 
   /**

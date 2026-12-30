@@ -50,7 +50,7 @@ export class Web3Service {
   }: GetBlockOptions | undefined): Promise<GetBlockReturnType<any>> {
     const config = {};
 
-    if (blockNumber) config['blockNumber'] = BigInt(blockNumber);
+    if (blockNumber !== undefined) config['blockNumber'] = BigInt(blockNumber);
     else if (blockHash) config['blockHash'] = blockHash as `0x${string}`;
 
     if (includeTransactions) config['includeTransactions'] = includeTransactions;
@@ -65,6 +65,9 @@ export class Web3Service {
     if (includeTransactions && receipts) {
       result.transactions = (block.transactions as any).map((tx: Transaction) => {
         const receipt = receipts.find((r) => r.transactionHash === tx.hash);
+        if (receipt?.blockHash !== block.hash) {
+          throw new Error(`Block and receipt disagree for ${tx.hash} in block ${block.number}`);
+        }
         return { transaction: tx, receipt };
       });
     }
@@ -75,7 +78,7 @@ export class Web3Service {
   async getBlockReceipts(opts: GetBlockOptions): Promise<TransactionReceipt[]> {
     const params = [];
 
-    if (opts.blockNumber) params.push(toHex(opts.blockNumber));
+    if (opts.blockNumber !== undefined) params.push(toHex(opts.blockNumber));
     else if (opts.blockHash) params.push(opts.blockHash);
     else params.push('latest');
 

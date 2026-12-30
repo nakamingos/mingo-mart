@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/comm
 import { BlockProcessingQueue } from '@/modules/queue/queues/block-processing.queue';
 import { BridgeProcessingQueue } from '@/modules/queue/queues/bridge-processing.queue';
 
-import { StorageService } from '@/modules/storage/storage.service';
+import { CanonicalChainError, ProcessingService } from '@/modules/processing/processing.service';
 import { AppConfigService } from '@/config/config.service';
 import { LOCAL_CHAIN_ID } from '@/config/configuration';
 
@@ -17,7 +17,7 @@ export class AppService implements OnModuleInit {
     @Inject('WEB3_SERVICE_L1') private readonly web3SvcL1: Web3Service,
     @Optional() private readonly blockQueue: BlockProcessingQueue,
     @Optional() private readonly bridgeQueue: BridgeProcessingQueue,
-    private readonly storageSvc: StorageService,
+    private readonly processingSvc: ProcessingService,
     private readonly utilSvc: UtilityService,
     private readonly configSvc: AppConfigService,
     private readonly evmSvc: EvmService
@@ -25,6 +25,7 @@ export class AppService implements OnModuleInit {
 
   async onModuleInit() {
     if (this.configSvc.features.queue) {
+      await this.blockQueue.pauseQueue();
       // Clear the queue
       await Promise.all([
         this.blockQueue.clearQueue(),
@@ -45,15 +46,18 @@ export class AppService implements OnModuleInit {
       await this.utilSvc.delay(10000);
       await this.blockQueue.pauseQueue();
 
-      let startBlock = await this.storageSvc.getLastBlock(this.configSvc.chain.chainIdL1);
-      // A fresh local chain has no saved block yet, and resuming 10 blocks back can go below 1.
-      // Start at 1: genesis has no transactions, and block 0 can't be requested by number.
+      const checkpoint = await this.processingSvc.verifySavedCheckpoint();
+      // Preserve the overlap on the first startup with a legacy, height-only checkpoint.
+      let startBlock = checkpoint?.pendingBlockNumber ?? (checkpoint?.blockHash
+        ? checkpoint.blockNumber + 1
+        : checkpoint ? Math.max(1, checkpoint.blockNumber - 10) : null);
       if (this.configSvc.chain.chainIdL1 === LOCAL_CHAIN_ID) startBlock = Math.max(1, startBlock ?? 1);
       const nextBlock = await this.startBackfill(startBlock);
       await this.blockQueue.resumeQueue();
       await this.startPolling(nextBlock);
 
     } catch (error) {
+      if (error instanceof CanonicalChainError) return;
       Logger.error(error);
       this.startIndexer();
     }
@@ -73,7 +77,7 @@ export class AppService implements OnModuleInit {
 
     const latestBlockNum = Number(latestBlock.number);
     startBlock ??= latestBlockNum;
-    if (startBlock > latestBlockNum) throw new Error('RPC Error: Start block is greater than latest block');
+    if (startBlock > latestBlockNum + 1) throw new Error('RPC Error: Start block is ahead of the chain');
 
     while (startBlock < latestBlockNum) {
       await this.addBlockToQueue(startBlock, new Date().getTime());
@@ -89,10 +93,10 @@ export class AppService implements OnModuleInit {
     const client = this.evmSvc.publicClientL1;
     Logger.debug(`Polling L1 from block ${nextBlock}`);
 
-    while (true) {
+    while (!this.processingSvc?.halted) {
       try {
         const head = Number(await client.getBlockNumber({ cacheTime: 0 }));
-        while (nextBlock <= head) {
+        while (nextBlock <= head && !this.processingSvc?.halted) {
           await this.addBlockToQueue(nextBlock, Date.now());
           nextBlock++;
         }

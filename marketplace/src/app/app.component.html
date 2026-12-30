@@ -3,8 +3,15 @@
 
 @if (updates.needsReload()) {
   <aside class="reload-notice" aria-label="Marketplace update">
-    <span role="status">Reload to get the latest marketplace. Finish any wallet action first.</span>
-    <button type="button" (click)="updates.reload()" [disabled]="updates.refreshing()">Reload</button>
+    <span class="reload-notice-icon" aria-hidden="true">i</span>
+    <div role="status">
+      <strong>Refresh Mingo Mart</strong>
+      <p>Finish any wallet action first, then refresh to get the latest version.</p>
+    </div>
+    <div class="reload-notice-actions">
+      <button type="button" (click)="updates.needsReload.set(false)" [disabled]="updates.refreshing()">Not now</button>
+      <button type="button" class="reload-notice-refresh" (click)="updates.reload()" [disabled]="updates.refreshing()">Refresh</button>
+    </div>
   </aside>
 }
 

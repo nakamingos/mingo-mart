@@ -2,20 +2,51 @@
 @use '@scss/abstracts/mixins' as *;
 
 .reload-notice {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  color: #101010;
-  background: #c4ff00;
+  position: fixed;
+  z-index: 994;
+  right: 1.5rem;
+  bottom: calc(var(--status-bar-height) + 1.5rem);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.25rem;
+  width: min(40rem, calc(100% - 3rem));
+  padding: 1.5rem;
+  border: 1px solid rgba(var(--button-background), 1);
+  background: rgba(var(--dark-grey), 1);
+  color: rgba(var(--white), 1);
+  box-shadow: 0 .5rem 2rem rgba(0, 0, 0, .35);
 
-  button {
-    border: 1px solid currentColor;
-    padding: 0.4rem 1rem;
-    color: inherit;
+  p {
+    margin: .4rem 0 0;
+    color: rgba(var(--white), .78);
+  }
+}
+
+.reload-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid currentColor;
+  color: rgba(var(--button-color), 1);
+  font-weight: bold;
+}
+
+.reload-notice-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: .8rem;
+
+  button:focus-visible {
+    outline: 2px solid rgba(var(--button-color), 1);
+    outline-offset: 2px;
+  }
+
+  button:not(.reload-notice-refresh) {
+    border: 1px solid rgba(var(--white), .35);
     background: transparent;
+    color: inherit;
   }
 }
 

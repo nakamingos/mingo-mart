@@ -60,7 +60,7 @@ export class AdminController {
     }
 
     return serializeIndexedWrite(async () => {
-      await this.processingSvc.verifySavedCheckpoint();
+      await this.processingSvc.fenceManualVaultSync();
       return this.externalVenuesSvc.syncEmblemVaultToken(wrapperTokenId);
     });
   }

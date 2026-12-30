@@ -146,11 +146,18 @@ reconcile any blocks processed during the rollback window if the older image wro
 
 ### Mainnet reorg response
 
-The L1 indexer stores the hash of the last completed block and the identity of the block it has
-started writing. A mismatch logs `L1 indexing halted` with the height and both hashes, and
-prevents indexing and administrative replays from proceeding. The saved hashes are checked again
-on startup. The first run after adding these columns starts from the existing ten-block overlap
-if the checkpoint has no hash. This does not establish whether older indexed history is canonical.
+The L1 indexer checks the hashes of the last completed block and any pending block, including at
+startup. For a one-block fork with a verified common parent, it can rewind a completed block
+whose checkpoint proves it attempted no application database writes. It records which height
+must be replayed before processing the child, so a temporary failure can be retried in order.
+It can also discard a pending block that the running process can prove has attempted no writes.
+Successful automatic recovery logs the affected height and continues indexing.
+
+If the fork reaches further back, a write was attempted, or the proof is missing, the indexer
+logs `L1 indexing halted` with the height and both hashes. Manual replays and vault syncs also
+prevent automatic recovery at heights they could have affected. Existing checkpoints gain a
+proof only as the updated indexer completes new blocks. A legacy checkpoint without a block hash
+still starts with the ten-block overlap. Administrative replays are blocked during a mismatch.
 
 1. Stop the indexer and save the checkpoint, logs, and affected database state. Compare the
    reported hashes and parent links against another RPC before deciding where the branches diverged.

@@ -4,6 +4,7 @@ import { BlockProcessingQueue } from '@/modules/queue/queues/block-processing.qu
 import { BridgeProcessingQueue } from '@/modules/queue/queues/bridge-processing.queue';
 
 import { CanonicalChainError, ProcessingService } from '@/modules/processing/processing.service';
+import { serializeIndexedWrite } from '@/modules/processing/indexed-writes';
 import { AppConfigService } from '@/config/config.service';
 import { LOCAL_CHAIN_ID } from '@/config/configuration';
 
@@ -46,11 +47,11 @@ export class AppService implements OnModuleInit {
       await this.utilSvc.delay(10000);
       await this.blockQueue.pauseQueue();
 
-      const checkpoint = await this.processingSvc.verifySavedCheckpoint();
+      const checkpoint = await serializeIndexedWrite(() => this.processingSvc.verifySavedCheckpoint(true));
       // Preserve the overlap on the first startup with a legacy, height-only checkpoint.
       let startBlock = checkpoint?.pendingBlockNumber ?? (checkpoint?.blockHash
         ? checkpoint.blockNumber + 1
-        : checkpoint ? Math.max(1, checkpoint.blockNumber - 10) : null);
+        : checkpoint?.blockNumber ? Math.max(1, checkpoint.blockNumber - 10) : null);
       if (this.configSvc.chain.chainIdL1 === LOCAL_CHAIN_ID) startBlock = Math.max(1, startBlock ?? 1);
       const nextBlock = await this.startBackfill(startBlock);
       await this.blockQueue.resumeQueue();

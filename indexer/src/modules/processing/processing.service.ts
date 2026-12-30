@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 import { Web3Service } from '@/modules/shared/services/web3.service';
-import { StorageService } from '@/modules/storage/storage.service';
+import { StorageService, type BlockCheckpoint } from '@/modules/storage/storage.service';
+import { trackBlockWrites } from '@/modules/storage/block-writes';
 
 import { UtilityService } from '@/modules/shared/services/utility.service';
 import { TimeService } from '@/modules/shared/services/time.service';
@@ -17,11 +18,13 @@ import { Event } from '@/modules/storage/models/db';
 import { FormattedTransaction, Transaction, TransactionReceipt } from 'viem';
 
 export class CanonicalChainError extends ServiceUnavailableException {}
+class BlockChangedDuringRetry extends Error {}
 
 @Injectable()
 export class ProcessingService {
 
   private haltReason: CanonicalChainError | null = null;
+  private startedPendingHash: string | null = null;
 
   get halted(): boolean {
     return this.haltReason !== null;
@@ -46,7 +49,7 @@ export class ProcessingService {
 
   private async verifyBlockHash(blockNumber: number, expected: string): Promise<void> {
     const canonical = await this.web3SvcL1.getBlock({ blockNumber });
-    this.requireHash(blockNumber, expected, canonical.hash);
+    if (canonical.hash !== expected) throw new CanonicalChainError(`Replay block ${blockNumber} was replaced`);
   }
 
   private requireHash(blockNumber: number, expected: string, actual: string): void {
@@ -58,13 +61,60 @@ export class ProcessingService {
     throw this.haltReason;
   }
 
+  private async recoverMismatch(checkpoint: BlockCheckpoint, height: number, expected: string, allowRecovery: boolean): Promise<void> {
+    const replacement = await this.web3SvcL1.getBlock({ blockNumber: height });
+    if (replacement.hash === expected) throw new Error(`RPC changed branches while checking block ${height}; retrying`);
+    if (!allowRecovery) throw new CanonicalChainError(`L1 checkpoint at block ${height} is awaiting reorg recovery`);
+
+    if (height > (checkpoint.manualReplayThrough ?? 0)) {
+      if (height === checkpoint.pendingBlockNumber && checkpoint.pendingCleanBlockHash === expected
+          && this.startedPendingHash === expected
+          && checkpoint.blockHash && height === checkpoint.blockNumber + 1
+          && replacement.parentHash === checkpoint.blockHash) {
+        await this.storageSvc.recoverCleanBlock(checkpoint);
+        this.startedPendingHash = null;
+        Logger.warn(`Discarded unwritten L1 block ${height}; resuming on ${replacement.hash}`, ProcessingService.name);
+        return;
+      }
+      if (height === checkpoint.blockNumber && checkpoint.pendingBlockNumber === null
+          && checkpoint.cleanBlockHash === expected && checkpoint.cleanBlockParentHash === replacement.parentHash) {
+        const parent = await this.web3SvcL1.getBlock({ blockNumber: height - 1 });
+        if (parent.hash === replacement.parentHash) {
+          await this.storageSvc.recoverCleanBlock(checkpoint, {
+            hash: parent.hash,
+            createdAt: new Date(Number(parent.timestamp) * 1000),
+          });
+          Logger.warn(`Rewound clean L1 block ${height} from ${expected} to parent ${parent.hash}; resuming on ${replacement.hash}`, ProcessingService.name);
+          return;
+        }
+      }
+    }
+    this.requireHash(height, expected, replacement.hash);
+  }
+
+  private async recoverPendingBlock(height: number, hash: string): Promise<void> {
+    const checkpoint = await this.storageSvc.getBlockCheckpoint();
+    if (checkpoint?.pendingBlockHash !== hash) throw new Error(`Pending L1 block ${height} changed`);
+    await this.recoverMismatch(checkpoint, height, hash, true);
+    return this.processBlock(height);
+  }
+
   /** Validate durable state even if there is no new block to process after restart. */
-  async verifySavedCheckpoint() {
+  async verifySavedCheckpoint(allowRecovery = false): Promise<BlockCheckpoint | null> {
     this.assertIndexingActive();
     const checkpoint = await this.storageSvc.getBlockCheckpoint();
-    if (checkpoint?.blockHash) await this.verifyBlockHash(checkpoint.blockNumber, checkpoint.blockHash);
-    if (checkpoint?.pendingBlockHash && checkpoint.pendingBlockNumber !== null) {
-      await this.verifyBlockHash(checkpoint.pendingBlockNumber, checkpoint.pendingBlockHash);
+    if (!checkpoint) return null;
+    const identities = [
+      { height: checkpoint.blockNumber, hash: checkpoint.blockHash },
+      { height: checkpoint.pendingBlockNumber, hash: checkpoint.pendingBlockHash },
+    ];
+    for (const { height, hash } of identities) {
+      if (height === null || !hash) continue;
+      const canonical = await this.web3SvcL1.getBlock({ blockNumber: height });
+      if (canonical.hash !== hash) {
+        await this.recoverMismatch(checkpoint, height, hash, allowRecovery);
+        return this.verifySavedCheckpoint(allowRecovery);
+      }
     }
     return checkpoint;
   }
@@ -87,31 +137,48 @@ export class ProcessingService {
 
     const blockNumber = Number(number);
     const createdAt = new Date(Number(timestamp) * 1000);
+    let clean = false;
 
     if (updateBlockDb) {
       const checkpoint = await this.storageSvc.getBlockCheckpoint();
       if (checkpoint?.blockHash) {
         if (n < checkpoint.blockNumber) return;
         if (n === checkpoint.blockNumber) {
-          this.requireHash(n, checkpoint.blockHash, hash);
-          return;
+          if (checkpoint.blockHash === hash) return;
+          await this.recoverMismatch(checkpoint, n, checkpoint.blockHash, true);
+          return this.processBlock(n);
         }
-        if (n !== checkpoint.blockNumber + 1) {
+        const next = checkpoint.blockNumber + 1;
+        if (n === next + 1 && checkpoint.replayRequiredBlock === next) {
+          await this.processBlock(next);
+          return this.processBlock(n);
+        }
+        if (n !== next) {
           throw new Error(`L1 checkpoint is ${checkpoint.blockNumber}; cannot process block ${n} out of order`);
         }
-        this.requireHash(checkpoint.blockNumber, checkpoint.blockHash, parentHash);
+        if (checkpoint.blockHash !== parentHash) {
+          await this.recoverMismatch(checkpoint, checkpoint.blockNumber, checkpoint.blockHash, true);
+          return this.processBlock(n);
+        }
       }
       if (checkpoint?.pendingBlockHash) {
         if (checkpoint.pendingBlockNumber !== n) {
           throw new Error(`L1 block ${checkpoint.pendingBlockNumber} is pending; cannot process block ${n}`);
         }
-        this.requireHash(n, checkpoint.pendingBlockHash, hash);
+        if (checkpoint.pendingBlockHash !== hash) {
+          await this.recoverMismatch(checkpoint, n, checkpoint.pendingBlockHash, true);
+          return this.processBlock(n);
+        }
+        clean = checkpoint.pendingCleanBlockHash === hash && this.startedPendingHash === hash;
       } else {
         await this.storageSvc.markBlockPending(n, hash);
+        this.startedPendingHash = hash;
+        clean = true;
       }
     } else {
-      await this.verifySavedCheckpoint();
+      const checkpoint = await this.verifySavedCheckpoint();
       await this.verifyBlockHash(n, hash);
+      await this.storageSvc.recordManualReplay(checkpoint, n);
     }
 
     // Log the block
@@ -122,21 +189,40 @@ export class ProcessingService {
     );
 
     // Process the transactions & save their events
+    const process = async () => {
+      try {
+        await this.processTransactions(transactions, createdAt);
+      } catch (error) {
+        console.log(error);
+        if (!updateBlockDb) throw error;
+        await this.retryBlock(blockNumber, hash);
+      }
+    };
     try {
-      await this.processTransactions(transactions, createdAt);
+      if (updateBlockDb) {
+        await trackBlockWrites(async () => {
+          await this.storageSvc.markPendingBlockWrite(n, hash);
+          clean = false;
+        }, process);
+      } else {
+        await process();
+      }
     } catch (error) {
-      console.log(error);
-      if (!updateBlockDb) throw error;
-      await this.retryBlock(blockNumber, hash);
+      if (error instanceof BlockChangedDuringRetry) return this.recoverPendingBlock(n, hash);
+      throw error;
     }
 
     // Update the block in db
     if (updateBlockDb) {
       // Keep the queue on this block until its checkpoint is durable.
       while (true) {
-        await this.verifyBlockHash(blockNumber, hash);
+        const canonical = await this.web3SvcL1.getBlock({ blockNumber });
+        if (canonical.hash !== hash) {
+          return this.recoverPendingBlock(n, hash);
+        }
         try {
-          await this.storageSvc.updateLastBlock(blockNumber, createdAt, hash);
+          await this.storageSvc.updateLastBlock(blockNumber, createdAt, hash, clean ? parentHash : null);
+          this.startedPendingHash = null;
           break;
         } catch (error) {
           Logger.error(`Failed to checkpoint L1 block ${blockNumber}`, error);
@@ -157,11 +243,11 @@ export class ProcessingService {
       await this.utilSvc.delay(5000);
       try {
         const { hash, timestamp, transactions } = await this.web3SvcL1.getBlock({ blockNumber, includeTransactions: true });
-        this.requireHash(blockNumber, expectedHash, hash);
+        if (hash !== expectedHash) throw new BlockChangedDuringRetry();
         await this.processTransactions(transactions, new Date(Number(timestamp) * 1000));
         return;
       } catch (error) {
-        if (error instanceof CanonicalChainError) throw error;
+        if (error instanceof BlockChangedDuringRetry) throw error;
         console.log(error);
       }
     }
@@ -281,7 +367,7 @@ export class ProcessingService {
    * @param hash - The hash of the transaction to process.
    */
   async processSingleTransaction(hash: `0x${string}`) {
-    await this.verifySavedCheckpoint();
+    const checkpoint = await this.verifySavedCheckpoint();
     const txn = await this.web3SvcL1.getTransaction(hash);
     const receipt = await this.web3SvcL1.getTransactionReceipt(hash);
 
@@ -289,9 +375,16 @@ export class ProcessingService {
     if (block.hash !== txn.blockHash || block.hash !== receipt.blockHash) {
       throw new ServiceUnavailableException('Replay transaction and receipt are not on the same canonical block');
     }
+    await this.storageSvc.recordManualReplay(checkpoint, Number(txn.blockNumber));
     const createdAt = new Date(Number(block.timestamp) * 1000);
 
     await this.processTransactions([{ transaction: txn, receipt }], createdAt);
+  }
+
+  async fenceManualVaultSync(): Promise<void> {
+    const checkpoint = await this.verifySavedCheckpoint();
+    const head = await this.web3SvcL1.getBlock({});
+    await this.storageSvc.recordManualReplay(checkpoint, Number(head.number));
   }
 
 }

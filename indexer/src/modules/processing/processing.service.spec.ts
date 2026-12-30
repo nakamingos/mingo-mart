@@ -14,6 +14,7 @@ import { ConflictException, Logger } from '@nestjs/common';
 
 import { EthscriptionsService } from '@/modules/ethscriptions/ethscriptions.service';
 import type { BlockCheckpoint } from '@/modules/storage/storage.service';
+import { fenceBlockWrite } from '@/modules/storage/block-writes';
 import { CanonicalChainError, ProcessingService } from './processing.service';
 
 const address = (n: number) => '0x' + n.toString(16).padStart(40, '0');
@@ -37,6 +38,7 @@ class FakeStorage {
   }
 
   async addEvents(events: any[]) {
+    await fenceBlockWrite();
     for (const event of events) if (!this.events.has(event.txId)) this.events.set(event.txId, event);
   }
 
@@ -66,13 +68,37 @@ class FakeStorage {
     this.checkpoint = {
       blockNumber: this.checkpoint?.blockNumber ?? 0,
       blockHash: this.checkpoint?.blockHash ?? null,
+      ...this.checkpoint,
       pendingBlockNumber,
       pendingBlockHash,
+      pendingCleanBlockHash: pendingBlockHash,
     };
   }
 
-  async updateLastBlock(blockNumber: number, _createdAt: Date, blockHash: string) {
-    this.checkpoint = { blockNumber, blockHash, pendingBlockNumber: null, pendingBlockHash: null };
+  async markPendingBlockWrite() {
+    this.checkpoint = { ...this.checkpoint, pendingCleanBlockHash: null };
+  }
+
+  async recordManualReplay(checkpoint: BlockCheckpoint | null, height: number) {
+    if (checkpoint && height >= checkpoint.blockNumber) this.checkpoint = { ...checkpoint, manualReplayThrough: height };
+  }
+
+  async recoverCleanBlock(checkpoint: BlockCheckpoint, parent?: { hash: string; createdAt: Date }) {
+    this.checkpoint = {
+      ...checkpoint, pendingBlockNumber: null, pendingBlockHash: null, pendingCleanBlockHash: null,
+      ...(parent && {
+        blockNumber: checkpoint.blockNumber - 1, blockHash: parent.hash,
+        cleanBlockHash: null, cleanBlockParentHash: null, replayRequiredBlock: checkpoint.blockNumber,
+      }),
+    };
+  }
+
+  async updateLastBlock(blockNumber: number, _createdAt: Date, blockHash: string, cleanBlockParentHash: string | null = null) {
+    this.checkpoint = {
+      ...this.checkpoint, blockNumber, blockHash, pendingBlockNumber: null, pendingBlockHash: null,
+      pendingCleanBlockHash: null, cleanBlockParentHash, cleanBlockHash: cleanBlockParentHash ? blockHash : null,
+      replayRequiredBlock: null,
+    };
   }
 }
 
@@ -186,15 +212,17 @@ describe('ProcessingService', () => {
 
   it('halts on a replaced parent before writing or advancing, including after restart', async () => {
     const blocks = { [BLOCK]: [transferTxn(1, ALICE, BOB)], [BLOCK + 1]: [] };
-    const original = setup(blocks, { [BLOCK + 1]: { hash: hash(401), parentHash: hash(400) } });
+    const headers: Record<number, { hash: string; parentHash: string }> = { [BLOCK + 1]: { hash: hash(401), parentHash: hash(400) } };
+    const original = setup(blocks, headers);
     await original.processing.processBlock(BLOCK);
+    headers[BLOCK] = { hash: hash(400), parentHash: hash(BLOCK - 1) };
     await expect(original.processing.processBlock(BLOCK + 1)).rejects.toBeInstanceOf(CanonicalChainError);
     expect(original.storage.checkpoint?.blockNumber).toBe(BLOCK);
     expect(original.storage.owner).toBe(BOB);
 
     const restart = setup(blocks, { [BLOCK]: { hash: hash(400), parentHash: hash(BLOCK - 1) } });
     restart.storage.checkpoint = original.storage.checkpoint;
-    await expect(restart.processing.verifySavedCheckpoint()).rejects.toBeInstanceOf(CanonicalChainError);
+    await expect(restart.processing.verifySavedCheckpoint(true)).rejects.toBeInstanceOf(CanonicalChainError);
     expect(restart.processing.halted).toBe(true);
   });
 
@@ -206,6 +234,7 @@ describe('ProcessingService', () => {
     const interrupted = setup(blocks, headers);
     await interrupted.storage.updateLastBlock(BLOCK - 1, new Date(0), hash(BLOCK - 1));
     await interrupted.storage.markBlockPending(BLOCK, hash(BLOCK));
+    await interrupted.storage.markPendingBlockWrite();
     await expect(interrupted.processing.processBlock(BLOCK)).rejects.toBeInstanceOf(CanonicalChainError);
     expect(interrupted.storage.owner).toBe(ALICE);
     expect(interrupted.storage.events.size).toBe(0);
@@ -231,10 +260,86 @@ describe('ProcessingService', () => {
     });
 
     await expect(processing.processBlock(BLOCK)).rejects.toBeInstanceOf(CanonicalChainError);
-    expect(storage.checkpoint).toEqual({
+    expect(storage.checkpoint).toMatchObject({
       blockNumber: BLOCK - 1, blockHash: hash(BLOCK - 1),
       pendingBlockNumber: BLOCK, pendingBlockHash: hash(BLOCK),
     });
+  });
+
+  it('rewinds to the verified parent of an empty orphan and indexes the replacement before its child', async () => {
+    const blocks = { [BLOCK]: [] as Txn[], [BLOCK + 1]: [] };
+    const headers: Record<number, { hash: string; parentHash: string }> = {};
+    const { storage, processing } = setup(blocks, headers);
+    await processing.processBlock(BLOCK);
+    expect(storage.checkpoint).toMatchObject({ cleanBlockHash: hash(BLOCK), cleanBlockParentHash: hash(BLOCK - 1) });
+
+    const replacement = transferTxn(2, ALICE, CAROL);
+    replacement.transaction.blockHash = hash(400);
+    blocks[BLOCK] = [replacement];
+    headers[BLOCK] = { hash: hash(400), parentHash: hash(BLOCK - 1) };
+    headers[BLOCK + 1] = { hash: hash(401), parentHash: hash(400) };
+
+    await processing.processBlock(BLOCK + 1);
+    expect(storage.checkpoint).toMatchObject({ blockNumber: BLOCK + 1, blockHash: hash(401) });
+    expect(storage.owner).toBe(CAROL);
+    expect([...storage.events.values()].map(event => event.txHash)).toEqual([replacement.transaction.hash]);
+    expect(processing.halted).toBe(false);
+  });
+
+  it('discards a replaced pending block when this process has sent no writes for it', async () => {
+    const candidate = transferTxn(1, ALICE, BOB);
+    candidate.transaction.input = hash(999); // No indexed item matches it.
+    const blocks = { [BLOCK]: [candidate] };
+    const headers: Record<number, { hash: string; parentHash: string }> = {};
+    const { storage, processing, laterStep } = setup(blocks, headers);
+    await storage.updateLastBlock(BLOCK - 1, new Date(0), hash(BLOCK - 1));
+    laterStep.mockImplementationOnce(async () => {
+      headers[BLOCK] = { hash: hash(400), parentHash: hash(BLOCK - 1) };
+      blocks[BLOCK] = [];
+      return [];
+    });
+    await processing.processBlock(BLOCK);
+    expect(storage.checkpoint).toMatchObject({ blockNumber: BLOCK, blockHash: hash(400), pendingBlockHash: null });
+    expect(storage.events.size).toBe(0);
+  });
+
+  it('retries the replacement before its child after an error following the rewind', async () => {
+    const headers: Record<number, { hash: string; parentHash: string }> = {};
+    const { storage, processing } = setup({ [BLOCK]: [], [BLOCK + 1]: [] }, headers);
+    await processing.processBlock(BLOCK);
+    headers[BLOCK] = { hash: hash(400), parentHash: hash(BLOCK - 1) };
+    headers[BLOCK + 1] = { hash: hash(401), parentHash: hash(400) };
+    jest.spyOn(storage, 'markBlockPending').mockRejectedValueOnce(new Error('Temporary database error'));
+
+    await expect(processing.processBlock(BLOCK + 1)).rejects.toThrow('Temporary database error');
+    expect(storage.checkpoint).toMatchObject({ blockNumber: BLOCK - 1, replayRequiredBlock: BLOCK });
+    await processing.processBlock(BLOCK + 1);
+    expect(storage.checkpoint).toMatchObject({ blockNumber: BLOCK + 1, blockHash: hash(401), replayRequiredBlock: null });
+  });
+
+  it('recovers a certified empty orphan at startup using the actual production fork hashes', async () => {
+    const height = 26741865;
+    const orphan = '0x87bee8b998e1d78f2deedb7bfdc4389170702787aeb45a7c0b08e016500015e5';
+    const parent = '0x0c81258b8bb77b959a327a9d451d334c4f4a9d51feae6573bb9b5f13545bcb0f';
+    const replacement = '0x51f5eab3faef8e4edd7fba33e35b83ee19dc748b950d3bd5ea7508e0cae3e7bd';
+    const { storage, processing } = setup({ [height]: [] }, {
+      [height - 1]: { hash: parent, parentHash: hash(0) },
+      [height]: { hash: replacement, parentHash: parent },
+    });
+    await storage.updateLastBlock(height, new Date(0), orphan, parent);
+    await expect(processing.verifySavedCheckpoint(true)).resolves.toMatchObject({ blockNumber: height - 1, blockHash: parent });
+    await processing.processBlock(height);
+    expect(storage.checkpoint).toMatchObject({ blockNumber: height, blockHash: replacement });
+  });
+
+  it.each(['manual replay', 'different parent'])('halts even with a clean-block certificate if there is a %s', async reason => {
+    const { storage, processing } = setup({ [BLOCK]: [] }, {
+      [BLOCK]: { hash: hash(400), parentHash: reason === 'different parent' ? hash(398) : hash(BLOCK - 1) },
+    });
+    await storage.updateLastBlock(BLOCK, new Date(0), hash(BLOCK), hash(BLOCK - 1));
+    if (reason === 'manual replay') await storage.recordManualReplay(storage.checkpoint, BLOCK);
+    await expect(processing.verifySavedCheckpoint(true)).rejects.toBeInstanceOf(CanonicalChainError);
+    expect(storage.checkpoint?.blockHash).toBe(hash(BLOCK));
   });
 
   it("doesn't change anything when a block is processed again", async () => {

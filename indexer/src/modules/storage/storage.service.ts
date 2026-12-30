@@ -13,12 +13,18 @@ import { AppConfigService } from '@/config/config.service';
 import type { EmblemVaultMovement, PendingEmblemVaultMovement } from '@/modules/external-venues/emblem-vault-movement';
 import { getEventKey, getInputEventId, isLegacyEventId } from '@/utils/event-id';
 import { isPng, optimizePng, PNG_OPTIMIZE_MAX } from '@/utils/png-optimize';
+import { trackedDatabaseFetch } from './block-writes';
 
 export interface BlockCheckpoint {
   blockNumber: number;
   blockHash: string | null;
   pendingBlockNumber: number | null;
   pendingBlockHash: string | null;
+  cleanBlockParentHash?: string | null;
+  cleanBlockHash?: string | null;
+  pendingCleanBlockHash?: string | null;
+  manualReplayThrough?: number | null;
+  replayRequiredBlock?: number | null;
 }
 
 @Injectable()
@@ -36,7 +42,8 @@ export class StorageService {
 
     this.supabase = createClient(
       this.configSvc.supabase.url,
-      this.configSvc.supabase.serviceRoleKey
+      this.configSvc.supabase.serviceRoleKey,
+      { global: { fetch: trackedDatabaseFetch, headers: { 'x-indexer-block-proof': '1' } } },
     );
   }
 
@@ -45,7 +52,7 @@ export class StorageService {
    * @param blockNumber - The block number to update to
    * @param createdAt - Timestamp of when this block was processed
    */
-  async updateLastBlock(blockNumber: number, createdAt: Date, blockHash: string): Promise<void> {
+  async updateLastBlock(blockNumber: number, createdAt: Date, blockHash: string, cleanBlockParentHash: string | null = null): Promise<void> {
     const response = await this.supabase
       .from('blocks')
       .upsert({
@@ -53,8 +60,12 @@ export class StorageService {
         blockNumber,
         createdAt,
         blockHash,
+        cleanBlockParentHash,
+        cleanBlockHash: cleanBlockParentHash ? blockHash : null,
         pendingBlockNumber: null,
         pendingBlockHash: null,
+        pendingCleanBlockHash: null,
+        replayRequiredBlock: null,
       });
 
     const { error } = response;
@@ -66,17 +77,60 @@ export class StorageService {
       network: this.configSvc.chain.chainIdL1,
       pendingBlockNumber: blockNumber,
       pendingBlockHash: blockHash,
+      pendingCleanBlockHash: blockHash,
     });
     if (error) throw error;
   }
 
   async getBlockCheckpoint(): Promise<BlockCheckpoint | null> {
     const { data, error } = await this.supabase.from('blocks')
-      .select('blockNumber, blockHash, pendingBlockNumber, pendingBlockHash')
+      .select('blockNumber, blockHash, pendingBlockNumber, pendingBlockHash, cleanBlockParentHash, cleanBlockHash, pendingCleanBlockHash, manualReplayThrough, replayRequiredBlock')
       .eq('network', this.configSvc.chain.chainIdL1)
       .maybeSingle();
     if (error) throw error;
     return data;
+  }
+
+  async markPendingBlockWrite(blockNumber: number, blockHash: string): Promise<void> {
+    const { data, error } = await this.supabase.from('blocks')
+      .update({ pendingCleanBlockHash: null })
+      .eq('network', this.configSvc.chain.chainIdL1)
+      .eq('pendingBlockNumber', blockNumber)
+      .eq('pendingBlockHash', blockHash)
+      .select('network').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error(`No matching pending block ${blockNumber} to record its writes`);
+  }
+
+  async recordManualReplay(checkpoint: BlockCheckpoint | null, height: number): Promise<void> {
+    if (height < (checkpoint?.blockNumber ?? 0) || height <= (checkpoint?.manualReplayThrough ?? 0)) return;
+    const { error } = await this.supabase.from('blocks').upsert({
+      network: this.configSvc.chain.chainIdL1,
+      manualReplayThrough: height,
+    });
+    if (error) throw error;
+  }
+
+  async recoverCleanBlock(checkpoint: BlockCheckpoint, parent?: { hash: string; createdAt: Date }): Promise<void> {
+    const update = this.supabase.from('blocks').update({
+      ...(parent ? {
+        blockNumber: checkpoint.blockNumber - 1, blockHash: parent.hash,
+        createdAt: parent.createdAt, cleanBlockParentHash: null, cleanBlockHash: null,
+        replayRequiredBlock: checkpoint.blockNumber,
+      } : {}),
+      pendingBlockNumber: null, pendingBlockHash: null, pendingCleanBlockHash: null,
+    }).eq('network', this.configSvc.chain.chainIdL1)
+      .eq('blockNumber', checkpoint.blockNumber)
+      .eq('blockHash', checkpoint.blockHash)
+      .or(`manualReplayThrough.is.null,manualReplayThrough.lt.${parent ? checkpoint.blockNumber : checkpoint.pendingBlockNumber}`);
+    const guarded = parent
+      ? update.eq('cleanBlockHash', checkpoint.blockHash).eq('cleanBlockParentHash', parent.hash)
+        .is('pendingBlockNumber', null).is('pendingBlockHash', null)
+      : update.eq('pendingBlockNumber', checkpoint.pendingBlockNumber)
+        .eq('pendingBlockHash', checkpoint.pendingBlockHash).eq('pendingCleanBlockHash', checkpoint.pendingBlockHash);
+    const { data, error } = await guarded.select('network').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('L1 checkpoint changed during clean-block recovery');
   }
 
   /**

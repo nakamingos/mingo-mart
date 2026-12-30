@@ -8,7 +8,7 @@ import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
+import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, shareReplay, startWith, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -149,18 +149,17 @@ export class DataService {
    * Sets up real-time listener for new blocks
    */
   listenForBlocks(): Observable<number> {
-    const blockQuery = supabase
+    const latest$ = defer(() => from(supabase
       .from('blocks')
       .select('blockNumber')
-      .eq('network', environment.chainId);
-
-    // Initial fetch
-    const initial$ = from(blockQuery).pipe(
-      map((res: any) => res.data[0]?.blockNumber || 0)
+      .eq('network', environment.chainId)
+    )).pipe(
+      filter(({ error }) => !error),
+      map(({ data }) => data?.[0]?.blockNumber ?? 0),
+      catchError(() => EMPTY),
     );
 
-    // Realtime changes
-    const changes$ = new Observable<number>(subscriber => {
+    return new Observable<number | null>(subscriber => {
       const channel = this.openChannel('blocks')
         .on(
           'postgres_changes',
@@ -174,12 +173,15 @@ export class DataService {
             subscriber.next(payload.new.blockNumber);
           }
         )
-        .subscribe();
+        .subscribe(status => {
+          if (status === 'SUBSCRIBED') subscriber.next(null);
+        });
 
       return () => channel.unsubscribe();
-    });
-
-    return merge(initial$, changes$).pipe(
+    }).pipe(
+      startWith(null),
+      switchMap(block => block === null ? latest$ : of(block)),
+      distinctUntilChanged(),
       share()
     );
   }
@@ -455,15 +457,16 @@ export class DataService {
     if (!slug) return of([]);
     const group = isGroupSlug(slug);
 
-    const rpcFetch$ = from(
+    const rpcFetch$ = defer(() => from(
       group
         ? supabase.rpc('fetch_group_with_listings_and_bids', { p_group: slug })
         : supabase.rpc(
           'fetch_ethscriptions_with_listings_and_bids' + this.suffix,
           { collection_slug: slug }
         )
-    ).pipe(
-      map((res: any) => res.data),
+    )).pipe(
+      filter(({ error }) => !error),
+      map((res: any) => res.data ?? []),
       map((res: any[]) => res.map((item: any) => {
         return {
           ...item.ethscription.ethscription,
@@ -482,13 +485,15 @@ export class DataService {
         }
       })),
       switchMap((res: any) => group ? this.withItemCollections(res) : this.attributesSvc.addAttributes(slug, res)),
+      catchError(error => {
+        console.warn('Could not refresh market data', { slug, error });
+        return EMPTY;
+      }),
     ) as Observable<any>;
 
-    return merge(
-      rpcFetch$,
-      this.watchEthscriptionsBySlug(slug).pipe(
-        switchMap(() => rpcFetch$)
-      )
+    return merge(this.watchEthscriptionsBySlug(slug), this.watchBidsAndListings()).pipe(
+      startWith(undefined),
+      switchMap(() => rpcFetch$),
     );
   }
 
@@ -769,8 +774,11 @@ export class DataService {
       this.bidsAndListings$ = new Observable<void>((subscriber) => {
         const channel = this.openChannel('bids_and_listings')
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auctionBids' + this.suffix }, () => subscriber.next())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'bids' + this.suffix }, () => subscriber.next())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' + this.suffix }, () => subscriber.next())
-          .subscribe();
+          .subscribe(status => {
+            if (status === 'SUBSCRIBED') subscriber.next();
+          });
 
         return () => {
           channel.unsubscribe();
@@ -1357,7 +1365,12 @@ export class DataService {
           // Real-time updates for events
           this.watchEventsByHashId(hashId).pipe(
             debounceTime(300),
-            switchMap(() => fetch$)
+            switchMap(() => fetch$.pipe(
+              catchError(error => {
+                console.warn('Could not refresh item', { hashId, error });
+                return EMPTY;
+              }),
+            )),
           ),
           // After this wallet's own transaction on the item completes, re-fetch every 3 seconds for
           // about 20 seconds while the indexer catches up, in case a realtime message was missed.
@@ -1381,7 +1394,13 @@ export class DataService {
             prev?.consensus === curr?.consensus &&
             prev?.owner === curr?.owner &&
             prev?.wrap?.owner === curr?.wrap?.owner &&
-            prev?.listing?.minValue === curr?.listing?.minValue
+            prev?.listing?.minValue === curr?.listing?.minValue &&
+            prev?.listing?.listedBy === curr?.listing?.listedBy &&
+            prev?.listing?.toAddress === curr?.listing?.toAddress &&
+            prev?.externalListing?.venue === curr?.externalListing?.venue &&
+            prev?.externalListing?.createdAt === curr?.externalListing?.createdAt &&
+            prev?.externalListing?.minValue === curr?.externalListing?.minValue &&
+            prev?.externalListing?.bundleSize === curr?.externalListing?.bundleSize
           )
         );
 
@@ -1413,7 +1432,12 @@ export class DataService {
             subscriber.next();
           }
         )
-        .subscribe();
+        .on('postgres_changes', {
+          event: '*', schema: 'public', table: 'listings' + this.suffix, filter: `hashId=eq.${hashId}`,
+        }, () => subscriber.next())
+        .subscribe(status => {
+          if (status === 'SUBSCRIBED') subscriber.next();
+        });
 
       return () => {
         channel.unsubscribe();
@@ -1897,21 +1921,19 @@ export class DataService {
           if (payload.new?.auctionHouse && payload.new.auctionHouse !== environment.auctionHouseAddress) return;
           subscriber.next();
         })
-        .subscribe();
+        .subscribe(status => {
+          if (status === 'SUBSCRIBED') subscriber.next();
+        });
 
       return () => {
         channel.unsubscribe();
         this.auctionChannels.delete(auctionId);
       };
-    }).pipe(
-      share()
-    );
-
-    const watchStream$ = merge(
-      this.fetchAuctionBids(auctionId),
-      channel$.pipe(
-        switchMap(() => this.fetchAuctionBids(auctionId))
-      )
+    });
+    const watchStream$ = channel$.pipe(
+      startWith(undefined),
+      switchMap(() => this.fetchAuctionBids(auctionId)),
+      shareReplay({ bufferSize: 1, refCount: true }),
     );
 
     this.auctionChannels.set(auctionId, watchStream$);
@@ -1929,7 +1951,9 @@ export class DataService {
       .eq('auctionId', auctionId);
 
     return from(query).pipe(
-      map((res: any) => res.data.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()))
+      filter(({ error }) => !error),
+      map(res => (res.data ?? []).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())),
+      catchError(() => EMPTY),
     );
   }
 

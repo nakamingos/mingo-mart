@@ -38,6 +38,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -47,6 +49,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        id: image
         with:
           context: .
           file: indexer/Dockerfile
@@ -54,7 +57,9 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
-          labels: org.opencontainers.image.source=https://github.com/nakamingos/mingo-mart
+          labels: |
+            org.opencontainers.image.source=https://github.com/nakamingos/mingo-mart
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -63,8 +68,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Update the relay server
+        shell: bash
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          RELEASE_REVISION: ${{ github.sha }}
+          RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
@@ -72,4 +80,6 @@ jobs:
           # The droplet's host key, so the connection can't be pointed at another machine
           echo "$SERVER ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGHudCn1B8pNLfaAkT0afRce0NrtgVxRsG7IUMADTBbq" > ~/.ssh/known_hosts
           # The key can only run deploy.sh, whatever command is sent
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "root@$SERVER" deploy
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "root@$SERVER" deploy "$RELEASE_REVISION" "$RELEASE_DIGEST" | tee "$RUNNER_TEMP/indexer-deploy.log"
+          grep -Fx "Verified indexer release $RELEASE_REVISION $RELEASE_DIGEST" "$RUNNER_TEMP/indexer-deploy.log"

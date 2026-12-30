@@ -95,7 +95,8 @@ Run these from `/opt/mingomart/indexer/deploy`:
 
 | What | Command |
 | --- | --- |
-| Update to the latest image | `./deploy.sh` (GitHub Actions does this on each push) |
+| Deploy the current development release | `./deploy.sh` (requires a published image for the commit) |
+| Restore a verified release | `./deploy.sh rollback` |
 | Restart | `docker compose restart indexer` |
 | Stop everything | `docker compose down` |
 | Logs | `docker compose logs -f --tail 200 indexer` |
@@ -111,12 +112,29 @@ Pushing to `development` deploys the relay when the push changes anything under 
 
 1. It builds the image from `indexer/Dockerfile` and pushes it to
    `ghcr.io/nakamingos/mingomart-indexer`, tagged `latest` and with the commit hash.
-2. It connects to the server over SSH and runs `deploy.sh`. The script pulls the repo, pulls the
-   new image, restarts the indexer, and reloads Caddy.
+2. It sends the commit and image digest to the server over SSH. Under a host lock, `deploy.sh`
+   checks the image revision and stages the matching Compose and Caddy files. It checks required
+   database endpoints and validates the Caddyfile before restarting the indexer.
+3. The deploy succeeds when Caddy reloads, the mainnet checkpoint advances after the restart, and
+   the public Socket.IO handshake succeeds. The host records the current and previous verified
+   releases in `/var/lib/mingomart-deploy`.
 
 Progress shows in the repo's **Actions** tab, which also has **Run workflow** for running it by
 hand. Sales that happen during the restart aren't lost, because the indexer resumes from the last
 block in the database.
+
+### Failed deploy and rollback
+
+Apply required database migrations before deploying code that uses them. The deploy checks the
+API schema with the indexer's role. Migrations and historical replays run separately from the
+deployment.
+
+If the deploy fails after starting the replacement, inspect the Compose logs before choosing to
+roll forward or run `./deploy.sh rollback` on the host. A rollback restores the last verified
+release after a failed replacement, or the previous verified release after a successful deploy.
+It runs the same release checks and keeps the shared Compose volumes and production database.
+Check that the chosen image is compatible with the deployed schema before rolling back, then
+reconcile any blocks processed during the rollback window if the older image wrote them differently.
 
 ### Setup (once)
 
@@ -148,14 +166,5 @@ block in the database.
 If the server's host key ever changes (for example on a new droplet), update the `known_hosts`
 line in the workflow. It must match `ssh-keyscan -t ed25519 relay.mingomart.nakamingos.io`.
 
-### Building on the server instead
-
-If GitHub Actions is unavailable, build the image on the server. This takes a few minutes and
-uses swap:
-
-```bash
-cd /opt/mingomart/indexer/deploy
-git -C /opt/mingomart pull
-docker build -f /opt/mingomart/indexer/Dockerfile -t ghcr.io/nakamingos/mingomart-indexer:latest /opt/mingomart
-docker compose up -d
-```
+If GitHub Actions is unavailable, an operator can restore a previously verified release with
+`./deploy.sh rollback`.

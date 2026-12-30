@@ -8,7 +8,7 @@
 services:
   indexer:
     # Built by GitHub Actions from indexer/Dockerfile (.github/workflows/deploy-indexer.yml)
-    image: ghcr.io/nakamingos/mingomart-indexer:latest
+    image: ${INDEXER_IMAGE:-ghcr.io/nakamingos/mingomart-indexer:latest}
     restart: unless-stopped
     env_file: .env.server
     environment:

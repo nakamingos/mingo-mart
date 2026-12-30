@@ -16,7 +16,8 @@
   "assets": {
     "directory": "./dist/site",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    "html_handling": "none",
+    "not_found_handling": "none",
     // Page requests need previews and crawler checks; files go directly to assets.
     "run_worker_first": [
       "/*",

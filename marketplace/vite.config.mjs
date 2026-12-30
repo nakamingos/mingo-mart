@@ -10,7 +10,7 @@ import angular from "@analogjs/vite-plugin-angular";
 import { visualizer } from "rollup-plugin-visualizer";
 import checker from "vite-plugin-checker";
 
-import { environmentSetupPlugin, coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin, zoneAsyncPlugin } from "./vite-plugins/index.js";
+import { coinbaseExclusionPlugin, htmlRenamingPlugin, pwaPlugin, zoneAsyncPlugin } from "./vite-plugins/index.js";
 
 import fs from "fs";
 
@@ -98,20 +98,10 @@ export default defineConfig(({ command, mode }) => {
   const sourceEnvPath = resolve(import.meta.dirname, `src/environments/${targetEnvFile}`);
   const destEnvPath = resolve(import.meta.dirname, `src/environments/environment.ts`);
 
-  console.log(`🌍 Environment: ${targetEnvFile} → environment.ts`);
-
-  // Verify environment file exists
   if (!fs.existsSync(sourceEnvPath)) {
     console.error(`❌ Environment file not found: ${sourceEnvPath}`);
     process.exit(1);
   }
-
-  // Create environment.ts for TypeScript checker
-  if (fs.existsSync(destEnvPath)) {
-    fs.unlinkSync(destEnvPath);
-  }
-  fs.copyFileSync(sourceEnvPath, destEnvPath);
-  console.log(`✅ Created environment.ts from ${targetEnvFile} (initial)`);
 
   // Development mode flag for performance optimizations
   const isDevMode = mode.startsWith("dev");
@@ -210,6 +200,7 @@ export default defineConfig(({ command, mode }) => {
         entryFile: resolve(import.meta.dirname, "src/main.ts"),
         tsconfig: resolve(import.meta.dirname, "tsconfig.app.json"),
         workspaceRoot: import.meta.dirname,
+        fileReplacements: [{ replace: destEnvPath, with: sourceEnvPath }],
         // Off: with Analog 2.9 and Angular 22, swapping components in place breaks the market page in
         // development (Angular assertion errors, missing component styles). Saving reloads the page.
         liveReload: false,
@@ -219,7 +210,6 @@ export default defineConfig(({ command, mode }) => {
       zoneAsyncPlugin(),
 
       // Environment setup plugin
-      environmentSetupPlugin(mode),
 
       // Coinbase exclusion plugin (fuck coinbase)
       coinbaseExclusionPlugin(),

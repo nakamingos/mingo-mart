@@ -10,7 +10,8 @@ import { appConfig } from '../src/environments/app.js';
  */
 export function pwaPlugin(isDevMode = false) {
   return VitePWA({
-    registerType: 'autoUpdate',
+    registerType: 'prompt',
+    injectRegister: false,
     filename: 'sw.js',
     includeAssets: ['favicon.ico', 'manifest.webmanifest'],
     manifestFilename: 'manifest.webmanifest',
@@ -18,6 +19,8 @@ export function pwaPlugin(isDevMode = false) {
     workbox: {
       // Force cache clearing when app version changes
       cleanupOutdatedCaches: true,
+      clientsClaim: true,
+      navigateFallbackDenylist: [/^\/(assets|banners|collections|fonts|groups|icons|venues)\//, /\.(?:m?js|css|wasm|map)(?:\?|$)/i],
       // Add version to cache names to force invalidation on version bump
       cacheId: `mingomart-v${appConfig.version}`,
       // Increase file size limit to handle large bundles

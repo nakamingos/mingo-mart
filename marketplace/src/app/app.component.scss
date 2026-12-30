@@ -1,6 +1,24 @@
 @use '@scss/abstracts/variables' as *;
 @use '@scss/abstracts/mixins' as *;
 
+.reload-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color: #101010;
+  background: #c4ff00;
+
+  button {
+    border: 1px solid currentColor;
+    padding: 0.4rem 1rem;
+    color: inherit;
+    background: transparent;
+  }
+}
+
 main {
   min-height: calc(100vh - 21rem);
   padding-bottom: 8rem;

@@ -1,6 +1,13 @@
 <div class="header-backdrop"></div>
 <app-header />
 
+@if (updates.needsReload()) {
+  <aside class="reload-notice" aria-label="Marketplace update">
+    <span role="status">Reload to get the latest marketplace. Finish any wallet action first.</span>
+    <button type="button" (click)="updates.reload()" [disabled]="updates.refreshing()">Reload</button>
+  </aside>
+}
+
 <!-- <section
   class="collections-menu"
   waIntersectionObserver>

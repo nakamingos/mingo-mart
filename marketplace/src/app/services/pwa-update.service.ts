@@ -1,38 +1,62 @@
-import { Injectable } from '@angular/core';
-import { SwUpdate } from '@angular/service-worker';
-import { interval } from 'rxjs';
+import { Injectable, signal } from '@angular/core';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class PwaUpdateService {
-  constructor(private swUpdate: SwUpdate) {
-    if (swUpdate.isEnabled) {
-      // Check for updates every 5 minutes
-      interval(5 * 60 * 1000).subscribe(() => swUpdate.checkForUpdate());
+  readonly needsReload = signal(false);
+  readonly refreshing = signal(false);
 
-      // Handle available updates
-      swUpdate.versionUpdates.subscribe(event => {
-        if (event.type === 'VERSION_READY') {
-          // Prompt user to update
-          // if (confirm('A new version is available. Would you like to update?')) {
-          //   window.location.reload();
-          // }
-        }
+  private registration?: ServiceWorkerRegistration;
+  private reloadTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    window.addEventListener('vite:preloadError', () => this.needsReload.set(true));
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+
+    const workers = navigator.serviceWorker;
+    let previousController = workers.controller;
+    workers.addEventListener('controllerchange', () => {
+      if (this.refreshing()) {
+        this.reloadPage();
+      } else if (previousController) {
+        this.needsReload.set(true);
+      }
+      previousController = workers.controller;
+    });
+
+    void workers.register('/sw.js').then(registration => {
+      this.registration = registration;
+      this.checkWaitingWorker(registration);
+      registration.addEventListener('updatefound', () => {
+        registration.installing?.addEventListener('statechange', () => this.checkWaitingWorker(registration));
       });
 
-      // Handle unrecoverable state
-      swUpdate.unrecoverable.subscribe(event => {
-        alert('An error occurred that we cannot recover from:\n' + event.reason +
-              '\n\nPlease reload the page.');
+      // Long-lived tabs may never navigate again. Check when the user comes back and periodically.
+      const check = () => { void registration.update().catch(() => {}); };
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
       });
-    }
+      setInterval(check, 5 * 60 * 1000);
+    }).catch(error => console.warn('Service worker registration failed', error));
   }
 
-  public async checkForUpdate(): Promise<void> {
-    if (!this.swUpdate.isEnabled) {
-      return Promise.resolve();
+  reload(): void {
+    if (this.refreshing()) return;
+    this.refreshing.set(true);
+    const waiting = this.registration?.waiting;
+    if (!waiting) {
+      this.reloadPage();
+      return;
     }
-    await this.swUpdate.checkForUpdate();
+    this.reloadTimer = setTimeout(() => this.reloadPage(), 5000);
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+  }
+
+  private checkWaitingWorker(registration: ServiceWorkerRegistration): void {
+    if (registration.waiting && navigator.serviceWorker.controller) this.needsReload.set(true);
+  }
+
+  private reloadPage(): void {
+    clearTimeout(this.reloadTimer);
+    window.location.reload();
   }
 }

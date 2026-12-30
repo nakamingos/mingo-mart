@@ -33,6 +33,26 @@ test('normal collection and wallet visits use the app without fetching a preview
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test('only page requests fall back to the shell after an asset miss', async () => {
+  const ASSETS = { fetch: mock.fn(async (request: Request) => {
+    if (new URL(request.url).pathname !== '/index.html') return new Response(null, { status: 404 });
+    return new Response(request.method === 'HEAD' ? null : '<app-root></app-root>');
+  }) };
+  for (const path of ['/scribed-bricks/market/listings', '/scribed-bricks/market/nakamingos.eth']) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`, {
+      headers: { 'sec-fetch-mode': 'navigate' },
+    }), { ASSETS });
+    assert.equal(await response.text(), '<app-root></app-root>');
+  }
+  for (const path of ['/assets/old.js', '/old.css', '/old.wasm', '/old.svg']) {
+    const response = await worker.fetch(new Request(`https://mingomart.net${path}`), { ASSETS });
+    assert.equal(response.status, 404);
+  }
+  const head = await worker.fetch(new Request('https://mingomart.net/scribed-bricks', { method: 'HEAD' }), { ASSETS });
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+});
+
 test('collection bots receive the relay card, including legacy collection URLs', async () => {
   const fetch = mock.method(globalThis, 'fetch', async () => new Response('<title>Collection card</title>'));
   const ASSETS = assets();

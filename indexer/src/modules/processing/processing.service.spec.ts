@@ -144,6 +144,28 @@ describe('ProcessingService', () => {
     expect(storage.owner).toBe(BOB);
   });
 
+  it('waits for the checkpoint and retries it without reprocessing transactions', async () => {
+    const { storage, processing, laterStep } = setup({ [BLOCK]: [transferTxn(1, ALICE, BOB)] });
+    let finishCheckpoint: () => void;
+    let reportRetry: () => void;
+    const retryStarted = new Promise<void>(resolve => { reportRetry = resolve; });
+    const checkpoint = jest.spyOn(storage, 'updateLastBlock')
+      .mockRejectedValueOnce(new Error('Database unavailable'))
+      .mockImplementationOnce(() => new Promise<void>(resolve => {
+        finishCheckpoint = resolve;
+        reportRetry();
+      }));
+    const finished = jest.fn();
+    const job = processing.processBlock(BLOCK).then(finished);
+
+    await Promise.race([job, retryStarted]);
+    expect(checkpoint).toHaveBeenCalledTimes(2);
+    expect(finished).not.toHaveBeenCalled();
+    finishCheckpoint();
+    await job;
+    expect(laterStep).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't change anything when a block is processed again", async () => {
     const { storage, processing } = setup({ [BLOCK]: [transferTxn(1, ALICE, BOB), transferTxn(2, BOB, CAROL)] });
 

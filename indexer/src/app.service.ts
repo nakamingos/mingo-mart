@@ -38,23 +38,20 @@ export class AppService implements OnModuleInit {
   }
 
   /**
-   * Starts the indexer process.
-   *
-   * @returns A promise that resolves when the indexer process is started.
-   * @description This function starts the indexer process by clearing the queue, starting the backfill, and starting the block watcher. If an error occurs, the function will restart the indexer process.
+   * Backfill from the saved checkpoint, then poll from the next unqueued height.
    */
   async startIndexer(): Promise<void> {
     try {
       await this.utilSvc.delay(10000);
       await this.blockQueue.pauseQueue();
 
-      let startBlock = (await this.storageSvc.getLastBlock(this.configSvc.chain.chainIdL1));
+      let startBlock = await this.storageSvc.getLastBlock(this.configSvc.chain.chainIdL1);
       // A fresh local chain has no saved block yet, and resuming 10 blocks back can go below 1.
       // Start at 1: genesis has no transactions, and block 0 can't be requested by number.
       if (this.configSvc.chain.chainIdL1 === LOCAL_CHAIN_ID) startBlock = Math.max(1, startBlock ?? 1);
-      await this.startBackfill(startBlock);
+      const nextBlock = await this.startBackfill(startBlock);
       await this.blockQueue.resumeQueue();
-      await this.startPolling();
+      await this.startPolling(nextBlock);
 
     } catch (error) {
       Logger.error(error);
@@ -65,57 +62,46 @@ export class AppService implements OnModuleInit {
   /**
    * Starts the backfill process from a specified block number.
    *
-   * @param startBlock - The block number to start the backfill from.
-   * @returns A Promise that resolves when the backfill process is complete.
+   * @param startBlock - The first block to enqueue, or null to start at the current head.
+   * @returns The next height to enqueue after backfill.
    * @throws An error if the start block is greater than the latest block.
    */
-  async startBackfill(startBlock: number): Promise<void> {
+  async startBackfill(startBlock: number | null): Promise<number> {
     const latestBlock = await this.web3SvcL1.getBlock({});
 
     Logger.debug('Starting Backfill');
 
     const latestBlockNum = Number(latestBlock.number);
+    startBlock ??= latestBlockNum;
     if (startBlock > latestBlockNum) throw new Error('RPC Error: Start block is greater than latest block');
 
     while (startBlock < latestBlockNum) {
       await this.addBlockToQueue(startBlock, new Date().getTime());
       startBlock++;
     }
+    return startBlock;
   }
 
   /**
-   * Starts polling for new blocks and adds them to the queue.
-   *
-   * @returns A promise that resolves when the polling is started.
-   * @throws If an error occurs while polling.
+   * Polls the head and enqueues every height in order, including blocks mined during backfill.
    */
-  async startPolling(): Promise<void> {
-    Logger.debug('Starting Block Watcher');
+  async startPolling(nextBlock: number): Promise<void> {
+    const client = this.evmSvc.publicClientL1;
+    Logger.debug(`Polling L1 from block ${nextBlock}`);
 
-    return new Promise((resolve, reject) => {
-      // Watch for new blocks and add them to the queue
-      const unwatch = this.evmSvc.publicClientL1.watchBlocks({
-        // blockTag: 'safe',
-        emitOnBegin: true,
-        emitMissed: true,
-        includeTransactions: false,
-        onBlock: async (block) => {
-          try {
-            const blockNum = Number(block.number);
-            const timestamp = new Date(Number(block.timestamp) * 1000).getTime();
-            await this.addBlockToQueue(blockNum, timestamp);
-          } catch (error) {
-            unwatch();
-            reject(error); // Reject the promise on error
-          }
-        },
-        onError: (error) => {
-          console.log(error);
-          unwatch(); // Unwatch the blocks
-          reject(error); // Reject the promise on error
+    while (true) {
+      try {
+        const head = Number(await client.getBlockNumber({ cacheTime: 0 }));
+        while (nextBlock <= head) {
+          await this.addBlockToQueue(nextBlock, Date.now());
+          nextBlock++;
         }
-      });
-    });
+      } catch (error) {
+        // Keep the cursor on the failed height so the next poll can resume there.
+        Logger.error(`L1 polling failed at block ${nextBlock}`, error);
+      }
+      await this.utilSvc.delay(client.pollingInterval);
+    }
   }
 
   /**

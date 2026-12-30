@@ -83,8 +83,16 @@ export class ProcessingService {
 
     // Update the block in db
     if (updateBlockDb) {
-      this.storageSvc.updateLastBlock(blockNumber, createdAt);
-      // this.telegramSvc.sendMessage('Status:', `Processed block ${blockNumber} (L1)`);
+      // Keep the queue on this block until its checkpoint is durable.
+      while (true) {
+        try {
+          await this.storageSvc.updateLastBlock(blockNumber, createdAt);
+          break;
+        } catch (error) {
+          Logger.error(`Failed to checkpoint L1 block ${blockNumber}`, error);
+          await this.utilSvc.delay(5000);
+        }
+      }
     }
 
     // Add the block to the processed blocks

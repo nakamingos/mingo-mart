@@ -188,7 +188,8 @@ export class EthscriptionsService {
   async processTransferEvent(
     hashId: string,
     txn: Transaction,
-    createdAt: Date
+    createdAt: Date,
+    paidBatch = false,
   ): Promise<Event | null> {
     const ethscript: Ethscription = await this.storageSvc.checkEthscriptionExistsByHashId(hashId);
     // console.log({ethscript})
@@ -226,7 +227,11 @@ export class EthscriptionsService {
     };
 
     // Save the event first. Once the owner changes, a retry would see this transfer as invalid.
-    await this.storageSvc.addEvents([event]);
+    if (paidBatch) {
+      event.value = await this.storageSvc.savePaidNativeBatchTransfer(event);
+    } else {
+      await this.storageSvc.addEvents([event]);
+    }
     await this.storageSvc.updateEthscriptionOwner(hashId, ethscript.owner, event.to);
     Logger.log(
       `Updated ethscription owner to ${event.to} (Transfer event)`,
@@ -406,7 +411,8 @@ export class EthscriptionsService {
     const validItems = await this.storageSvc.checkEthscriptionsExistsByHashIds(allHashes);
 
     if (!validItems?.length) return [];
-    const validHashes = validItems.map((item) => item.hashId);
+    const indexed = new Set(validItems.map(item => item.hashId.toLowerCase()));
+    const validHashes = [...new Set(allHashes.map(hash => hash.toLowerCase()))].filter(hash => indexed.has(hash));
 
     const events = [];
     Logger.debug(
@@ -416,7 +422,7 @@ export class EthscriptionsService {
 
     for (let i = 0; i < validHashes.length; i++) {
       const hashId = validHashes[i].toLowerCase();
-      const event = await this.processTransferEvent(hashId, txn, createdAt);
+      const event = await this.processTransferEvent(hashId, txn, createdAt, txn.value > 0n);
       if (event) events.push(event);
     }
     return events;

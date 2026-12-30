@@ -180,3 +180,35 @@ describe('ProcessingService', () => {
     expect(storage.events.size).toBe(2);
   });
 });
+
+it('keeps every paid batch transfer and preserves its payment through an owner-write retry', async () => {
+  const second = hash(101);
+  const owners = new Map([[ITEM, ALICE], [second, ALICE]]);
+  const nativeEvents = new Map<string, { txId: string; value: string }>();
+  const paid = jest.fn(async (event: { txId: string; value: string }) => {
+    const prior = nativeEvents.get(event.txId);
+    if (prior) return prior.value;
+    const value = nativeEvents.size ? '0' : event.value;
+    nativeEvents.set(event.txId, { ...event, value });
+    return value;
+  });
+  const update = jest.fn(async (id: string, _previous: string, owner: string) => { owners.set(id, owner); });
+  update.mockRejectedValueOnce(new Error('retry owner write'));
+  const storage = {
+    checkEthscriptionsExistsByHashIds: async () => [{ hashId: second }, { hashId: ITEM }],
+    checkEthscriptionExistsByHashId: async (hashId: string) => ({ hashId, owner: owners.get(hashId) }),
+    hasLaterEvent: async () => false,
+    savePaidNativeBatchTransfer: paid,
+    updateEthscriptionOwner: update,
+  };
+  const service = new EthscriptionsService(
+    null, null, null, storage as any, { possibleBatchTransfer: () => true } as any, null, null, null,
+  );
+  const txn = { ...transferTxn(1, ALICE, BOB).transaction, input: ITEM + second.slice(2), value: 100n };
+  await expect(service.processEsip5(txn as any, new Date(0))).rejects.toThrow('retry owner write');
+  await service.processEsip5(txn as any, new Date(0));
+  await service.processEsip5(txn as any, new Date(0));
+  expect([...owners.values()]).toEqual([BOB, BOB]);
+  expect([...nativeEvents.values()].map(e => e.value)).toEqual(['100', '0']);
+  expect(paid).toHaveBeenCalledTimes(3);
+});

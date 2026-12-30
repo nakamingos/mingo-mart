@@ -942,6 +942,15 @@ export class StorageService {
     );
   }
 
+  async savePaidNativeBatchTransfer(event: db.Event): Promise<string> {
+    const { data, error } = await this.supabase.rpc('save_paid_native_batch_transfer', {
+      p_event: event,
+      p_sepolia: this.suffix === '_sepolia',
+    });
+    if (error) throw error;
+    return data as string;
+  }
+
   /**
    * Gets the keys of events in the same transactions that were saved with old IDs
    * @param events - The events being added

@@ -2,6 +2,7 @@ import { Body, Controller, HttpException, HttpStatus, Post, UseGuards } from "@n
 
 import { AdminService } from './admin.service';
 import { ProcessingService } from '@/modules/processing/processing.service';
+import { serializeIndexedWrite } from '@/modules/processing/indexed-writes';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { ExternalVenuesService } from '@/modules/external-venues/external-venues.service';
 
@@ -32,7 +33,7 @@ export class AdminController {
    */
   @Post('reindex-block')
   async reindexBlock(@Body() body: { blockNumber: number }): Promise<void> {
-    return await this.processingSvc.processBlock(Number(body.blockNumber), false);
+    return serializeIndexedWrite(() => this.processingSvc.processBlock(Number(body.blockNumber), false));
   }
 
   /**
@@ -42,7 +43,7 @@ export class AdminController {
    */
   @Post('reindex-transaction')
   async reindexTransaction(@Body() body: { hash: `0x${string}` }): Promise<void> {
-    return await this.processingSvc.processSingleTransaction(body.hash);
+    return serializeIndexedWrite(() => this.processingSvc.processSingleTransaction(body.hash));
   }
 
   /**
@@ -58,7 +59,7 @@ export class AdminController {
       throw new HttpException('Wrapper token ID is required', HttpStatus.BAD_REQUEST);
     }
 
-    return this.externalVenuesSvc.syncEmblemVaultToken(wrapperTokenId);
+    return serializeIndexedWrite(() => this.externalVenuesSvc.syncEmblemVaultToken(wrapperTokenId));
   }
 
   /**

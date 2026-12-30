@@ -11,18 +11,21 @@ services:
     image: ${INDEXER_IMAGE:-ghcr.io/nakamingos/mingomart-indexer:latest}
     restart: unless-stopped
     env_file: .env.server
+    command: ["flock", "--nonblock", "--no-fork", "/var/lib/indexer-writer/process.lock", "node", "dist/mainnet/src/main.js"]
     environment:
       NODE_ENV: production
       NETWORK: mainnet
       PORT: "3003"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      INDEXER_WRITER_DIRECTORY: /var/lib/indexer-writer
       # Public frontend origins during the Workers/domain migration. Overrides .env.server.
       ALLOWED_ORIGINS: "https://mingomart.nakamingos.io,https://mingo-mart.snepsid.workers.dev,https://mingomart.net"
     depends_on:
       - redis
     volumes:
       - failed:/app/indexer/failed
+      - writer:/var/lib/indexer-writer
 
   redis:
     image: redis:7-alpine
@@ -47,5 +50,6 @@ services:
 volumes:
   redis:
   failed:
+  writer:
   caddy_data:
   caddy_config:

@@ -5,8 +5,16 @@ The relay is the indexer plus Redis, with Caddy in front of it for HTTPS. It ser
 alias. All three run with Docker Compose on one droplet,
 which is DigitalOcean's name for a virtual server.
 
-Run only one mainnet indexer against the production database at a time. Don't run
-`yarn start:mainnet` locally against prod while the server is running.
+The mainnet Compose service takes a filesystem lock in the persistent `writer` volume and
+claims network 1 in the database before starting its listeners. A second process sharing
+that volume cannot take the filesystem lock. A replacement host with a different identity
+cannot take the database claim. Keep the writer volume with the server across restarts.
+
+For a host move, first stop and disable the old indexer. Move the writer volume with the
+other server state, or have the database operator remove the old network 1 row from
+`indexer_writer_claims` before starting the new host. Keep the old process stopped throughout
+the handoff. If rolling back to a release that predates the guard, use the same host and
+make sure no other indexer is running.
 
 ## 1. Create the droplet
 
@@ -98,7 +106,7 @@ Run these from `/opt/mingomart/indexer/deploy`:
 | Deploy the current development release | `./deploy.sh` (requires a published image for the commit) |
 | Restore a verified release | `./deploy.sh rollback` |
 | Restart | `docker compose restart indexer` |
-| Stop everything | `docker compose down` |
+| Stop everything | `docker compose down` (keep the named volumes) |
 | Logs | `docker compose logs -f --tail 200 indexer` |
 | Status | `docker compose ps` |
 

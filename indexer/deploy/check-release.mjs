@@ -3,6 +3,7 @@ const requiredPaths = [
   '/emblem_vault_pending',
   '/emblem_vault_resolved',
   '/indexed_payment_fills',
+  '/indexer_writer_claims',
   '/rpc/apply_market_listing_event',
   '/rpc/apply_opensea_listing_change',
   '/rpc/apply_emblem_vault_movement',

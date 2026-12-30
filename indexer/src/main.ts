@@ -4,6 +4,7 @@ import { Logger } from '@nestjs/common';
 import { AppModule } from '@/app.module';
 
 import { AppConfigService } from '@/config/config.service';
+import { claimWriter } from '@/config/claim-writer';
 import { CustomLogger } from '@/modules/shared/services/logger.service';
 
 function formatUnhandledReason(reason: unknown): string {
@@ -48,6 +49,7 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
   const configSvc = app.get(AppConfigService);
+  await claimWriter(configSvc);
 
   app.enableCors({
     origin: (origin: string, callback: (err: Error | null, allow?: boolean) => void) => {

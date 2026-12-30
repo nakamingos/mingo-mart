@@ -1,40 +1,40 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectQueue, OnQueueActive, OnQueueCompleted, OnQueueError, OnQueueFailed, OnQueuePaused, OnQueueResumed, OnQueueWaiting, Process, Processor } from '@nestjs/bull';
-import { Job, Queue } from 'bull';
+import { OnQueueActive, OnQueueCompleted, OnQueueError, OnQueuePaused, OnQueueResumed, OnQueueWaiting, Process, Processor } from '@nestjs/bull';
+import { Job } from 'bull';
+import { setTimeout } from 'node:timers/promises';
 
 import { BLOCK_PROCESSING_QUEUE } from '../constants/queue.constants';
 
 import { ProcessingService } from '@/modules/processing/processing.service';
+import { serializeIndexedWrite } from '@/modules/processing/indexed-writes';
 
 @Injectable()
 @Processor(BLOCK_PROCESSING_QUEUE)
 export class BlockQueueService {
 
   constructor(
-    @InjectQueue(BLOCK_PROCESSING_QUEUE) private readonly blockQueue: Queue,
     private readonly processSvc: ProcessingService
   ) {}
 
   @Process({ name: 'BlockNumQueue', concurrency: 1 })
   async handleBlockNumberQueue(job: Job<any>) {
     const { blockNum } = job.data;
-    await this.processSvc.processBlock(blockNum);
+    await serializeIndexedWrite(async () => {
+      while (true) {
+        try {
+          await this.processSvc.processBlock(blockNum);
+          return;
+        } catch (error) {
+          Logger.error(`Failed to process L1 block ${blockNum}`, error);
+          await setTimeout(5000);
+        }
+      }
+    });
   }
 
   @OnQueueCompleted({ name: 'BlockNumQueue' })
   async onCompleted(job: Job<any>) {
     // Logger.debug(`Completed job ${job.id}`);
-  }
-
-  @OnQueueFailed({ name: 'BlockNumQueue' })
-  async onBlockFailed(job: Job<any>, error: Error) {
-    const { blockNum } = job.data;
-
-    Logger.error('❌', `Failed job ${job.id} with error ${error}`);
-    this.blockQueue.pause();
-
-    await this.processSvc.retryBlock(blockNum);
-    this.blockQueue.resume();
   }
 
   @OnQueueError({ name: 'BlockNumQueue' })

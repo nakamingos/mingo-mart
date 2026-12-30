@@ -119,7 +119,7 @@ export class AdminService implements OnModuleInit {
 
     for (const transfer of transfers) {
       // This indexer's own endpoint, so it re-indexes on the chain this instance serves
-      await fetch(`http://127.0.0.1:${this.configSvc.port}/admin/reindex-transaction`, {
+      const response = await fetch(`http://127.0.0.1:${this.configSvc.port}/admin/reindex-transaction`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -127,6 +127,9 @@ export class AdminService implements OnModuleInit {
         },
         body: JSON.stringify({ hash: transfer.transaction_hash })
       });
+      if (!response.ok) throw new HttpException(
+        `Could not replay ${transfer.transaction_hash}`, response.status,
+      );
 
       await new Promise(resolve => setTimeout(resolve, 1000));
     }

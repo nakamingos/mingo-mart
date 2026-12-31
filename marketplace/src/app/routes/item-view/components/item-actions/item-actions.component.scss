@@ -237,6 +237,70 @@ button,
   }
 }
 
+.vault-transfer {
+  input[type='text'] {
+    font-family: monospace;
+    font-size: 1rem;
+  }
+
+  .vault-description {
+    margin: 0 0 1rem;
+  }
+
+  .vault-contents {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: .75rem;
+    max-height: 19rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+
+    li {
+      display: grid;
+      justify-items: center;
+      align-content: start;
+      gap: .25rem;
+      font-size: .85rem;
+      font-weight: 600;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    img {
+      display: block;
+      width: 3.75rem;
+      height: 3.75rem;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: rgba(var(--black), .12);
+    }
+
+    .vault-collection {
+      font-weight: 400;
+    }
+  }
+
+  .vault-recipient {
+    margin: 0 0 .75rem;
+    font-size: .875rem;
+  }
+
+  .form-actions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    column-gap: .75rem;
+
+    button {
+      white-space: normal;
+
+      &:disabled {
+        opacity: .5;
+      }
+    }
+  }
+}
+
 .cooldown-wrapper {
   position: absolute;
   z-index: 2;

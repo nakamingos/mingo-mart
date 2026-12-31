@@ -66,6 +66,7 @@ test('OpenSea checkout charges once per vault and requires review when its token
   const reviewed = { ...row, members: [a.selected, b.selected] };
   assert.ok(sameBasket([reviewed], [{ ...reviewed, members: [b.selected, a.selected] }]));
   assert.ok(!sameBasket([reviewed], [{ ...reviewed, members: [a.selected] }]));
+  assert.ok(!sameBasket([reviewed], [{ ...reviewed, members: [a.selected, { ...b.selected, hashId: 'other' }] }]));
   assert.ok(!sameBasket([reviewed], [{ ...reviewed, vault: { ...row.vault, tokenId: '2' } }]));
   assert.ok(!sameBasket([reviewed], [{ ...reviewed, vault: { ...row.vault, selected: ['a'] } }]));
 });

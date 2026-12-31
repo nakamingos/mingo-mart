@@ -1152,11 +1152,16 @@ export class Web3Service {
    * @param toAddress The recipient address
    * @returns Promise resolving to the transaction hash if successful
    */
-  async transferWrapper(contract: string, tokenId: string, toAddress: string, expectedOwner?: string): Promise<string | undefined> {
+  async transferWrapper(
+    contract: string, tokenId: string, toAddress: string, expectedOwner: string | WalletIntent, assertPreview?: () => void,
+  ): Promise<string | undefined> {
     if (!contract || !tokenId) throw new Error('No wrapper');
     if (!toAddress) throw new Error('No address provided');
 
-    await this.switchNetwork();
+    const wallet = typeof expectedOwner === 'string' ? undefined : expectedOwner;
+    const owner = typeof expectedOwner === 'string' ? expectedOwner : expectedOwner.address;
+    assertPreview?.();
+    await this.prepareSigner(wallet);
 
     const chainId = getChainId(this.config);
     const walletClient = await getWalletClient(this.config, { chainId });
@@ -1164,7 +1169,8 @@ export class Web3Service {
     if (!publicClient) throw new Error('No public client');
 
     const account = walletClient?.account?.address as `0x${string}`;
-    if (expectedOwner && account.toLowerCase() !== expectedOwner) throw new Error('Wallet changed');
+    if (account?.toLowerCase() !== owner || this.getCurrentAddress()?.toLowerCase() !== owner) throw new Error('Wallet changed');
+    if (wallet) this.assertWallet(wallet, account);
     const { request } = await publicClient.simulateContract({
       address: contract as `0x${string}`,
       abi: erc721Abi,
@@ -1172,6 +1178,9 @@ export class Web3Service {
       args: [account, toAddress as `0x${string}`, BigInt(tokenId)],
       account,
     });
+    assertPreview?.();
+    if (wallet) this.assertWallet(wallet, account);
+    if (getChainId(this.config) !== chainId || this.getCurrentAddress()?.toLowerCase() !== owner) throw new Error('Wallet or network changed.');
     return await walletClient?.writeContract(request);
   }
 

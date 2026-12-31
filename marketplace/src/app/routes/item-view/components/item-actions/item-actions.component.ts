@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, input, linkedSignal, QueryList, signal, untracked, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, QueryList, signal, untracked, ViewChild, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -6,16 +6,19 @@ import { HttpClient } from '@angular/common/http';
 
 import { Store } from '@ngrx/store';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, catchError, combineLatest, concat, distinctUntilChanged, filter, firstValueFrom, from, map, of, shareReplay, switchMap, timer } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, concat, distinctUntilChanged, filter, firstValueFrom, from, map, of, shareReplay, startWith, switchMap, timer } from 'rxjs';
 import { getAccount, signTypedData } from '@wagmi/core';
+import { zeroAddress } from 'viem';
 
 import { MarketItem } from '@/models/db';
 import { GlobalState, Notification } from '@/models/global-state';
 
 import { TippyDirective } from '@/directives/tippy.directive';
-import { Web3Service, WalletRoutedTransactionError } from '@/services/web3.service';
+import { Web3Service, WalletRoutedTransactionError, type WalletIntent } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
 import { DataService } from '@/services/data.service';
+import { sameVaultMembers } from '@/utils/transaction-guards';
+import { type VaultMember, type VaultSelection } from '@/utils/vault-transfer';
 
 import { selectConfig, selectCooldowns, selectWalletAddress } from '@/state/app/app-state.selectors';
 import { removeNotification, upsertNotification } from '@/state/notification/notification.actions';
@@ -37,6 +40,10 @@ interface ActionsState {
   privateSale: boolean;
   auction: boolean;
   auctionAdvancedOptions: boolean;
+};
+
+type VaultTransfer = { status: 'checking' } | { status: 'unavailable'; message: string } | {
+  status: 'ready'; hashId: string; vault: VaultSelection; wallet: WalletIntent; members: VaultMember[];
 };
 
 @Component({
@@ -192,6 +199,34 @@ export class ItemActionsComponent {
   );
 
   transferAddress = new FormControl<string | null>('');
+  vaultTransfer = signal<VaultTransfer | null>(null);
+  transferringVault = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly vaultRecipientForInput = toSignal(combineLatest([
+    toObservable(this.vaultTransfer),
+    this.transferAddress.valueChanges.pipe(startWith(this.transferAddress.value)),
+  ]).pipe(
+    switchMap(([review, value]) => {
+      const input = value?.trim();
+      if (review?.status !== 'ready' || !input) return of(null);
+      const address = this.web3Svc.verifyAddress(input);
+      if (!input.toLowerCase().endsWith('.eth')) {
+        return of({ input, address: address === zeroAddress ? null : address, checking: false });
+      }
+      return timer(300).pipe(
+        switchMap(() => from(this.web3Svc.verifyAddressOrEns(input))),
+        map(address => ({ input, address: address === zeroAddress ? null : address, checking: false })),
+        startWith({ input, address: null, checking: true }),
+      );
+    }),
+  ));
+
+  vaultRecipient() {
+    const recipient = this.vaultRecipientForInput();
+    return recipient?.input === this.transferAddress.value?.trim() ? recipient : null;
+  }
+
   listPrice = new FormControl<number | undefined>(undefined);
 
   auctionDuration = new FormGroup({
@@ -257,7 +292,11 @@ export class ItemActionsComponent {
   transferAction(): void {
     this.closeAll();
     this.actionsState.update((state) => ({ ...state, transfer: true }));
-    setTimeout(() => this.transferAddressInput?.nativeElement.focus(), 0);
+    if (this.item().wrap) {
+      void this.reviewVaultTransfer();
+    } else {
+      setTimeout(() => this.transferAddressInput?.nativeElement.focus(), 0);
+    }
   }
 
   /**
@@ -316,6 +355,7 @@ export class ItemActionsComponent {
    */
   closeTransfer(): void {
     this.actionsState.update((state) => ({ ...state, transfer: false }));
+    this.vaultTransfer.set(null);
     this.clearAll();
   }
 
@@ -660,38 +700,117 @@ export class ItemActionsComponent {
    */
   async transferHash(): Promise<void> {
     const item = this.item();
-    const hashId = item.hashId;
-    if (!hashId) throw new Error('Invalid hashId');
+    if (!item.hashId || item.wrap || this.vaultTransfer()) return;
+    const address = this.transferAddress.value;
+    await this.sendItemTransfer(item, async () => {
+      const toAddress = await this.web3Svc.verifyAddressOrEns(address);
+      if (!toAddress) throw new Error('Invalid address');
+      this.closeTransfer();
+      await this.checkConsenus(item);
+      return this.web3Svc.transferHash(item.hashId, toAddress);
+    });
+  }
 
+  async reviewVaultTransfer(): Promise<void> {
+    if (this.transferringVault() || !this.actionsState().transfer) return;
+    const item = this.item();
+    const checking = { status: 'checking' } as const;
+    this.vaultTransfer.set(checking);
+    try {
+      const wallet = this.web3Svc.captureWallet();
+      const wrapper = wrapperToTransfer(item.wrap, wallet.address);
+      if (!wrapper) throw new Error('Vault holder could not be verified');
+      const vault = { ...wrapper, selected: [item.hashId] };
+      const members = await this.dataSvc.transferVaultMembers(vault, wallet.address);
+      if (this.destroyRef.destroyed || this.vaultTransfer() !== checking) return;
+      this.assertVaultTransfer(item.hashId, vault, wallet);
+      members.sort((a, b) => Number(b.hashId === item.hashId) - Number(a.hashId === item.hashId));
+      this.vaultTransfer.set({ status: 'ready', hashId: item.hashId, vault, wallet, members });
+      setTimeout(() => this.transferAddressInput?.nativeElement.focus(), 0);
+    } catch {
+      if (!this.destroyRef.destroyed && this.vaultTransfer() === checking) {
+        this.vaultTransfer.set({ status: 'unavailable', message: 'Could not verify the vault holder and all its contents.' });
+      }
+    }
+  }
+
+  async submitVaultTransfer(): Promise<void> {
+    const review = this.vaultTransfer();
+    const recipient = this.vaultRecipient();
+    if (review?.status !== 'ready' || !recipient?.address || this.transferringVault()) return;
+    const { address, input } = recipient;
+    const { hashId, members, vault, wallet } = review;
+    const invalidateReview = (message: string) => {
+      if (!this.destroyRef.destroyed && this.vaultTransfer() === review) {
+        this.vaultTransfer.set({ status: 'unavailable', message });
+      }
+    };
+    const assertPreview = () => {
+      try {
+        if (this.vaultTransfer() !== review || this.transferAddress.value?.trim() !== input) {
+          throw new Error('The transfer preview changed.');
+        }
+        this.assertVaultTransfer(hashId, vault, wallet);
+      } catch (error) {
+        invalidateReview('The wallet or transfer details changed. Review the vault again.');
+        throw error;
+      }
+    };
+
+    this.transferringVault.set(true);
+    try {
+      assertPreview();
+      const [currentMembers, currentRecipient] = await Promise.all([
+        this.dataSvc.transferVaultMembers(vault, wallet.address),
+        this.web3Svc.verifyAddressOrEns(input),
+      ]);
+      assertPreview();
+      if (currentRecipient !== address) {
+        invalidateReview('The recipient changed. Review the transfer again.');
+        return;
+      }
+      if (!sameVaultMembers(members, currentMembers)) {
+        invalidateReview('The vault contents changed. Review the updated contents before sending.');
+        return;
+      }
+      await this.sendItemTransfer(this.item(), async () => {
+        const hash = await this.web3Svc.transferWrapper(vault.contract, vault.tokenId, address, wallet, assertPreview);
+        if (hash && !this.destroyRef.destroyed && this.vaultTransfer() === review) this.closeTransfer();
+        return hash;
+      }, members.map(member => member.hashId));
+    } catch {
+      invalidateReview('Could not verify the vault holder, contents, and recipient again.');
+    } finally {
+      this.transferringVault.set(false);
+    }
+  }
+
+  private assertVaultTransfer(hashId: string, vault: VaultSelection, wallet: WalletIntent): void {
+    if (this.destroyRef.destroyed || !this.actionsState().transfer) throw new Error('Transfer was closed.');
+    this.web3Svc.assertWallet(wallet);
+    const item = this.item();
+    const wrapper = wrapperToTransfer(item.wrap, wallet.address);
+    if (item.hashId !== hashId || wrapper?.contract !== vault.contract || wrapper.tokenId !== vault.tokenId) {
+      throw new Error('The vault changed.');
+    }
+  }
+
+  private async sendItemTransfer(item: MarketItem, send: () => Promise<string | undefined>, hashIds?: string[]): Promise<void> {
     let notification: Notification = {
-      id: this.utilSvc.createIdFromString('transferHash' + hashId),
+      id: this.utilSvc.createIdFromString('transferHash' + item.hashId),
       timestamp: Date.now(),
       slug: item.slug,
       type: 'wallet',
       function: 'transferHash',
-      hashId,
+      hashId: item.hashId,
       tokenId: item.tokenId,
+      ...(hashIds && hashIds.length > 1 ? { hashIds, isBatch: true } : {}),
     };
 
+    this.store.dispatch(upsertNotification({ notification }));
     try {
-      let toAddress: string | null = this.transferAddress.value;
-      console.log({toAddress});
-      toAddress = await this.web3Svc.verifyAddressOrEns(toAddress);
-      console.log({toAddress});
-      if (!toAddress) throw new Error('Invalid address');
-
-      this.closeTransfer();
-      this.store.dispatch(upsertNotification({ notification }));
-
-      // Wrapped, and this wallet holds the wrapper: the wrapper token goes, and the item with it
-      const wrapper = wrapperToTransfer(item.wrap, getAccount(this.web3Svc.config).address);
-      let hash: string | undefined;
-      if (wrapper) {
-        hash = await this.web3Svc.transferWrapper(wrapper.contract, wrapper.tokenId, toAddress);
-      } else {
-        await this.checkConsenus(item);
-        hash = await this.web3Svc.transferHash(hashId, toAddress);
-      }
+      const hash = await send();
+      if (!hash) throw new Error('Could not send the transfer.');
       notification = {
         ...notification,
         type: 'pending',
@@ -699,7 +818,7 @@ export class ItemActionsComponent {
       };
       this.store.dispatch(upsertNotification({ notification }));
 
-      const receipt = await this.web3Svc.pollReceipt(hash!);
+      const receipt = await this.web3Svc.pollReceipt(hash);
       notification = {
         ...notification,
         type: 'complete',
@@ -715,7 +834,6 @@ export class ItemActionsComponent {
       };
     } finally {
       this.store.dispatch(upsertNotification({ notification }));
-      this.clearAll();
     }
   }
 

@@ -170,8 +170,37 @@ still starts with the ten-block overlap. Administrative replays are blocked duri
    blocks' events and derived state match the canonical branch. Keep unrelated marketplace
    changes intact when applying a scoped repair.
 
+For paid blocks, identify the orphaned events by block hash. Reconcile their
+`indexed_payment_fills` claims by network, venue, transaction hash, and log index before
+replaying. A transaction can appear again on the replacement branch with the same transaction
+hash. If its orphaned claim survives, the replay can leave out the payment. Restore the affected
+listing rows, auction bids and settlement fields, and vault ownership from the last common block.
+Compare both the replayed events and collection sales totals with a clean canonical replay.
+
 A rollback to an image that predates checkpoint hashes can move the height without updating the
 hash. Before restoring a guarded release, reconcile the interval and record a verified checkpoint.
+
+Run the read-only fork report from the `indexer/` directory while L1 indexing is halted or stopped:
+
+```bash
+node --env-file=deploy/.env.server -r ts-node/register scripts/reorg-report.ts > reorg-report.json
+```
+
+Use an environment file for the database and Ethereum mainnet RPC you intend to inspect.
+The report reads `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE`, and `RPC_URL_L1`. By default it scans
+from up to 31 blocks before the saved hashes to up to 12 after them, bounded by the RPC head.
+Use `--from-block` and `--to-block` to widen the scan up to 128 blocks. The range must contain
+every saved checkpoint height that has a hash.
+
+The JSON identifies orphaned events by their block hash and flags transactions found again on the
+replacement chain within the scanned range. It includes the current ownership, listing, auction,
+bid, vault, and payment-claim rows to review. A missing orphan block or unverifiable event hash is
+reported as a coverage gap. Keep the indexer stopped while comparing the report against a clean
+canonical replay.
+
+Use `affectedItemHashes` when comparing a listing that the orphaned branch removed. There will be no
+current listing row for a deleted listing. A clean replay is also needed to identify effects of
+transactions that only appear on the replacement branch.
 
 ### Setup (once)
 

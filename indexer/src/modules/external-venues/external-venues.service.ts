@@ -9,6 +9,7 @@ import { Event, WrappedEthscription, WrappedEthscriptionUpsert } from '@/modules
 import { getLogEventId } from '@/utils/event-id';
 import { getWrapperSales, WrapperOrder, WrapperTransfer } from '@/modules/external-venues/wrapper-sales';
 import type { EmblemVaultMovement } from './emblem-vault-movement';
+import { readEmblemVaultHashIds } from './emblem-vault-members';
 
 import {
   MEMESCRIBE_MARKET_ADDRESS_L1,
@@ -33,23 +34,16 @@ import {
   seaportL1,
 } from './external-venues.constants';
 
-type EmblemVaultBalance = {
-  coin?: string;
-  id?: string;
-  name?: string;
-  number?: number;
-};
-
 type EmblemVaultMetadata = {
   tokenId?: string;
   status?: string;
-  values?: EmblemVaultBalance[];
+  values?: unknown;
   addresses?: Array<{ address?: string }>;
   ownershipInfo?: {
     owner?: string;
     contract?: string;
     status?: string;
-    balances?: EmblemVaultBalance[];
+    balances?: unknown;
   };
   targetContract?: Record<string, any>;
 };
@@ -149,18 +143,11 @@ export class ExternalVenuesService implements OnModuleInit, OnModuleDestroy {
       throw new EmblemMetadataError(`Could not read Emblem Vault ${tokenId}: ${reason}`);
     }
 
-    const balances = metadata?.ownershipInfo?.balances;
-    if (!Array.isArray(metadata?.values) && !Array.isArray(balances)) {
-      throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has no asset list`);
-    }
-    const assets = [...(Array.isArray(metadata.values) ? metadata.values : []), ...(Array.isArray(balances) ? balances : [])];
-    const hashIds = new Set<string>();
-    for (const asset of assets) {
-      if (asset?.coin !== 'ethscription') continue;
-      if (!/^0x[0-9a-f]{64}$/i.test(asset.id ?? '')) {
-        throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has an invalid ethscription ID`);
-      }
-      hashIds.add(asset.id.toLowerCase());
+    let hashIds: string[];
+    try {
+      hashIds = readEmblemVaultHashIds(metadata);
+    } catch (error) {
+      throw new EmblemMetadataError(`Emblem Vault ${tokenId} ${error instanceof Error ? error.message : String(error)}`);
     }
 
     const contract = metadata.targetContract?.['1'] || metadata.ownershipInfo?.contract || EMBLEM_VAULT_WRAPPER_ADDRESS_L1;
@@ -171,7 +158,7 @@ export class ExternalVenuesService implements OnModuleInit, OnModuleDestroy {
       throw new EmblemMetadataError(`Emblem Vault ${tokenId} metadata has an invalid wrapper or custody address`);
     }
     return {
-      hashIds: [...hashIds],
+      hashIds,
       wrapperVenue: 'emblem-vault',
       wrapperContract: EMBLEM_VAULT_WRAPPER_ADDRESS_L1,
       wrapperTokenId: tokenId,

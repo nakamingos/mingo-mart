@@ -71,7 +71,7 @@ import {
   ethscriptionsTransferProxyL1,
 } from '../src/modules/external-venues/external-venues.constants';
 
-dotenv.config({ path: '.env.supabase' });
+import { readEmblemVaultHashIds } from '../src/modules/external-venues/emblem-vault-members';
 
 const DEFAULT_LOG_CHUNK_SIZE = 20_000;
 const MIN_LOG_CHUNK_SIZE = 250;
@@ -165,19 +165,6 @@ interface ShaMismatch {
   contentSha: string;
 }
 
-interface EmblemVaultMetadata {
-  values?: Array<{
-    coin?: string;
-    id?: string;
-  }>;
-  ownershipInfo?: {
-    balances?: Array<{
-      coin?: string;
-      id?: string;
-    }>;
-  };
-}
-
 interface TransactionToProcess {
   hash: string;
   block_number: number;
@@ -251,6 +238,7 @@ function promptForInput(question: string): Promise<string> {
 }
 
 function parseArgs(): HybridBackfillOptions {
+  dotenv.config({ path: '.env.supabase' });
   const args = process.argv.slice(2);
   let apiBaseUrlOverride: string | undefined;
   const options: HybridBackfillOptions = {
@@ -979,25 +967,10 @@ function extractCollectionHashId(args: Record<string, unknown>): string | null {
   return raw.toLowerCase();
 }
 
-function extractEmblemVaultHashId(metadata: EmblemVaultMetadata): string | null {
-  const balances = [
-    ...(metadata.values || []),
-    ...(metadata.ownershipInfo?.balances || []),
-  ];
-
-  const ethscription = balances.find((balance) => (
-    balance.coin === 'ethscription' &&
-    typeof balance.id === 'string' &&
-    HEX_66.test(balance.id)
-  ));
-
-  return ethscription?.id?.toLowerCase() || null;
-}
-
-async function fetchEmblemVaultHashIdForToken(
+async function fetchEmblemVaultHashIdsForToken(
   tokenId: string,
-  cache: Map<string, string | null>,
-): Promise<string | null> {
+  cache: Map<string, string[] | null>,
+): Promise<string[] | null> {
   if (cache.has(tokenId)) return cache.get(tokenId)!;
 
   let retries = 0;
@@ -1015,10 +988,9 @@ async function fetchEmblemVaultHashIdForToken(
         return null;
       }
 
-      const metadata = await response.json() as EmblemVaultMetadata;
-      const hashId = extractEmblemVaultHashId(metadata);
-      cache.set(tokenId, hashId);
-      return hashId;
+      const hashIds = readEmblemVaultHashIds(await response.json());
+      cache.set(tokenId, hashIds);
+      return hashIds;
     } catch (_error) {
       if (retries < API_MAX_RETRIES - 1) {
         await new Promise((resolve) => setTimeout(resolve, 1000 * (retries + 1)));
@@ -1149,14 +1121,14 @@ function normalizeEtherscanLog(log: RpcLog): RpcLog {
   };
 }
 
-async function fetchEmblemVaultWrapperTransactions(params: {
+export async function fetchEmblemVaultWrapperTransactions(params: {
   client: ReturnType<typeof initL1Client>;
   address: Address;
   fromBlock: number;
   toBlock: number;
   chunkSize: number;
   collectionHashIds: Set<string>;
-  metadataCache: Map<string, string | null>;
+  metadataCache: Map<string, string[] | null>;
 }): Promise<TransactionToProcess[]> {
   console.log(`\nFetching emblem-vault-wrapper-log logs from block ${params.fromBlock} to ${params.toBlock}...`);
 
@@ -1223,12 +1195,12 @@ async function fetchEmblemVaultWrapperTransactions(params: {
     const batchResults = await Promise.all(
       batch.map(async (tokenId) => ({
         tokenId,
-        hashId: await fetchEmblemVaultHashIdForToken(tokenId, params.metadataCache),
+        hashIds: await fetchEmblemVaultHashIdsForToken(tokenId, params.metadataCache),
       })),
     );
 
-    batchResults.forEach(({ tokenId, hashId }) => {
-      if (hashId && params.collectionHashIds.has(hashId)) {
+    batchResults.forEach(({ tokenId, hashIds }) => {
+      if (hashIds?.some(hashId => params.collectionHashIds.has(hashId))) {
         matchingTokenIds.push(tokenId);
       }
     });
@@ -1392,7 +1364,7 @@ async function collectTransactionsForRange(params: {
   toBlock: number;
   logChunkSize: number;
   collectionHashIds: Set<string>;
-  emblemMetadataCache: Map<string, string | null>;
+  emblemMetadataCache: Map<string, string[] | null>;
   creations: TransactionToProcess[];
   transferTransactions: TransactionToProcess[];
   marketDeploymentBlock: number;
@@ -1739,7 +1711,7 @@ export async function main() {
   const etchMarketAddress = ETCH_MARKET_ADDRESS_L1;
   const ethscriptionsTransferProxyAddress = ETHSCRIPTIONS_TRANSFER_PROXY_ADDRESS_L1;
   const emblemVaultWrapperAddress = EMBLEM_VAULT_WRAPPER_ADDRESS_L1;
-  const emblemMetadataCache = new Map<string, string | null>();
+  const emblemMetadataCache = new Map<string, string[] | null>();
 
   console.log('\nStarting hybrid collection backfill...');
   console.log(`  Network: ${options.network}`);

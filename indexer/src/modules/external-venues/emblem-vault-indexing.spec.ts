@@ -4,6 +4,7 @@ import { ExternalVenuesService } from './external-venues.service';
 import { EMBLEM_VAULT_WRAPPER_ADDRESS_L1 as WRAPPER, OPENSEA_SEAPORT_ADDRESSES_L1, seaportL1 } from './external-venues.constants';
 import type { EmblemVaultMovement } from './emblem-vault-movement';
 import type { Event, WrappedEthscriptionUpsert } from '@/modules/storage/models/db';
+import { fetchEmblemVaultWrapperTransactions } from '../../../scripts/hybrid-backfill-collection';
 
 const ITEM_A = `0x${'aa'.repeat(32)}`;
 const ITEM_B = `0x${'bb'.repeat(32)}`;
@@ -36,7 +37,10 @@ function setup() {
   let resolved = false;
   const fakeMetadata = {
     tokenId: String(TOKEN), addresses: [{ address: VAULT }],
-    values: [{ coin: 'ethscription', id: ITEM_A }, { coin: 'ethscription', id: ITEM_B }],
+    values: [{ coin: 'ethscription', id: ITEM_A }],
+    ownershipInfo: { balances: [
+      { coin: 'ethscription', id: ITEM_A.toUpperCase() }, { coin: 'ethscription', id: ITEM_B },
+    ] },
   };
   const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(fakeMetadata));
   const storage = {
@@ -66,6 +70,40 @@ function setup() {
 
 beforeAll(() => Logger.overrideLogger(false));
 afterEach(() => jest.restoreAllMocks());
+
+it('discovers the same wrapper sale as live indexing when only the second member is targeted', async () => {
+  const fixture = setup();
+  jest.replaceProperty(process, 'env', { ...process.env, ETHERSCAN_API_KEY: '' });
+  const request = jest.fn().mockResolvedValue([
+    { ...transferLog, transactionHash: tx.hash, blockNumber: '0x64', transactionIndex: '0x4' },
+    { ...transferLog, transactionHash: tx.hash, blockNumber: '0x64', transactionIndex: '0x4' },
+  ]);
+  const params = {
+    client: { request } as any,
+    address: WRAPPER,
+    fromBlock: 99,
+    toBlock: 101,
+    chunkSize: 3,
+    collectionHashIds: new Set([ITEM_B]),
+    metadataCache: new Map<string, string[] | null>(),
+  };
+
+  const discovered = await fetchEmblemVaultWrapperTransactions(params);
+  expect(discovered).toEqual([{
+    hash: tx.hash, block_number: 100, transaction_index: 4, sources: ['emblem-vault-wrapper-log'],
+  }]);
+  expect(params.metadataCache.get(String(TOKEN))).toEqual([ITEM_A, ITEM_B]);
+  expect(await fetchEmblemVaultWrapperTransactions({
+    ...params, collectionHashIds: new Set([`0x${'cc'.repeat(32)}`]),
+  })).toEqual([]);
+  expect(fixture.fetch).toHaveBeenCalledTimes(1);
+
+  await fixture.run();
+  expect([...fixture.history.values()]).toEqual(expect.arrayContaining([
+    expect.objectContaining({ hashId: ITEM_B, to: BUYER, txHash: discovered[0].hash, blockNumber: discovered[0].block_number }),
+  ]));
+  expect(fixture.members().find(row => row.hashId === ITEM_B)?.wrappedOwner).toBe(BUYER);
+});
 
 it('retries a failed bundle write and records both members but only one paid sale', async () => {
   const fixture = setup();
@@ -105,7 +143,7 @@ it.each([503, 200])('keeps the movement pending after an unusable metadata respo
 
 it('rechecks a legacy partial mapping and supplements metadata from current custody', async () => {
   const fixture = setup();
-  fixture.fetch.mockResolvedValueOnce(Response.json({ ...fixture.fakeMetadata, values: [{ coin: 'ethscription', id: ITEM_A }] }));
+  fixture.fetch.mockResolvedValueOnce(Response.json({ ...fixture.fakeMetadata, ownershipInfo: undefined }));
   fixture.storage.getWrappedEthscriptionsByWrapper.mockResolvedValueOnce([{ hashId: ITEM_A }] as WrappedEthscriptionUpsert[]);
   fixture.storage.getItemsInEmblemVault.mockResolvedValueOnce([ITEM_B]);
   await fixture.run();

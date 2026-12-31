@@ -1119,12 +1119,25 @@ export class StorageService {
   }
 
   /** The protocol processor saves accepted transfers before external market events are parsed. */
-  async hasNativeTransfer(hashId: string, txHash: string, from: string, to: string): Promise<boolean> {
-    const { data, error } = await this.supabase
+  async hasNativeTransfer(
+    hashId: string,
+    txHash: string,
+    from: string,
+    to: string,
+    position?: Pick<Transaction, 'blockHash' | 'blockNumber' | 'transactionIndex'>,
+  ): Promise<boolean> {
+    let query = this.supabase
       .from('events' + this.suffix).select('txId')
       .eq('hashId', hashId.toLowerCase()).eq('txHash', txHash.toLowerCase())
       .eq('type', 'transfer').eq('venue', 'native-ethscriptions')
-      .eq('from', from.toLowerCase()).eq('to', to.toLowerCase()).limit(1);
+      .eq('from', from.toLowerCase()).eq('to', to.toLowerCase());
+    if (position) {
+      const { blockHash, blockNumber, transactionIndex } = position;
+      if (!blockHash || blockNumber == null || transactionIndex == null) return false;
+      query = query.eq('blockHash', blockHash.toLowerCase())
+        .eq('blockNumber', Number(blockNumber)).eq('txIndex', transactionIndex);
+    }
+    const { data, error } = await query.limit(1);
     if (error) throw error;
     return !!data?.length;
   }

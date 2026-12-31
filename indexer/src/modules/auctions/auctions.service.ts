@@ -94,19 +94,11 @@ export class AuctionsService {
     if (eventName === 'AuctionCreated') {
       const seller = (args.owner as string).toLowerCase();
 
-      const item = await this.storageSvc.checkEthscriptionExistsByHashId(hashId);
-      if (!item) return;
-
-      // Emitted after the deposit (the same transaction's calldata transfer), so a real auction has
-      // the auction house as the item's owner and the seller, who sent the transaction, as its
-      // previous owner. Anything else is an auction for an item the seller doesn't own.
-      if (
-        !item.prevOwner ||
-        item.prevOwner.toLowerCase() !== seller ||
-        txn.from?.toLowerCase() !== seller ||
-        item.owner?.toLowerCase() !== this.auctionHouse
-      ) {
-        Logger.warn('Ignoring auction not started by the item\'s owner', hashId);
+      // Native transfers are saved before this log is handled. Use the deposit at this exact
+      // chain position so a later withdrawal or deposit cannot change the replay decision.
+      if (txn.from?.toLowerCase() !== seller || txn.to?.toLowerCase() !== this.auctionHouse
+        || !await this.storageSvc.hasNativeTransfer(hashId, txn.hash, seller, this.auctionHouse, txn)) {
+        Logger.warn('Ignoring auction without a verified native deposit in its creation transaction', hashId);
         return;
       }
 

@@ -99,3 +99,26 @@ it.each(['block mismatch', 'multiple legacy rows', 'receipt logs', 'wrong receip
   await expect(db.reconcileLegacyNativeEvents(outgoing, evidence, false)).rejects.toThrow('needs reconciliation');
   expect(rows.every(row => row.venue === null)).toBe(true);
 });
+
+it('only accepts a saved native transfer at the requested chain position when given one', async () => {
+  const { rows, db } = fixture();
+  rows[1].venue = 'native-ethscriptions';
+  const query = jest.mocked(globalThis.fetch).mockImplementation(async (input) => {
+    const filters = new URL(String(input)).searchParams;
+    return Response.json(rows.filter(row => Object.entries(row).every(([key, value]) =>
+      !filters.has(key) || filters.get(key) === `eq.${value}`,
+    )));
+  });
+
+  await expect(db.hasNativeTransfer(item, outgoing.hash, alice, bob, outgoing)).resolves.toBe(true);
+  await expect(db.hasNativeTransfer(item, outgoing.hash, alice, bob, {
+    ...outgoing, blockHash: hash('e'),
+  })).resolves.toBe(false);
+  await expect(db.hasNativeTransfer(item, outgoing.hash, alice, bob, {
+    ...outgoing, transactionIndex: 2,
+  })).resolves.toBe(false);
+  await expect(db.hasNativeTransfer(item, outgoing.hash, alice, bob, {
+    ...outgoing, blockHash: null,
+  })).resolves.toBe(false);
+  expect(query).toHaveBeenCalledTimes(3);
+});

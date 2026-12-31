@@ -18,11 +18,15 @@ const BIDDER_2 = '0x000000000000000000000000000000000000000e';
 const DAY = BigInt(86400);
 const START = BigInt(1_800_000_000);
 
+type Position = { blockHash: string; blockNumber: bigint; transactionIndex: number };
+const POSITION: Position = { blockHash: '0xblock', blockNumber: 1n, transactionIndex: 0 };
 type Item = { hashId: string; owner: string; prevOwner: string | null };
+type Deposit = Position & { hashId: string; txHash: string; from: string; to: string };
 
 /** In-memory stand-in for the bits of StorageService the auction handler uses. */
 class FakeStorage {
   items = new Map<string, Item>();
+  deposits: Deposit[] = [];
   /** Keyed by auction house and number, like the table */
   auctions = new Map<string, any>();
   bids = new Map<string, any>();
@@ -31,8 +35,14 @@ class FakeStorage {
     return `${auctionHouse.toLowerCase()}:${Number(auctionId)}`;
   }
 
-  async checkEthscriptionExistsByHashId(hashId: string) {
-    return this.items.get(hashId) ?? null;
+  async hasNativeTransfer(hashId: string, txHash: string, from: string, to: string, position: Position) {
+    return this.deposits.some(deposit => deposit.hashId === hashId && deposit.txHash === txHash
+      && deposit.from === from && deposit.to === to && deposit.blockHash === position.blockHash
+      && deposit.blockNumber === position.blockNumber && deposit.transactionIndex === position.transactionIndex);
+  }
+
+  deposit(overrides: Partial<Deposit> = {}) {
+    this.deposits.push({ ...POSITION, hashId: HASH, txHash: '0xcreate1', from: SELLER, to: AUCTION_HOUSE, ...overrides });
   }
 
   async createAuction(args: any, createdAt: Date) {
@@ -84,14 +94,14 @@ function setup(storage = new FakeStorage(), auctionHouse = AUCTION_HOUSE) {
   /** Sends one decoded event, as if from a transaction sent by `from` in a given log. */
   const emit = (eventName: string, args: Record<string, unknown>, from: string, logIndex = 0, hash = '0xtx') =>
     service.processMingoMartAuctionEvent(
-      { hash, from, blockHash: '0xblock', transactionIndex: 0, blockNumber: BigInt(1) } as any,
+      { hash, from, to: auctionHouse, ...POSITION } as any,
       new Date(0),
       { eventName, args: { hashId: HASH, ...args } } as any,
       { logIndex } as any,
     );
 
   /** The seller deposited the item and started auction `auctionId` with a 0.1 ETH reserve. */
-  const start = (auctionId = 1, seller = SELLER, from = seller) => emit('AuctionCreated', {
+  const start = (auctionId = 1, seller = SELLER, from = seller, hash = `0xcreate${auctionId}`) => emit('AuctionCreated', {
     owner: seller,
     auctionId: BigInt(auctionId),
     startTime: START,
@@ -100,7 +110,7 @@ function setup(storage = new FakeStorage(), auctionHouse = AUCTION_HOUSE) {
     minBidIncrementPercentage: 10,
     timeBuffer: BigInt(900),
     reservePrice: BigInt(1e17),
-  }, from, 0, `0xcreate${auctionId}`);
+  }, from, 0, hash);
 
   const bid = (sender: string, value: bigint, { auctionId = 1, logIndex = 0, hash = `0xbid${value}`, extended = false } = {}) =>
     emit('AuctionBid', { auctionId: BigInt(auctionId), sender, value, extended }, sender, logIndex, hash);
@@ -111,6 +121,7 @@ function setup(storage = new FakeStorage(), auctionHouse = AUCTION_HOUSE) {
 /** The seller's item is in the auction house, so a real auction can start. */
 function withDeposit() {
   const ctx = setup();
+  ctx.storage.deposit();
   ctx.storage.items.set(HASH, { hashId: HASH, owner: AUCTION_HOUSE, prevOwner: SELLER });
   return ctx;
 }
@@ -140,17 +151,32 @@ describe('AuctionsService', () => {
       expect(storage.auctions.size).toBe(0);
     });
 
-    it('ignores an auction when the item is not in the auction house', async () => {
+    it('does not admit an old auction after the seller deposits the item in a later transaction', async () => {
       const { storage, start } = setup();
-      storage.items.set(HASH, { hashId: HASH, owner: SELLER, prevOwner: ATTACKER });
+      expect(await start()).toBeUndefined();
 
+      storage.deposit({ txHash: '0xcreate2', blockNumber: 2n });
+      storage.items.set(HASH, { hashId: HASH, owner: AUCTION_HOUSE, prevOwner: SELLER });
       expect(await start()).toBeUndefined();
       expect(storage.auctions.size).toBe(0);
     });
 
-    it('ignores an auction when the item has no previous owner on record', async () => {
+    it('reconstructs a genuine missing auction after the item leaves the auction house', async () => {
+      const { storage, start } = withDeposit();
+      const afterWithdrawal = { hashId: HASH, owner: BIDDER, prevOwner: AUCTION_HOUSE };
+      storage.items.set(HASH, afterWithdrawal);
+
+      expect(await start()).toMatchObject({ type: 'AuctionCreated', hashId: HASH, from: SELLER });
+      expect(storage.auction(1)).toMatchObject({ hashId: HASH, prevOwner: SELLER });
+      expect(storage.items.get(HASH)).toEqual(afterWithdrawal);
+    });
+
+    it.each<Partial<Deposit>>([
+      { blockHash: '0xorphan' }, { transactionIndex: 1 }, { blockNumber: 2n },
+      { hashId: OTHER_HASH }, { from: ATTACKER }, { to: ATTACKER },
+    ])('rejects mismatched deposit evidence (%p)', async (overrides) => {
       const { storage, start } = setup();
-      storage.items.set(HASH, { hashId: HASH, owner: AUCTION_HOUSE, prevOwner: null });
+      storage.deposit(overrides);
 
       expect(await start()).toBeUndefined();
       expect(storage.auctions.size).toBe(0);
@@ -284,6 +310,7 @@ describe('AuctionsService', () => {
       const { storage, start, emit } = withDeposit();
       await start(1);
       storage.auction(1).settled = true;
+      storage.deposit({ txHash: '0xcreate2' });
       await start(2);
 
       await emit('AuctionSettled', { auctionId: BigInt(1), owner: SELLER, winner: zeroAddress, amount: BigInt(0) }, SELLER);
@@ -315,8 +342,8 @@ describe('AuctionsService', () => {
 
     it('reads every auction event the contract emits', async () => {
       const { storage, service } = withDeposit();
-      const txn = (from: string, hash: string) =>
-        ({ hash, from, blockHash: '0xblock', transactionIndex: 0, blockNumber: BigInt(1) }) as any;
+      storage.deposit({ txHash: '0xa' });
+      const txn = (from: string, hash: string) => ({ hash, from, to: AUCTION_HOUSE, ...POSITION }) as any;
 
       const created = await service.processMingoMartAuctionEvents(txn(SELLER, '0xa'), { logs: [
         log('AuctionCreated', {
@@ -354,8 +381,9 @@ describe('AuctionsService', () => {
 
       // The seller moves the item to the new auction house, which starts again from auction 1
       const next = setup(old.storage, NEW_HOUSE);
+      old.storage.deposit({ to: NEW_HOUSE, txHash: '0xnewhousecreate1' });
       old.storage.items.set(HASH, { hashId: HASH, owner: NEW_HOUSE, prevOwner: SELLER });
-      const created = await next.start(1);
+      const created = await next.start(1, SELLER, SELLER, '0xnewhousecreate1');
       await next.bid(BIDDER_2, BigInt(3e17));
 
       expect(created).toMatchObject({ type: 'AuctionCreated' });

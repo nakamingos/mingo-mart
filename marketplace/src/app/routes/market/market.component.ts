@@ -103,6 +103,7 @@ const defaultActionState = {
 
 export class MarketComponent {
 
+  @ViewChild(MarketItemGridComponent) private itemGrid?: MarketItemGridComponent;
   @ViewChild('transferAddressInput') transferAddressInput!: ElementRef<HTMLInputElement>;
 
   env = environment;
@@ -965,13 +966,15 @@ export class MarketComponent {
   /**
    * Handles changes to the selected items collection
    * Updates the total value and available actions based on the current selection
-   * @param $event - The selection change event
+   * @param selection - Items currently selected in the grid
    */
-  selectedChange($event: any): void {
+  selectedChange(selection: Record<string, MarketItem>): void {
+    this.selected = selection;
+    this.selectAll = false;
     // Tables always show the checkboxes, and the grids on hover: picking one opens the Select menu,
     // and clearing them all closes it again
     if (this.gridDisplay.isTable() || this.canHover) {
-      const count = Object.keys($event ?? this.selected).length;
+      const count = Object.keys(selection).length;
       if (count && !this.selectMultipleActive) {
         this.holdGrid();
         this.selectMultipleActive = true;
@@ -980,7 +983,6 @@ export class MarketComponent {
       } else if (!count && this.selectMultipleActive) {
         this.holdGrid();
         this.selectMultipleActive = false;
-        this.selectAll = false;
         this.deselected = [];
       }
     }
@@ -1013,6 +1015,12 @@ export class MarketComponent {
       };
     });
     this.actionsState = { ...this.actionsState };
+  }
+
+  toggleSelectAll(): void {
+    const selectAll = !this.selectAll;
+    this.itemGrid?.selectAllFilteredItems(selectAll);
+    this.selectAll = selectAll && Object.keys(this.selected).length > 0;
   }
 
   /**

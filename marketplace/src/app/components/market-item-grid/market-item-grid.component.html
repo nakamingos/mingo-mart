@@ -1,7 +1,7 @@
 @if (marketType) {
 
   @let data = marketItemData |
-  attributeFilter : traitFilters : slug : (collections$ | async) |
+  attributeFilter : traitFilters : slug : collections() |
   sort: activeSort : marketType : floorBySlug();
 
   <!-- Tables: a heading per column; one whose sorts the page offers sorts by it. Pinned under the
@@ -42,7 +42,7 @@
   @if (data) {
     @for (
       marketItem of data;
-      track marketItem.event?.txId || marketItem.sha;
+      track marketItem.event?.txId || marketItem.hashId;
       let i = $index;
     ) {
       @if (i < limit) {
@@ -117,15 +117,15 @@
       @if (selectable) {
         <div class="selector">
           <input
-            #marketItemCheck
+            #itemCheckbox
             type="checkbox"
-            [id]="'checkbox-' + marketItem.tokenId"
-            [checked]="selected[marketItem.hashId]"
+            [id]="checkboxIdPrefix + marketItem.hashId"
+            [checked]="!!selected[marketItem.hashId]"
             [attr.data-hash-id]="marketItem.hashId"
-            (change)="selectMarketItem(marketItem)"
+            (change)="selectMarketItem(marketItem, itemCheckbox.checked)"
           />
 
-          <label [for]="'checkbox-' + marketItem.tokenId"></label>
+          <label [for]="checkboxIdPrefix + marketItem.hashId"></label>
         </div>
       }
 

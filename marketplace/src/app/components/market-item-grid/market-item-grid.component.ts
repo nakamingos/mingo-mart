@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, QueryList, signal, SimpleChanges, ViewChildren, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, computed, ElementRef, EventEmitter, Input, NgZone, OnChanges, OnDestroy, Output, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
@@ -72,6 +72,8 @@ const PHONE_RANK_COLUMNS: TableColumn[] = [
   { ...TABLE_COLUMNS.price, width: '9.5rem' },
 ];
 
+let nextGridId = 0;
+
 @Component({
   selector: 'app-market-item-grid',
   standalone: true,
@@ -116,7 +118,7 @@ const PHONE_RANK_COLUMNS: TableColumn[] = [
 
 export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDestroy {
 
-  @ViewChildren('marketItemCheck') marketItemCheck!: QueryList<ElementRef<HTMLInputElement>>;
+  readonly checkboxIdPrefix = `market-item-${nextGridId++}-`;
 
   escrowAddress = environment.marketAddress;
 
@@ -174,7 +176,6 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
    * checked), and only the checkbox selects, the rest of the card is still the item's link
    */
   @Input() hoverSelect: boolean = false;
-  @Input() selectAll: boolean = false;
 
   @Input() walletAddress!: string | null | undefined;
 
@@ -198,7 +199,8 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
   fitColumnsMobile: number | null = null;
 
   usd$ = this.store.select(dataStateSelectors.selectUsd);
-  collections$ = this.store.select(dataStateSelectors.selectCollections);
+  collections = toSignal(this.store.select(dataStateSelectors.selectCollections), { initialValue: null });
+  private readonly attributeFilter = new AttributeFilterPipe();
 
   private usd = toSignal(this.usd$, { initialValue: 0 });
   private isMobile = toSignal(this.store.select(selectIsMobile), { initialValue: false });
@@ -534,28 +536,6 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
       setTimeout(() => this.updateGallery());
     }
 
-    if (changes.selected && !changes.selected.firstChange) {
-      this.marketItemCheck?.forEach((checkbox) => {
-        const hashId = checkbox.nativeElement.dataset.hashId;
-        if (!hashId) return;
-        checkbox.nativeElement.checked = !!this.selected[hashId];
-      });
-    }
-
-    if (changes.selectAll) {
-      this.marketItemCheck?.forEach((checkbox) => {
-        if (!this.marketItemData) return;
-        checkbox.nativeElement.checked = this.selectAll;
-
-        const hashId = checkbox.nativeElement.dataset.hashId;
-        if (!hashId) return;
-
-        const marketItem = this.marketItemData.find((marketItem) => marketItem.hashId === hashId);
-        if (!marketItem) return;
-        this.selectMarketItem(marketItem, true, !this.selectAll);
-      });
-    }
-
     if (changes.traitFilters && !changes.traitFilters.firstChange) {
       this.limit = 250;
     }
@@ -565,32 +545,19 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     }
   }
 
-  selectMarketItem(
-    marketItem: MarketItem,
-    upsert: boolean = false,
-    remove: boolean = false
-  ) {
-    if (remove) {
-      const selected = { ...this.selected };
-      delete selected[marketItem.hashId];
-      this.selected = selected;
-      this.selectedChange.emit(this.selected);
-      return;
-    }
+  selectMarketItem(marketItem: MarketItem, checked: boolean): void {
+    const selection = { ...this.selected };
+    if (checked) selection[marketItem.hashId] = marketItem;
+    else delete selection[marketItem.hashId];
+    this.selectedChange.emit(selection);
+  }
 
-    if (upsert) {
-      if (!this.selected[marketItem.hashId]) this.selected[marketItem.hashId] = marketItem;
-    } else {
-      if (this.selected[marketItem.hashId]) {
-        const selected = { ...this.selected };
-        delete selected[marketItem.hashId];
-        this.selected = selected;
-      } else {
-        this.selected[marketItem.hashId] = marketItem;
-      }
-    }
-
-    this.selectedChange.emit(this.selected);
+  selectAllFilteredItems(selectAll: boolean): void {
+    if (!this.selectable) return;
+    const items = selectAll
+      ? this.attributeFilter.transform(this.marketItemData, this.traitFilters, this.slug, this.collections()) ?? []
+      : [];
+    this.selectedChange.emit(Object.fromEntries(items.map(item => [item.hashId, item])));
   }
 
   /** Near the end of the rendered items: renders more. (Called outside Angular: see appInView) */

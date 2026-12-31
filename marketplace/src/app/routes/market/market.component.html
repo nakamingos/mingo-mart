@@ -94,7 +94,7 @@
                           [class.hidden]="!selectMultipleActive"
                           [attr.aria-hidden]="!selectMultipleActive || null"
                           [attr.tabindex]="selectMultipleActive ? null : -1"
-                          (click)="selectAll = !selectAll">
+                          (click)="toggleSelectAll()">
 
                           all
                         </button>
@@ -184,7 +184,6 @@
               [gallery]="fewItems"
               [showPrices]="gridDisplay.pricesVisible()"
               [showDetails]="gridDisplay.detailsVisible()"
-              [selectAll]="selectAll"
               [walletAddress]="(walletAddress$ | async)"
               [selectable]="
                 (selectMultipleActive || (!!(walletAddress$ | async) && (gridDisplay.isTable() || canHover)))
@@ -192,7 +191,7 @@
                 && ((routeParamAddress$ | async) | lowercase) === (walletAddress$ | async)) || marketType === 'listings')
               "
               [hoverSelect]="!selectMultipleActive || selectOpenedByPick"
-              [(selected)]="selected"
+              [selected]="selected"
               (selectedChange)="selectedChange($event)"
             />
             }

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { Account, Chain, ParseAccount, PublicClient, RpcSchema, Transaction, TransactionReceipt, Transport, WriteContractParameters, getAddress, toHex } from 'viem';
+import { Account, Chain, ParseAccount, PublicClient, RpcSchema, RpcTransactionReceipt, Transaction, TransactionReceipt, Transport, WriteContractParameters, getAddress, toHex } from 'viem';
 
 import { bridgeL1, pointsL1 } from '@/abi';
 
@@ -22,8 +22,8 @@ export class Web3Service {
 
   layer: 'L1' | 'L2';
   client: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>;
-  /** Asked for block receipts when `client` returns none (L1 only; may be null). */
-  receiptsBackupClient: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema> | null = null;
+  /** Reads complete blocks when the primary RPC cannot (L1 only). */
+  private blockBackupClient: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema> | null = null;
 
   constructor(
     private readonly evmSvc: EvmService,
@@ -39,82 +39,91 @@ export class Web3Service {
     const service = new Web3Service(this.evmSvc, this.configSvc);
     service.layer = layer;
     service.client = layer === 'L1' ? this.evmSvc.publicClientL1 : this.evmSvc.publicClientL2;
-    service.receiptsBackupClient = layer === 'L1' ? this.evmSvc.publicClientL1Backup : null;
+    service.blockBackupClient = layer === 'L1' ? this.evmSvc.publicClientL1Backup : null;
     return service;
   }
 
   async getBlock({
     blockNumber,
     blockHash,
-    includeTransactions
-  }: GetBlockOptions | undefined): Promise<GetBlockReturnType<any>> {
-    const config = {};
+    includeTransactions,
+  }: GetBlockOptions): Promise<GetBlockReturnType<any>> {
+    let selector = blockNumber !== undefined
+      ? { blockNumber: BigInt(blockNumber) }
+      : blockHash ? { blockHash: blockHash as `0x${string}` } : {};
+    if (!includeTransactions) return this.client.getBlock(selector);
 
-    if (blockNumber !== undefined) config['blockNumber'] = BigInt(blockNumber);
-    else if (blockHash) config['blockHash'] = blockHash as `0x${string}`;
+    let expectedHash = blockNumber === undefined ? blockHash : undefined;
+    const readBlock = async (client: Web3Service['client']) => {
+      const block = await client.getBlock({ ...selector, includeTransactions: true });
+      if (!block.hash || block.number === null
+        || (blockNumber !== undefined && block.number !== BigInt(blockNumber))
+        || (expectedHash && block.hash !== expectedHash)) {
+        throw new Error('RPC returned a different block');
+      }
 
-    if (includeTransactions) config['includeTransactions'] = includeTransactions;
+      // If the primary gave us a block, the backup must agree on its hash before we use it.
+      expectedHash = block.hash;
+      selector = { blockNumber: block.number };
+      if (!block.transactions.length) return { ...block, transactions: [] };
 
-    const [block, receipts] = await Promise.all([
-      this.client.getBlock(config),
-      includeTransactions ? this.getBlockReceipts(config) : undefined,
-    ]);
-
-    const result: GetBlockReturnType<any> = { ...block };
-
-    if (includeTransactions && receipts) {
-      result.transactions = (block.transactions as any).map((tx: Transaction) => {
-        const receipt = receipts.find((r) => r.transactionHash === tx.hash);
-        if (receipt?.blockHash !== block.hash) {
-          throw new Error(`Block and receipt disagree for ${tx.hash} in block ${block.number}`);
+      const receipts = await this.getBlockReceipts(client, block.number);
+      if (receipts.length !== block.transactions.length) throw new Error('Incomplete block receipts');
+      const byHash = new Map(receipts.map(receipt => [receipt.transactionHash, receipt]));
+      const transactions = block.transactions.map((transaction, index) => {
+        const receipt = byHash.get(transaction.hash);
+        if (!receipt || receipt.blockHash !== block.hash || receipt.blockNumber !== block.number
+          || receipt.transactionIndex !== index || transaction.transactionIndex !== index
+          || transaction.blockHash !== block.hash || transaction.blockNumber !== block.number) {
+          throw new Error('Block transactions and receipts disagree');
         }
-        return { transaction: tx, receipt };
+        return { transaction, receipt };
       });
-    }
 
-    return result;
+      return { ...block, transactions };
+    };
+
+    try {
+      return await readBlock(this.client);
+    } catch {
+      if (this.blockBackupClient) {
+        try {
+          return await readBlock(this.blockBackupClient);
+        } catch {
+          // Keep raw RPC errors out of queue diagnostics.
+        }
+      }
+      const target = blockNumber ?? blockHash ?? 'latest';
+      throw new Error(`Could not read a complete ${this.layer} block ${target} from the configured RPCs`);
+    }
   }
 
-  async getBlockReceipts(opts: GetBlockOptions): Promise<TransactionReceipt[]> {
-    const params = [];
+  private async getBlockReceipts(client: Web3Service['client'], blockNumber: bigint): Promise<TransactionReceipt[]> {
+    const receipts = await client.request({
+      method: 'eth_getBlockReceipts',
+      params: [toHex(blockNumber)],
+    }) as RpcTransactionReceipt[] | null;
+    if (!Array.isArray(receipts)) throw new Error('No block receipts');
 
-    if (opts.blockNumber !== undefined) params.push(toHex(opts.blockNumber));
-    else if (opts.blockHash) params.push(opts.blockHash);
-    else params.push('latest');
-
-    const request = (client: PublicClient<Transport, Chain, ParseAccount<Account>, RpcSchema>) =>
-      client.request({
-        method: 'eth_getBlockReceipts',
-        params: [...params],
-        id: this.configSvc.chain.chainIdL1,
-        jsonrpc: '2.0',
-      } as any);
-
-    // Public RPCs answer null for blocks older than the receipts they keep; ask the backup then.
-    let receipts: any = await request(this.client);
-    if (!receipts && this.receiptsBackupClient) {
-      receipts = await request(this.receiptsBackupClient);
-    }
-    if (!receipts) {
-      throw new Error(`No receipts for block ${params[0]} from the ${this.layer} RPC${this.receiptsBackupClient ? 's' : ''}`);
+    if (receipts.some(receipt => !receipt || receipt.transactionIndex == null || !Array.isArray(receipt.logs))) {
+      throw new Error('Malformed block receipts');
     }
 
-    return receipts.map((rec) => {
-      return {
-        blockHash: rec.blockHash,
-        blockNumber: BigInt(rec.blockNumber),
-        contractAddress: rec.contractAddress,
-        cumulativeGasUsed: BigInt(rec.cumulativeGasUsed),
-        from: rec.from,
-        gasUsed: BigInt(rec.gasUsed),
-        logs: rec.logs,
-        logsBloom: rec.logsBloom,
-        status: rec.status === '0x1' ? 'success' : 'failure',
-        to: rec.to,
-        transactionHash: rec.transactionHash,
-        transactionIndex: Number(rec.transactionIndex),
-      };
-    }) as TransactionReceipt[];
+    // Preserve the raw log values used by the indexer's event decoders.
+    return receipts.map((receipt) => ({
+      blockHash: receipt.blockHash,
+      blockNumber: BigInt(receipt.blockNumber),
+      contractAddress: receipt.contractAddress,
+      cumulativeGasUsed: BigInt(receipt.cumulativeGasUsed),
+      from: receipt.from,
+      gasUsed: BigInt(receipt.gasUsed),
+      logs: receipt.logs,
+      logsBloom: receipt.logsBloom,
+      status: receipt.status === '0x1' ? 'success' : 'failure',
+      to: receipt.to,
+      transactionHash: receipt.transactionHash,
+      transactionIndex: Number(receipt.transactionIndex),
+    })) as unknown as TransactionReceipt[];
   }
 
   async getTransaction(hash: `0x${string}`): Promise<Transaction> {

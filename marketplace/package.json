@@ -22,7 +22,7 @@
     "build:workers": "bash ./scripts/build-workers.sh",
     "dev:workers": "wrangler dev",
     "deploy:workers": "yarn build:workers && wrangler deploy",
-    "test:worker": "node worker/index.test.ts"
+    "test:worker": "node --test worker/*.test.ts"
   },
   "private": true,
   "dependencies": {

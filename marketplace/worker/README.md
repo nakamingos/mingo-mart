@@ -40,3 +40,29 @@ on the same Worker in the new account. Both are managed by `routes` in `wrangler
 domain, preserving paths and query parameters. Static files remain available through assets.
 The mainnet page's social tags and the relay's share-card/notification URLs
 use this domain. Keep Porkbun's MX/TXT records and the old site until the cutover is verified.
+
+## Indexer health monitor
+
+`wrangler.monitor.jsonc` deploys a separate Worker with no public route. It runs once a minute
+and compares Ethereum mainnet's head with the public Supabase checkpoint. It uses dRPC as a
+backup if the primary RPC fails or reports a head older than the checkpoint. RPC failures log
+the provider's role and a reason without exposing URLs or response bodies.
+
+The monitor alerts after three consecutive checks report lag greater than ten blocks. It sends
+a separate health check alert after ten minutes without a reliable comparison. The Durable
+Object tracks the two incidents independently. It reports the health check restored when it
+can compare heights again and reports the indexer caught up once an alerted lag falls within ten blocks.
+
+Create a Discord webhook in the private alerts channel. Store its URL only in the Worker
+secret `DISCORD_WEBHOOK_URL`. For a first deploy from `marketplace/`, put the URL in the
+gitignored file `.env.indexer-monitor` as `DISCORD_WEBHOOK_URL=...`, restrict the file's
+permissions, and run:
+
+```bash
+yarn wrangler deploy --config wrangler.monitor.jsonc --secrets-file .env.indexer-monitor
+```
+
+With a deployed Worker, use `yarn wrangler secret put DISCORD_WEBHOOK_URL --config wrangler.monitor.jsonc`
+to rotate the secret through Wrangler's prompt. The optional `ETHEREUM_RPC_URL` secret overrides
+the shared public Ethereum mainnet endpoint. The checkpoint uses the site's public Supabase key.
+Use `yarn test:worker` to exercise alerts and recovery with mocked Discord delivery.

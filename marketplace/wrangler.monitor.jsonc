@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mingo-mart-indexer-monitor",
+  "account_id": "c8f1b34c5e6f017bef2d8c358b2a3c50",
+  "main": "worker/indexer-monitor.ts",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "MONITOR", "class_name": "IndexerMonitor" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["IndexerMonitor"] }],
+  "observability": { "enabled": true }
+}

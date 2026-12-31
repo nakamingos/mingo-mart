@@ -8,7 +8,7 @@ import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, fromEvent, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, shareReplay, startWith, catchError, auditTime, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
+import { Observable, of, from, fromEvent, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, shareReplay, startWith, catchError, auditTime, debounceTime, exhaustMap, expand, map, reduce, switchMap, tap, distinctUntilChanged, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -51,6 +51,8 @@ interface ConsensusApiPage {
   pagination?: { has_more: boolean; page_key: string };
 }
 
+type MarketRowChange = { kind: 'listing'; hashId: string } | { kind: 'bid' | 'subscribed' };
+
 const supabaseUrl = environment.supabaseUrl;
 const supabaseKey = environment.supabaseKey;
 const supabase = createClient(supabaseUrl, supabaseKey);
@@ -66,6 +68,9 @@ export class DataService {
   escrowAddress = environment.marketAddress;
 
   private channelCount = 0;
+  private readonly browserResume$ = merge(
+    fromEvent(document, 'visibilitychange'), fromEvent(window, 'online'), fromEvent(window, 'pageshow'),
+  ).pipe(filter(() => !document.hidden), map(() => undefined), share());
 
   walletAddress$ = this.store.select(state => state.appState.walletAddress);
 
@@ -324,16 +329,12 @@ export class DataService {
    */
   private refetchOnOwnedChanges(fetch$: Observable<MarketItem[]>, address: string, slugs: string[]): Observable<MarketItem[]> {
     let shown = new Set<string>();
-    const fetchAndRemember$ = fetch$.pipe(
-      tap((items) => shown = new Set(items.map((item) => item.hashId?.toLowerCase()))),
-    );
     const concerns = (row: any) =>
       row?.owner?.toLowerCase() === address
       || row?.prevOwner?.toLowerCase() === address
       || shown.has(row?.hashId?.toLowerCase());
 
-    // This wallet's own transaction on one of them completing: re-fetch while the indexer catches
-    // up (a wrapper's transfer changes no ethscription row, so the realtime changes miss it)
+    // A local receipt can arrive ahead of the indexer.
     const ownTransaction$ = this.actions$.pipe(
       ofType(upsertNotification),
       filter(({ notification }) => notification.type === 'complete'
@@ -341,15 +342,59 @@ export class DataService {
       switchMap(() => timer(2000, 4000).pipe(take(3))),
     );
 
+    let pendingRefresh = false;
+    const read = () => {
+      pendingRefresh = false;
+      return fetch$.pipe(
+        catchError(error => {
+          console.warn('Could not refresh wallet items', error);
+          return of(null);
+        }),
+      );
+    };
     return merge(
-      fetchAndRemember$,
-      merge(
-        merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug))).pipe(filter(concerns), debounceTime(3000)),
-        ownTransaction$,
-      ).pipe(
-        switchMap(() => fetchAndRemember$),
-      ),
+      merge(...slugs.map((slug) => this.ethscriptionRowChanges(slug))).pipe(filter(concerns)),
+      this.watchWalletVaultChanges(address),
+      this.marketRowChanges$.pipe(filter(change => change.kind === 'subscribed'
+        || (change.kind === 'listing' && shown.has(change.hashId)))),
+      this.browserResume$,
+      ownTransaction$,
+    ).pipe(
+      auditTime(3000),
+      startWith(undefined),
+      tap(() => pendingRefresh = true),
+      // A large wallet can take several requests. Finish the read and run one follow-up for any
+      // changes received in the meantime instead of cancelling or queuing each change.
+      exhaustMap(() => defer(read).pipe(expand(() => pendingRefresh ? defer(read) : EMPTY))),
+      filter((items): items is MarketItem[] => items !== null),
+      tap(items => shown = new Set(items.map(item => item.hashId.toLowerCase()))),
+      distinctUntilChanged((before, after) => JSON.stringify(before) === JSON.stringify(after)),
     );
+  }
+
+  private readonly walletVaultChanges = new Map<string, Observable<void>>();
+  private watchWalletVaultChanges(address: string): Observable<void> {
+    if (!this.walletVaultChanges.has(address)) {
+      const channel$ = new Observable<void>(subscriber => {
+        // The indexer writes one movement event per item in the vault in the same transaction as
+        // the wrapper holder update. Both endpoints need to see it, even with an empty Owned grid.
+        const onMovement = ({ new: row }: { new: Record<string, unknown> }) => {
+          if (row['venue'] === 'emblem-vault') subscriber.next();
+        };
+        const channel = this.openChannel(`wallet_vaults__${address}`)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events' + this.suffix, filter: `from=eq.${address}` }, onMovement)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events' + this.suffix, filter: `to=eq.${address}` }, onMovement)
+          .subscribe(status => {
+            if (status === 'SUBSCRIBED') subscriber.next();
+          });
+        return () => {
+          this.walletVaultChanges.delete(address);
+          void supabase.removeChannel(channel);
+        };
+      }).pipe(share());
+      this.walletVaultChanges.set(address, channel$);
+    }
+    return this.walletVaultChanges.get(address)!;
   }
 
   /** The most rows the API returns for one request (supabase/config.toml api.max_rows) */
@@ -503,7 +548,7 @@ export class DataService {
 
     // REST catches up a visible grid if Realtime misses a listing or the tab was suspended.
     const visibleRefresh$ = this.store.select(selectMarketType).pipe(
-      switchMap(type => type === 'listings' ? merge(timer(60_000, 60_000), fromEvent(document, 'visibilitychange')).pipe(
+      switchMap(type => type === 'listings' ? merge(timer(60_000, 60_000), this.browserResume$).pipe(
         filter(() => !document.hidden),
       ) : EMPTY),
     );
@@ -785,29 +830,25 @@ export class DataService {
    * Fires (at most every 3 seconds) when an auction bid is recorded or a listing changes. Neither
    * changes the item's owner, so watchEthscriptionsBySlug doesn't see them.
    */
-  private bidsAndListings$?: Observable<void>;
   private watchBidsAndListings(): Observable<void> {
-    if (!this.bidsAndListings$) {
-      this.bidsAndListings$ = new Observable<void>((subscriber) => {
-        const channel = this.openChannel('bids_and_listings')
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auctionBids' + this.suffix }, () => subscriber.next())
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'bids' + this.suffix }, () => subscriber.next())
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' + this.suffix }, () => subscriber.next())
-          .subscribe(status => {
-            if (status === 'SUBSCRIBED') subscriber.next();
-          });
-
-        return () => {
-          channel.unsubscribe();
-          this.bidsAndListings$ = undefined;
-        };
-      }).pipe(
-        auditTime(3000),
-        share()
-      );
-    }
-    return this.bidsAndListings$;
+    return this.marketRowChanges$.pipe(auditTime(3000), map(() => undefined));
   }
+
+  // Keep each listing's hash available for wallet and item subscribers before coalescing changes.
+  private readonly marketRowChanges$ = new Observable<MarketRowChange>(subscriber => {
+    const channel = this.openChannel('bids_and_listings')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auctionBids' + this.suffix }, () => subscriber.next({ kind: 'bid' }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bids' + this.suffix }, () => subscriber.next({ kind: 'bid' }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'listings' + this.suffix }, payload => {
+        // Deletes carry the primary key on the old row.
+        const row = payload.eventType === 'DELETE' ? payload.old : payload.new;
+        if (typeof row['hashId'] === 'string') subscriber.next({ kind: 'listing', hashId: row['hashId'].toLowerCase() });
+      })
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') subscriber.next({ kind: 'subscribed' });
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }).pipe(share());
 
   /**
    * Fetches events for a single token
@@ -1286,37 +1327,33 @@ export class DataService {
    */
   fetchSingleMarketItem(hashId: string): Observable<MarketItem> {
     if (!hashId) return of({} as MarketItem);
+    hashId = hashId.toLowerCase();
 
-    function formatMarketItemFromResponse(data: any, prefix: string) {
-      const collection = data[`collections${prefix}`];
-      const collectionName = collection?.name;
-
-      const nft = data[`nfts${prefix}`]?.[0];
-      if (nft) delete nft?.hashId;
+    const formatMarketItemFromResponse = (data: any) => {
+      const { [`collections${this.suffix}`]: collection, [`nfts${this.suffix}`]: nfts,
+        [`wrapped_ethscriptions${this.suffix}`]: wraps, ...row } = data;
+      const nft = nfts?.[0] ? { tokenId: nfts[0].tokenId, owner: nfts[0].owner } : undefined;
 
       // Wrapped (e.g. in an Emblem vault): only while the item is still at its vault's address
-      const wrapRow = (data[`wrapped_ethscriptions${prefix}`] ?? []).find((w: any) =>
-        w.active && w.vaultAddress && w.vaultAddress === data?.owner
+      const wrapRow = (wraps ?? []).find((w: any) =>
+        w.active && w.vaultAddress && w.vaultAddress === row.owner
       );
       const wrap: MarketItem['wrap'] = wrapRow
         ? { venue: wrapRow.wrapperVenue, owner: wrapRow.wrappedOwner ?? null, vaultAddress: wrapRow.vaultAddress, tokenId: wrapRow.wrapperTokenId, contract: wrapRow.wrapperContract }
         : null;
 
-      delete data[`nfts${prefix}`];
-      delete data[`collections${prefix}`];
-      delete data[`wrapped_ethscriptions${prefix}`];
+      return {
+        ...row, collection, collectionName: collection?.name, nft, wrap,
+        isEscrowed: row.owner === environment.marketAddress,
+        escrowVenue: getExternalEscrow(row.owner)?.venue ?? null,
+        isBridged: row.owner === environment.bridgeAddress,
+        isAuctioned: row.owner === environment.auctionHouseAddress,
+        isSupported: !!collection,
+        attributes: [],
+      } as MarketItem;
+    };
 
-      const item = { ...data, collection, collectionName, nft, wrap } as MarketItem;
-      item.isEscrowed = data?.owner === environment.marketAddress;
-      item.escrowVenue = getExternalEscrow(data?.owner)?.venue ?? null;
-      item.isBridged = data?.owner === environment.bridgeAddress;
-      item.isAuctioned = data?.owner === environment.auctionHouseAddress;
-      item.isSupported = !!collection;
-      item.attributes = [];
-      return item;
-    }
-
-    let query = supabase
+    const fetch$ = defer(() => from(supabase
       .from('ethscriptions' + this.suffix)
       .select(`
         *,
@@ -1325,17 +1362,15 @@ export class DataService {
         wrapped_ethscriptions${this.suffix}(wrapperVenue,wrapperContract,wrapperTokenId,vaultAddress,wrappedOwner,active)
       `)
       .eq('hashId', hashId)
-      .limit(1);
-
-    const fetch$ = from(query).pipe(
-      switchMap(({ data }: any) => {
-        const item = data[0];
-        if (!item) return this.fetchUnsupportedItem(hashId);
-        return of(formatMarketItemFromResponse(item, this.suffix));
+      .limit(1)
+    )).pipe(
+      switchMap(({ data, error }) => {
+        if (error) throw error;
+        return data?.[0] ? of(formatMarketItemFromResponse(data[0])) : this.fetchUnsupportedItem(hashId);
       }),
       switchMap((marketItem: MarketItem) => forkJoin([
-        this.attributesSvc.addAttributes(marketItem.slug, [marketItem]),
-        from(this.getListingFromHashId(marketItem.hashId, marketItem.prevOwner)),
+        this.attributesSvc.addAttributes(marketItem.slug, [marketItem]).pipe(catchError(() => of([marketItem]))),
+        marketItem.isEscrowed ? from(this.getListingFromHashId(marketItem.hashId, marketItem.prevOwner)) : of(null),
         this.checkConsensus([marketItem]),
         from(this.getExternalListing(marketItem)),
         from(this.getWrapBundleSize(marketItem.wrap)),
@@ -1348,117 +1383,55 @@ export class DataService {
         listing: (listing?.listedBy.toLowerCase() === marketItem.prevOwner?.toLowerCase() && marketItem.owner === environment.marketAddress) ? listing : null,
         externalListing: externalListing ? { ...externalListing, bundleSize } : null,
       })),
-    );
-
-        // Create a reactive polling system that starts/stops based on consensus
-    const initialFetch$ = fetch$;
-
-    // Create the polling observable that emits the latest item data
-    const pollingWithConsensusControl$ = initialFetch$.pipe(
-      switchMap((initialItem) => {
-        // console.log('Initial fetch - consensus:', initialItem?.consensus);
-
-        // Create a subject to track consensus state
-        const consensusSubject = new BehaviorSubject(initialItem?.consensus);
-
-        // Main data stream that includes both polling and real-time updates
-        const dataStream$ = merge(
-          // Periodic polling controlled by consensus state
-          consensusSubject.pipe(
-            distinctUntilChanged(),
-            switchMap((consensus) => {
-              if (consensus === true) {
-                // console.log('Consensus is true - stopping polling');
-                return EMPTY; // Stop polling when consensus is true
-              } else {
-                // console.log('Consensus is false/undefined - starting polling');
-                return timer(0, 1000).pipe(
-                  // tap(() => console.log('Polling tick at:', new Date().toISOString())),
-                  switchMap(() => fetch$)
-                );
-              }
-            })
-          ),
-          // Real-time updates for events
-          this.watchEventsByHashId(hashId).pipe(
-            debounceTime(300),
-            switchMap(() => fetch$.pipe(
-              catchError(error => {
-                console.warn('Could not refresh item', { hashId, error });
-                return EMPTY;
-              }),
-            )),
-          ),
-          // After this wallet's own transaction on the item completes, re-fetch every 3 seconds for
-          // about 20 seconds while the indexer catches up, in case a realtime message was missed.
-          this.actions$.pipe(
-            ofType(upsertNotification),
-            filter(({ notification }) => notification.type === 'complete'
-              && (notification.hashId === hashId || !!notification.hashIds?.includes(hashId))),
-            switchMap(() => timer(1000, 3000).pipe(take(7))),
-            switchMap(() => fetch$),
-          ),
-        ).pipe(
-          // Update consensus subject whenever we get new data
-          tap((item) => {
-            if (item?.consensus !== consensusSubject.value) {
-              // console.log('Consensus changed from', consensusSubject.value, 'to', item?.consensus);
-              consensusSubject.next(item?.consensus);
-            }
-          }),
-          distinctUntilChanged((prev: MarketItem, curr: MarketItem) =>
-            prev?.hashId === curr?.hashId &&
-            prev?.consensus === curr?.consensus &&
-            prev?.owner === curr?.owner &&
-            prev?.wrap?.owner === curr?.wrap?.owner &&
-            prev?.listing?.minValue === curr?.listing?.minValue &&
-            prev?.listing?.listedBy === curr?.listing?.listedBy &&
-            prev?.listing?.toAddress === curr?.listing?.toAddress &&
-            prev?.externalListing?.venue === curr?.externalListing?.venue &&
-            prev?.externalListing?.createdAt === curr?.externalListing?.createdAt &&
-            prev?.externalListing?.minValue === curr?.externalListing?.minValue &&
-            prev?.externalListing?.bundleSize === curr?.externalListing?.bundleSize
-          )
-        );
-
-        // Start with initial data, then continue with controlled stream
-        return merge(of(initialItem), dataStream$);
+      retry({ count: 2, delay: 500 }),
+      catchError(error => {
+        console.warn('Could not refresh item', { hashId, error });
+        return EMPTY;
       }),
-      share()
     );
 
-    return pollingWithConsensusControl$;
+    // A local receipt may precede indexing. Keep checking for a short interval after it arrives.
+    const ownTransaction$ = this.actions$.pipe(
+      ofType(upsertNotification),
+      filter(({ notification }) => notification.type === 'complete'
+        && (notification.hashId === hashId || !!notification.hashIds?.includes(hashId))),
+      switchMap(() => timer(1000, 3000).pipe(take(7))),
+    );
+    return merge(
+      this.watchItemChanges(hashId),
+      this.marketRowChanges$.pipe(filter(change => change.kind === 'subscribed'
+        || (change.kind === 'listing' && change.hashId === hashId))),
+      this.browserResume$,
+      ownTransaction$,
+    ).pipe(
+      auditTime(300),
+      startWith(undefined),
+      switchMap(() => fetch$.pipe(
+        // Wait for the last read before checking consensus again. A slow provider must finish.
+        expand(item => item.consensus === true ? EMPTY : timer(1000).pipe(switchMap(() => fetch$))),
+      )),
+      distinctUntilChanged((prev, curr) =>
+        prev.hashId === curr.hashId && prev.consensus === curr.consensus
+        && prev.owner === curr.owner && prev.prevOwner === curr.prevOwner
+        && prev.listing?.listed === curr.listing?.listed && prev.listing?.minValue === curr.listing?.minValue
+        && prev.listing?.listedBy === curr.listing?.listedBy && prev.listing?.toAddress === curr.listing?.toAddress
+        && JSON.stringify(prev.wrap) === JSON.stringify(curr.wrap)
+        && JSON.stringify(prev.externalListing) === JSON.stringify(curr.externalListing)
+      ),
+      share(),
+    );
   }
 
-  /**
-   * Watches for changes to events
-   * @param hashId Token hash ID
-   */
-  private watchEventsByHashId(hashId: string) {
+  private watchItemChanges(hashId: string): Observable<void> {
     return new Observable<void>((subscriber) => {
-      const channel = this.openChannel(`events_changes__${hashId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'events' + this.suffix,
-            filter: `hashId=eq.${hashId}`
-          },
-          (payload: any) => {
-            subscriber.next();
-          }
-        )
-        .on('postgres_changes', {
-          event: '*', schema: 'public', table: 'listings' + this.suffix, filter: `hashId=eq.${hashId}`,
-        }, () => subscriber.next())
+      const channel = this.openChannel(`item_changes__${hashId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'events' + this.suffix, filter: `hashId=eq.${hashId}` }, () => subscriber.next())
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ethscriptions' + this.suffix, filter: `hashId=eq.${hashId}` }, () => subscriber.next())
         .subscribe(status => {
           if (status === 'SUBSCRIBED') subscriber.next();
         });
 
-      return () => {
-        channel.unsubscribe();
-      };
+      return () => { void supabase.removeChannel(channel); };
     });
   }
 
@@ -1592,10 +1565,7 @@ export class DataService {
       p_wrapper_contract: wrap.contract,
       p_wrapper_token_id: wrap.tokenId,
     });
-    if (error) {
-      console.warn('Failed to fetch bundle size', { wrap, error });
-      return undefined;
-    }
+    if (error) throw error;
     return Number(data) || undefined;
   }
 
@@ -1609,16 +1579,13 @@ export class DataService {
     if (!venue || !seller) return null;
     const { data, error } = await supabase
       .from('listings' + this.suffix)
-      .select('venue, createdAt, minValue')
+      .select('venue, createdAt, minValue, listedBy, txHash')
       .eq('hashId', item.hashId)
       .eq('venue', venue)
       .eq('listedBy', seller.toLowerCase())
       .eq('toAddress', '0x0000000000000000000000000000000000000000')
       .limit(1);
-    if (error) {
-      console.warn('Failed to fetch external listing', { hashId: item.hashId, error });
-      return null;
-    }
+    if (error) throw error;
     return (data?.[0] as ExternalListing) ?? null;
   }
 

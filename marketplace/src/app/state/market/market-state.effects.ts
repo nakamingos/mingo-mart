@@ -347,6 +347,7 @@ export class MarketStateEffects {
 
   /** Each collection's attributes (with its ranks) on its items; collections without ranks skipped */
   private addRanks(items: MarketItem[], collections: Map<string, Collection>) {
+    if (!items.length) return of(items);
     const bySlug = new Map<string, MarketItem[]>();
     for (const item of items) bySlug.set(item.slug, [...(bySlug.get(item.slug) || []), item]);
 

@@ -132,6 +132,7 @@ export interface ExternalListing {
   createdAt: string
   minValue: string
   listedBy?: string
+  txHash?: string
   /** For a wrapped item: how many items the listing sells together */
   bundleSize?: number
 }

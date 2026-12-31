@@ -16,7 +16,7 @@ import { Client, TransactionReceipt, WatchBlockNumberReturnType, WatchContractEv
 
 import { reconnect, Config, watchAccount, getPublicClient, getAccount, disconnect, getChainId, getWalletClient, GetWalletClientReturnType, GetAccountReturnType, signTypedData, createConfig, connect, Connector, watchConnectors, injected, switchChain } from '@wagmi/core';
 
-import { checkMarketOffer, ConfirmationUnknown, purchaseRow, requireSuccess, sameAuction, type PurchaseRow } from '@/utils/transaction-guards';
+import { checkMarketOffer, ConfirmationUnknown, purchaseRow, requireSuccess, sameAuction, type EscrowPurchaseRow } from '@/utils/transaction-guards';
 
 import { walletConnect } from './walletconnect-connector';
 
@@ -651,7 +651,7 @@ export class Web3Service {
   }
 
   /** Validate the entire group. A partial purchase requires a new review. */
-  async checkPurchase(venue: ExternalEscrowVenue | null, rows: PurchaseRow[], wallet: WalletIntent) {
+  async checkPurchase(venue: ExternalEscrowVenue | null, rows: EscrowPurchaseRow[], wallet: WalletIntent) {
     this.assertWallet(wallet);
     if (!rows.length || rows.some(row => row.venue !== venue)) throw new Error('Review the selected listings again.');
     if (venue) {
@@ -671,7 +671,7 @@ export class Web3Service {
     return null;
   }
 
-  async sendPurchase(venue: ExternalEscrowVenue | null, rows: PurchaseRow[], wallet: WalletIntent) {
+  async sendPurchase(venue: ExternalEscrowVenue | null, rows: EscrowPurchaseRow[], wallet: WalletIntent) {
     const checked = await this.checkPurchase(venue, rows, wallet);
     if (venue) {
       if (!checked) throw new Error('Could not verify all listings.');
@@ -688,8 +688,12 @@ export class Web3Service {
    * item in its vault. Nothing in the order is taken on trust: it has to be for this token, from
    * this seller, for the price the page showed.
    */
-  async buyOnOpenSea(listing: { hashId: string; tokenId: string; seller: string; price: string }): Promise<string | undefined> {
-    const wallet = this.captureWallet();
+  async buyOnOpenSea(
+    listing: { hashId: string; tokenId: string; seller: string; price: string },
+    wallet = this.captureWallet(),
+    verifyVault?: () => Promise<void>,
+  ): Promise<string | undefined> {
+    this.assertWallet(wallet);
     const buyer = wallet.address;
     if (buyer === listing.seller.toLowerCase()) throw new Error('This is your own listing');
 
@@ -699,6 +703,7 @@ export class Web3Service {
     if (!response.ok) throw new Error(body?.message || 'Could not get this listing from OpenSea. Try again in a minute.');
 
     const { order, value } = checkOpenSeaOrder(body, { ...listing, contract: EMBLEM_VAULT_WRAPPER_ADDRESS });
+    await verifyVault?.();
     // No conduit (ETH needs none), and the wrapper goes to the buyer
     const noConduit = `0x${'0'.repeat(64)}`;
     try {

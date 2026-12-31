@@ -1,5 +1,8 @@
 import { formatEther, parseEther, zeroAddress } from 'viem';
 import type { Auction, MarketItem } from '../models/db';
+import type { ExternalEscrowVenue } from '../constants/escrow-venues';
+import type { OpenSeaPurchaseRow } from './opensea-purchase';
+import type { VaultMember } from './vault-transfer';
 
 // Only primitive values cross the checkout boundary. Later store updates cannot
 // change the seller, venue or value behind a row that has already been shown.
@@ -12,20 +15,31 @@ export function purchaseRow(item: MarketItem, external: boolean) {
   const price = BigInt(listing.minValue);
   return {
     hashId: item.hashId, slug: item.slug, tokenId: item.tokenId, groupNumber: item.groupNumber, sha: item.sha,
-    seller, owner: item.owner.toLowerCase(), venue: external ? item.externalListing!.venue : null,
+    seller, owner: item.owner.toLowerCase(), venue: external ? item.externalListing!.venue as ExternalEscrowVenue : null,
     price, eth: formatEther(price),
   };
 }
 
-export type PurchaseRow = ReturnType<typeof purchaseRow>;
+export type EscrowPurchaseRow = ReturnType<typeof purchaseRow>;
+export type PurchaseRow = EscrowPurchaseRow | OpenSeaPurchaseRow;
+
+export function sameVaultMembers(reviewed: VaultMember[], current: VaultMember[]): boolean {
+  const hashes = new Set(current.map(member => member.hashId));
+  return reviewed.length === current.length && reviewed.every(member => hashes.delete(member.hashId));
+}
 
 export function sameBasket(reviewed: PurchaseRow[], current: PurchaseRow[]): boolean {
   if (!reviewed.length || reviewed.length !== current.length) return false;
   const byHash = new Map(current.map(item => [item.hashId, item]));
   return reviewed.every(row => {
     const next = byHash.get(row.hashId);
-    return byHash.delete(row.hashId) && next?.owner === row.owner && next.seller === row.seller
-      && next.venue === row.venue && next.price === row.price;
+    if (!byHash.delete(row.hashId) || next?.owner !== row.owner || next.seller !== row.seller
+      || next.venue !== row.venue || next.price !== row.price) return false;
+    return row.venue !== 'opensea' || (next.venue === 'opensea'
+      && row.vault.contract === next.vault.contract && row.vault.tokenId === next.vault.tokenId
+      && row.vault.selected.length === next.vault.selected.length
+      && row.vault.selected.every(hash => next.vault.selected.includes(hash))
+      && sameVaultMembers(row.members, next.members));
   });
 }
 

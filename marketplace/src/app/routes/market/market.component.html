@@ -126,12 +126,14 @@
                       </div>
                     } @else if (marketType === 'listings') {
                       <div class="actions-group buy-side">
-                        <div class="total-value">
-                          <span class="label">Total cost: </span>
-                          <span class="value">
-                            {{ (objectValues(selected) | calc : 'totalListingsValue') | number : '1.0-5' }}Ξ
-                          </span>
-                        </div>
+                        @if (!hasSelectedOpenSeaBundle) {
+                          <div class="total-value">
+                            <span class="label">Total cost: </span>
+                            <span class="value">
+                              {{ (objectValues(selected) | calc : 'totalListingsValue') | number : '1.0-5' }}Ξ
+                            </span>
+                          </div>
+                        }
                         <button (click)="batchAction('sweep')">
                           Buy Selected
                         </button>
@@ -371,7 +373,7 @@
     <form class="buy" (ngSubmit)="submitBatchBuy()">
       @if (buyPreview(); as preview) {
         <div class="top-bar">
-          <h2>Buy <span class="highlight">{{ preview.rows.length }}</span> {{ preview.rows.length === 1 ? 'item' : 'items' }}</h2>
+          <h2>Buy <span class="highlight">{{ preview.itemCount }}</span> {{ preview.itemCount === 1 ? 'item' : 'items' }}</h2>
           @if (deselected.length) {
             <div class="ineligible">{{ deselected.length }} selected items are not eligible to be purchased</div>
           }
@@ -388,9 +390,28 @@
               </span>
               <span class="eth">{{ item.eth }}Ξ</span>
               <span class="usd">${{ (number(item.eth) * ((usd$ | async) || 0)) | formatCash }}</span>
+              @if (item.venue === 'opensea' && item.members.length > 1) {
+                <span>Vault includes {{ item.members.length }} items</span>
+              }
             </div>
+            @if (item.venue === 'opensea') {
+              @for (member of item.members; track member.hashId) {
+                @if (member.hashId !== item.hashId) {
+                  <div class="image-wrapper">
+                    <img [lazyLoad]="dataSvc.imageUrl(member.sha)" [defaultImage]="'/loadingmingo.gif'" />
+                  </div>
+                  <div class="value-wrapper">
+                    <span class="token">#{{ member.tokenId }} @if (member.slug !== item.slug) { · {{ member.slug }} }</span>
+                    <span>Included in vault</span>
+                  </div>
+                }
+              }
+            }
           }
         </div>
+        @if (preview.openSeaCount > 1) {
+          <p>This checkout uses {{ preview.openSeaCount }} wallet approvals for OpenSea, one per vault.</p>
+        }
         <div class="total-wrapper">
           <div class="label">Total</div>
           <div class="value-wrapper">

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { zeroAddress } from 'viem';
 import type { Auction, MarketItem } from '../src/app/models/db.ts';
+import { openSeaPurchases, type OpenSeaListingRow } from '../src/app/utils/opensea-purchase.ts';
 import {
   bidWei, checkMarketOffer, ConfirmationUnknown, purchaseRow, requireSuccess, sameAuction, sameBasket,
 } from '../src/app/utils/transaction-guards.ts';
@@ -29,6 +30,56 @@ test('newly eligible, missing, duplicate, moved or changed items require review'
   assert.ok(!sameBasket([a,b], [a,a]));
   for (const change of [{ owner: 'other' }, { seller: 'other' }, { venue: 'floored-market' as const }]) {
     assert.ok(!sameBasket([a,b], [{ ...a, ...change },b]));
+  }
+});
+
+const wrapped = (hashId: string, tokenId: string) => ({
+  selected: {
+    ...item(hashId), owner: `vault-${tokenId}`, listing: null,
+    externalListing: { venue: 'opensea', listedBy: 'holder', minValue: '829900000000000' },
+  } as MarketItem,
+  current: {
+    hashId, owner: `vault-${tokenId}`,
+    wrapped_ethscriptions: [{ wrapperContract: 'emblem', wrapperTokenId: tokenId, vaultAddress: `vault-${tokenId}`, wrappedOwner: 'holder' }],
+    listings: [{ listedBy: 'holder', minValue: '829900000000000' }],
+  } satisfies OpenSeaListingRow,
+});
+
+test('the For Sale checkout accepts one or several OpenSea vaults at the exact reviewed price', () => {
+  const a = wrapped('a', '1');
+  const b = wrapped('b', '2');
+  for (const fixtures of [[a], [a, b]]) {
+    const purchases = openSeaPurchases(fixtures.map(row => row.selected), fixtures.map(row => row.current), 'buyer', 'emblem');
+    assert.equal(purchases.length, fixtures.length);
+    assert.equal(purchases[0].seller, 'holder');
+    assert.deepEqual(purchases.map(purchase => purchase.vault.tokenId), fixtures.map(row => row.current.wrapped_ethscriptions[0].wrapperTokenId));
+    assert.equal(purchases.reduce((total, purchase) => total + purchase.price, 0n), 829900000000000n * BigInt(fixtures.length));
+  }
+});
+
+test('OpenSea checkout charges once per vault and requires review when its token or contents change', () => {
+  const a = wrapped('a', '1');
+  const b = wrapped('b', '1');
+  const [row] = openSeaPurchases([a.selected, b.selected], [a.current, b.current], 'buyer', 'emblem');
+  assert.deepEqual(row.vault.selected, ['a', 'b']);
+  assert.equal(row.price, 829900000000000n);
+  const reviewed = { ...row, members: [a.selected, b.selected] };
+  assert.ok(sameBasket([reviewed], [{ ...reviewed, members: [b.selected, a.selected] }]));
+  assert.ok(!sameBasket([reviewed], [{ ...reviewed, members: [a.selected] }]));
+  assert.ok(!sameBasket([reviewed], [{ ...reviewed, vault: { ...row.vault, tokenId: '2' } }]));
+  assert.ok(!sameBasket([reviewed], [{ ...reviewed, vault: { ...row.vault, selected: ['a'] } }]));
+});
+
+test('OpenSea checkout excludes own listings and stale price, custody, and holder data', () => {
+  const { selected, current } = wrapped('a', '1');
+  assert.deepEqual(openSeaPurchases([selected], [current], 'holder', 'emblem'), []);
+  for (const change of [
+    { owner: 'moved' },
+    { listings: [{ ...current.listings[0], minValue: '9' }] },
+    { wrapped_ethscriptions: [{ ...current.wrapped_ethscriptions[0], wrappedOwner: 'new-holder' }] },
+    { wrapped_ethscriptions: [{ ...current.wrapped_ethscriptions[0], wrapperContract: 'unsupported' }] },
+  ]) {
+    assert.deepEqual(openSeaPurchases([selected], [{ ...current, ...change }], 'buyer', 'emblem'), []);
   }
 });
 

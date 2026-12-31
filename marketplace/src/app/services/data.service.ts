@@ -8,7 +8,7 @@ import { Actions, ofType } from '@ngrx/effects';
 
 import { createClient, RealtimeChannel, RealtimePostgresUpdatePayload, RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 
-import { Observable, of, from, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, shareReplay, startWith, catchError, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
+import { Observable, of, from, fromEvent, forkJoin, firstValueFrom, EMPTY, timer, merge, filter, share, shareReplay, startWith, catchError, auditTime, debounceTime, expand, map, reduce, switchMap, tap, distinctUntilChanged, BehaviorSubject, ReplaySubject, Subject, defer, retry, take, timeout } from 'rxjs';
 
 import { Web3Service } from '@/services/web3.service';
 import { AttributesService } from '@/services/attributes.service';
@@ -24,10 +24,12 @@ import { WalletProfile } from '@/models/profile';
 import { WalletEvent, WalletEventKind } from '@/models/wallet-activity';
 import { SortOption } from '@/models/sorts.model';
 import { COLLECTION_GROUPS, groupCollection, isGroupSlug } from '@/constants/collection-groups';
+import type { OpenSeaListingRow } from '@/utils/opensea-purchase';
 
 import * as dataStateActions from '@/state/data/data-state.actions';
 import * as dataStateSelectors from '@/state/data/data-state.selectors';
 import * as appStateActions from '@/state/app/app-state.actions';
+import { selectMarketType } from '@/state/market/market-state.selectors';
 import { upsertNotification } from '@/state/notification/notification.actions';
 
 import { environment } from '@environments/environment';
@@ -465,8 +467,11 @@ export class DataService {
           { collection_slug: slug }
         )
     )).pipe(
-      filter(({ error }) => !error),
-      map((res: any) => res.data ?? []),
+      map(({ data, error }) => {
+        if (error) throw error;
+        return data ?? [];
+      }),
+      retry({ count: 2, delay: 1000 }),
       map((res: any[]) => res.map((item: any) => {
         return {
           ...item.ethscription.ethscription,
@@ -484,16 +489,28 @@ export class DataService {
           groupNumber: item.ethscription.ethscriptionNumber ?? null,
         }
       })),
-      switchMap((res: any) => group ? this.withItemCollections(res) : this.attributesSvc.addAttributes(slug, res)),
+      switchMap((items: MarketItem[]) => (group ? this.withItemCollections(items) : this.attributesSvc.addAttributes(slug, items)).pipe(
+        catchError(error => {
+          console.warn('Could not load traits for refreshed market data', { slug, error });
+          return of(items);
+        }),
+      )),
       catchError(error => {
         console.warn('Could not refresh market data', { slug, error });
         return EMPTY;
       }),
-    ) as Observable<any>;
+    );
 
-    return merge(this.watchEthscriptionsBySlug(slug), this.watchBidsAndListings()).pipe(
+    // REST catches up a visible grid if Realtime misses a listing or the tab was suspended.
+    const visibleRefresh$ = this.store.select(selectMarketType).pipe(
+      switchMap(type => type === 'listings' ? merge(timer(60_000, 60_000), fromEvent(document, 'visibilitychange')).pipe(
+        filter(() => !document.hidden),
+      ) : EMPTY),
+    );
+    return merge(this.watchEthscriptionsBySlug(slug), this.watchBidsAndListings(), visibleRefresh$).pipe(
       startWith(undefined),
       switchMap(() => rpcFetch$),
+      distinctUntilChanged((before, after) => JSON.stringify(before) === JSON.stringify(after)),
     );
   }
 
@@ -785,7 +802,7 @@ export class DataService {
           this.bidsAndListings$ = undefined;
         };
       }).pipe(
-        debounceTime(3000),
+        auditTime(3000),
         share()
       );
     }
@@ -1547,6 +1564,25 @@ export class DataService {
       return row.item;
     });
     return verifyVault(vault, owner, metadata, members, result.count);
+  }
+
+  async getOpenSeaListingRows(hashIds: string[]): Promise<OpenSeaListingRow[]> {
+    if (environment.chainId !== 1) return [];
+    const rows: OpenSeaListingRow[] = [];
+    for (let offset = 0; offset < hashIds.length; offset += CONSENSUS_BATCH_SIZE) {
+      const { data, error } = await supabase.from('ethscriptions').select(`
+        hashId, owner,
+        wrapped_ethscriptions!inner(wrapperContract, wrapperTokenId, vaultAddress, wrappedOwner),
+        listings!inner(minValue, listedBy)
+      `).in('hashId', hashIds.slice(offset, offset + CONSENSUS_BATCH_SIZE))
+        .eq('wrapped_ethscriptions.active', true)
+        .eq('listings.venue', 'opensea')
+        .eq('listings.toAddress', '0x0000000000000000000000000000000000000000')
+        .abortSignal(AbortSignal.timeout(10000));
+      if (error) throw new Error('Could not verify the OpenSea listings. Try again.');
+      rows.push(...data);
+    }
+    return rows;
   }
 
   /** How many items the wrapper token holding this item has right now (a vault can hold several) */

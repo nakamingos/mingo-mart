@@ -25,7 +25,8 @@ import { GlobalState, Notification, TraitFilter } from '@/models/global-state';
 
 import { DataService } from '@/services/data.service';
 import { formatEther } from 'viem';
-import { purchaseRow, sameBasket, type PurchaseRow } from '@/utils/transaction-guards';
+import { purchaseRow, sameBasket, sameVaultMembers, type EscrowPurchaseRow, type PurchaseRow } from '@/utils/transaction-guards';
+import { openSeaPurchases } from '@/utils/opensea-purchase';
 import { txErrorMessage } from '@/utils/tx-error-message';
 import { Web3Service, type WalletIntent } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
@@ -48,7 +49,7 @@ import { groupNumberLabel, sortsFor } from '@/constants/sorts';
 import { MarketSortService } from '@/services/market-sort.service';
 import { MarketViewService } from '@/services/market-view.service';
 import { groupVaults, type VaultSelection, type VaultMember } from '@/utils/vault-transfer';
-import { wrapperToTransfer } from '@/constants/event-venues';
+import { EMBLEM_VAULT_WRAPPER_ADDRESS, wrapperToTransfer } from '@/constants/event-venues';
 import { canHover } from '@/utils/can-hover';
 
 import { environment } from '@environments/environment';
@@ -274,27 +275,45 @@ export class MarketComponent {
     if (type === 'withdraw') await this.withdrawSelected();
   }
 
-  buyPreview = signal<{ wallet: WalletIntent; rows: PurchaseRow[]; total: string } | null>(null);
+  buyPreview = signal<{ wallet: WalletIntent; rows: PurchaseRow[]; total: string; itemCount: number; openSeaCount: number } | null>(null);
   buyError = signal('');
   buying = signal(false);
   private buyGeneration = 0;
   readonly number = Number;
 
-  private async eligiblePurchases() {
-    const { inEscrow, notInEscrow, invalid, inVenueEscrow } = await this.checkSelected(true);
+  get hasSelectedOpenSeaBundle(): boolean {
+    return Object.values(this.selected).some(item => !item.listing && item.externalListing?.venue === 'opensea'
+      && item.externalListing.bundleSize !== 1);
+  }
+
+  private async eligiblePurchases(buyer: string) {
+    const selected = Object.values(this.selected);
+    const isOpenSea = (item: MarketItem) => !item.listing && item.externalListing?.venue === 'opensea';
+    const openSea = selected.filter(isOpenSea);
+    const [checked, listings] = await Promise.all([
+      this.checkSelected(true, selected.filter(item => !isOpenSea(item))),
+      this.dataSvc.getOpenSeaListingRows(openSea.map(item => item.hashId)),
+    ]);
+    const { inEscrow, notInEscrow, invalid, inVenueEscrow } = checked;
     const external = await this.filterVenueBuyable(inVenueEscrow);
     const native = inEscrow.filter(item => !!item.listing);
-    const rows = [
+    const openSeaRows = await Promise.all(openSeaPurchases(openSea, listings, buyer, EMBLEM_VAULT_WRAPPER_ADDRESS)
+      .map(async row => ({ ...row, members: await this.dataSvc.transferVaultMembers(row.vault, row.seller) })));
+    const includedOpenSea = new Set(openSeaRows.flatMap(row => row.vault.selected));
+    const rows: PurchaseRow[] = [
       ...native.map(item => purchaseRow(item, false)),
       ...external.map(item => purchaseRow(item, true)),
+      ...openSeaRows,
     ];
     const excluded = [
       ...notInEscrow, ...inEscrow.filter(item => !item.listing), ...invalid.filter(item => !external.includes(item)),
+      ...openSea.filter(item => !includedOpenSea.has(item.hashId)),
     ];
     return { rows, excluded };
   }
 
   async buySelected(): Promise<void> {
+    if (this.buying()) return;
     const generation = ++this.buyGeneration;
     this.buyPreview.set(null);
     this.buyError.set('');
@@ -302,11 +321,15 @@ export class MarketComponent {
     this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
     try {
       const wallet = this.web3Svc.captureWallet();
-      const { rows, excluded } = await this.eligiblePurchases();
+      const { rows, excluded } = await this.eligiblePurchases(wallet.address);
       if (generation !== this.buyGeneration) return;
       this.web3Svc.assertWallet(wallet);
       this.deselected = excluded;
-      this.buyPreview.set({ wallet, rows, total: formatEther(rows.reduce((sum, row) => sum + row.price, 0n)) });
+      this.buyPreview.set({
+        wallet, rows, total: formatEther(rows.reduce((sum, row) => sum + row.price, 0n)),
+        itemCount: rows.reduce((count, row) => count + (row.venue === 'opensea' ? row.members.length : 1), 0),
+        openSeaCount: rows.filter(row => row.venue === 'opensea').length,
+      });
     } catch (error) {
       if (generation === this.buyGeneration) this.buyError.set(txErrorMessage(error));
     }
@@ -772,22 +795,26 @@ export class MarketComponent {
     if (!preview?.rows.length || this.buying()) return;
     this.buying.set(true);
     const { rows, wallet } = preview;
+    const route = this.route.snapshot;
     try {
-      const current = await this.eligiblePurchases();
+      const current = await this.eligiblePurchases(wallet.address);
       if (this.buyPreview() !== preview) return;
       this.web3Svc.assertWallet(wallet);
       if (!sameBasket(rows, current.rows)) throw new Error('The available items changed. Review the basket again.');
 
       // Always construct requests from the exact prices and sellers shown in the dialog.
-      const groups = new Map<ExternalEscrowVenue | null, PurchaseRow[]>();
+      const groups = new Map<ExternalEscrowVenue | null, EscrowPurchaseRow[]>();
+      const openSea = rows.filter(row => row.venue === 'opensea');
       for (const row of rows) {
-        const venue = row.venue as ExternalEscrowVenue | null;
+        if (row.venue === 'opensea') continue;
+        const venue = row.venue;
         if (!groups.has(venue)) groups.set(venue, []);
         groups.get(venue)!.push(row);
       }
       // With several prompts, check every venue before committing to the first one.
       // sendPurchase checks each group again just before it is sent.
-      if (groups.size > 1) {
+      const purchaseCount = groups.size + openSea.length;
+      if (purchaseCount > 1) {
         await Promise.all([...groups].map(([venue, items]) => this.web3Svc.checkPurchase(venue, items, wallet)));
       }
       if (this.buyPreview() !== preview) return;
@@ -807,8 +834,33 @@ export class MarketComponent {
         if (!sent) break;
         confirmations.push(sent.done);
       }
+      if (openSea.length && confirmations.length === groups.size && (await Promise.all(confirmations)).every(Boolean)) {
+        for (const item of openSea) {
+          if (this.route.snapshot !== route || this.buyGeneration !== generationAfterClose) break;
+          const sent = await this.sendBuy({
+            id: this.utilSvc.createIdFromString('buyOnOpenSea' + item.vault.tokenId),
+            timestamp: Date.now(), type: 'wallet', function: 'buyOnVenue', venue: 'opensea',
+            slug: item.slug, tokenId: item.tokenId, hashId: item.hashId,
+            hashIds: item.members.map(member => member.hashId), isBatch: item.members.length > 1,
+          }, () => this.web3Svc.buyOnOpenSea({
+            hashId: item.hashId, tokenId: item.vault.tokenId, seller: item.seller, price: item.price.toString(),
+          }, wallet, async () => {
+            const members = await this.dataSvc.transferVaultMembers(item.vault, item.seller);
+            if (this.route.snapshot !== route || this.buyGeneration !== generationAfterClose
+              || !sameVaultMembers(item.members, members)) throw new Error('The vault or checkout changed. Review the remaining items again.');
+          }));
+          if (!sent) break;
+          confirmations.push(sent.done);
+          if (!await sent.done) break;
+          if (this.route.snapshot !== route || this.buyGeneration !== generationAfterClose
+            || this.walletAddress()?.toLowerCase() !== wallet.address) break;
+          this.selected = { ...this.selected };
+          for (const hashId of item.vault.selected) delete this.selected[hashId];
+          this.selectedChange(this.selected);
+        }
+      }
       const results = await Promise.all(confirmations);
-      if (results.length === groups.size && results.every(Boolean)
+      if (results.length === purchaseCount && results.every(Boolean)
         && this.buyGeneration === generationAfterClose && this.walletAddress()?.toLowerCase() === wallet.address) {
         this.clearSelectedAndClose();
       }
@@ -994,10 +1046,11 @@ export class MarketComponent {
    * @returns Object containing arrays of items categorized by their status
    */
   async checkSelected(
-    removeOwnedItems = false
+    removeOwnedItems = false,
+    items = Object.values(this.selected),
   ): Promise<{ notInEscrow: MarketItem[], inEscrow: MarketItem[], invalid: MarketItem[], inVenueEscrow: MarketItem[], wrapped: MarketItem[] }> {
 
-    let selected = Object.values(this.selected);
+    let selected = items;
     let invalid: MarketItem[] = [];
 
     if (removeOwnedItems) {

@@ -600,7 +600,10 @@ export class MarketItemGridComponent implements OnChanges, AfterViewInit, OnDest
     const index = Number(item.dataset['index']) + 1;
     const rendered = this.childrenLength();
     const atEnd = index >= rendered - 50;
-    const limit = !atEnd ? this.limit : this.limit >= this.total ? this.total : rendered + 250;
+    // Keep the render window when the current list is small so new live rows fit as they arrive.
+    const limit = atEnd && this.limit < this.total
+      ? Math.min(this.total, Math.max(this.limit, rendered + 250))
+      : this.limit;
     const showLoadMore = this.hasMoreToLoad();
     if (limit === this.limit && showLoadMore === this.showLoadMore) return;
 

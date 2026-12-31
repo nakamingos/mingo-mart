@@ -44,6 +44,7 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
+  private previousSnapshotWasEmpty = false;
   /** When each order we've seen expires (unix seconds), to time "Offer Withdrawn" for expired ones */
   private endTimes = new Map<string, number>();
 
@@ -75,9 +76,12 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
   async sync(): Promise<void> {
     if (this.running) return;
     this.running = true;
+    const confirmEmpty = this.previousSnapshotWasEmpty;
+    this.previousSnapshotWasEmpty = false;
     try {
       const listings = await this.fetchActiveListings();
       if (!listings) return; // OpenSea didn't answer in full: change nothing
+      this.previousSnapshotWasEmpty = listings.length === 0;
 
       for (const listing of listings) this.endTimes.set(listing.orderHash, listing.endTime);
 
@@ -90,8 +94,8 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
 
       // An empty answer while we have listings is more likely an OpenSea hiccup than every
       // listing ending at once: leave them until the next pass agrees
-      if (!listings.length && stored.length) {
-        Logger.warn('OpenSea returned no listings; keeping saved ones for now', 'OpenSeaListingsService');
+      if (this.previousSnapshotWasEmpty && !confirmEmpty && stored.length) {
+        Logger.warn('OpenSea returned no listings; waiting for a second complete empty snapshot', 'OpenSeaListingsService');
         return;
       }
 
@@ -169,12 +173,17 @@ export class OpenSeaListingsService implements OnModuleInit, OnModuleDestroy {
         return null;
       }
 
-      const body: any = await response.json();
-      for (const raw of body?.listings ?? []) {
+      const body = await response.json();
+      if (!Array.isArray(body?.listings) || (body.next != null && typeof body.next !== 'string')) {
+        Logger.warn('OpenSea listings response is incomplete', 'OpenSeaListingsService');
+        return null;
+      }
+
+      for (const raw of body.listings) {
         const listing = parseOpenSeaListing(raw);
         if (listing) listings.push(listing);
       }
-      next = body?.next ?? null;
+      next = body.next ?? null;
       if (!next) return listings;
     }
 

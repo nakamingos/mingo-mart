@@ -286,7 +286,7 @@ describe('OpenSeaListingsService.getOrder', () => {
 describe('OpenSeaListingsService.sync', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  function setup(initial: db.Listing | null, active: OpenSeaListing[]) {
+  function setup(initial: db.Listing | null, active?: OpenSeaListing[]) {
     jest.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
     let saved = initial;
     const events = new Map<string, db.Event>();
@@ -298,16 +298,88 @@ describe('OpenSeaListingsService.sync', () => {
     });
     const readContract = jest.fn(async () => SELLER);
     const service = new OpenSeaListingsService(
-      {} as any, {
+      { opensea: { apiKey: 'key' } } as any, {
         getActiveWraps: async () => [wrap()],
         getListingsByVenue: async () => saved ? [saved] : [],
         getLatestEvent: async () => null,
         applyOpenSeaListingChange: apply,
       } as any, { publicClientL1: { readContract } } as any,
     );
-    jest.spyOn(service as any, 'fetchActiveListings').mockResolvedValue(active);
+    if (active) jest.spyOn(service as any, 'fetchActiveListings').mockResolvedValue(active);
     return { service, apply, events, saved: () => saved, readContract };
   }
+
+  const emptyPage = () => Response.json({ listings: [], next: null });
+
+  it('removes the final listing and saves its activity once after two complete empty snapshots', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => emptyPage());
+    const { service, apply, events, saved } = setup(stored());
+
+    await service.sync();
+    expect(saved()?.txHash).toBe('0xorder1');
+    expect(apply).not.toHaveBeenCalled();
+
+    await service.sync();
+    await service.sync();
+    expect(saved()).toBeNull();
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith('0xitem1', '0xorder1', null, expect.objectContaining({
+      type: 'HashNoLongerForSale',
+    }));
+    expect(events.size).toBe(1);
+  });
+
+  it.each(['timeout', 'missing listings', 'malformed cursor', 'failed continuation'])(
+    'requires two fresh complete snapshots after %s',
+    async (failure) => {
+      const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => emptyPage());
+      const { service, apply, saved } = setup(stored());
+      await service.sync();
+
+      switch (failure) {
+        case 'timeout':
+          fetch.mockRejectedValueOnce(new DOMException('Request timed out', 'TimeoutError'));
+          break;
+        case 'missing listings':
+          fetch.mockResolvedValueOnce(Response.json({}));
+          break;
+        case 'malformed cursor':
+          fetch.mockResolvedValueOnce(Response.json({ listings: [], next: {} }));
+          break;
+        case 'failed continuation':
+          fetch.mockResolvedValueOnce(Response.json({ listings: [], next: 'page-two' }))
+            .mockResolvedValueOnce(new Response(null, { status: 503 }));
+          break;
+      }
+
+      await service.sync();
+      expect(saved()?.txHash).toBe('0xorder1');
+      await service.sync();
+      expect(apply).not.toHaveBeenCalled();
+
+      await service.sync();
+      expect(saved()).toBeNull();
+      expect(apply).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('starts confirmation over after the feed returns a listing again', async () => {
+    const { service, apply, saved } = setup(stored());
+    jest.spyOn(service as any, 'fetchActiveListings')
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([listing()])
+      .mockResolvedValue([]);
+
+    await service.sync();
+    await service.sync();
+    await service.sync();
+    expect(saved()?.txHash).toBe('0xorder1');
+    expect(apply).not.toHaveBeenCalled();
+
+    await service.sync();
+    expect(saved()).toBeNull();
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
 
   it('retries the same new offer when writing its history fails', async () => {
     const { service, apply, events, saved } = setup(null, [listing()]);

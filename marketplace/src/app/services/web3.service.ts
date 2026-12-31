@@ -549,9 +549,9 @@ export class Web3Service {
    * @returns Promise resolving to the transaction hash if successful
    * @throws Error if no items are selected
    */
-  async withdrawBatchHashes(hashIds: string[]): Promise<string | undefined> {
+  async withdrawBatchHashes(hashIds: string[], wallet?: WalletIntent): Promise<string | undefined> {
     if (!hashIds.length) throw new Error('No items selected');
-    return await this.writeMarketContract('withdrawBatchHashes', [hashIds]);
+    return await this.writeMarketContract('withdrawBatchHashes', [hashIds], undefined, wallet);
   }
 
   ////////////////////////////////////////////////////////
@@ -609,7 +609,7 @@ export class Web3Service {
    * the venue supports batches. All hashIds must be held by that venue for this wallet: Etch's
    * contract cannot check this itself, so callers only offer it for the item's previous owner.
    */
-  async withdrawFromVenue(venue: ExternalEscrowVenue, hashIds: string[]): Promise<string | undefined> {
+  async withdrawFromVenue(venue: ExternalEscrowVenue, hashIds: string[], wallet?: WalletIntent): Promise<string | undefined> {
     const escrow = this.requireEscrow(venue, 'canWithdraw');
     if (!hashIds.length) throw new Error('No items selected');
     if (hashIds.length > 1 && !escrow.canBatchWithdraw) throw new Error(`Withdraw from ${venue} one item at a time`);
@@ -618,21 +618,21 @@ export class Web3Service {
     switch (venue) {
       case 'etherphunks-market':
         return ids.length === 1
-          ? this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawPhunk', [ids[0]])
-          : this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawBatchPhunks', [ids]);
+          ? this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawPhunk', [ids[0]], undefined, wallet)
+          : this.writeVenueContract(escrow, etherPhunksMarketAbi, 'withdrawBatchPhunks', [ids], undefined, wallet);
       case 'floored-market':
         return ids.length === 1
-          ? this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawHash', [ids[0]])
-          : this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawBatchHashes', [ids]);
+          ? this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawHash', [ids[0]], undefined, wallet)
+          : this.writeVenueContract(escrow, flooredMarketAbi, 'withdrawBatchHashes', [ids], undefined, wallet);
       case 'etch-market':
         return ids.length === 1
-          ? this.writeVenueContract(escrow, etchMarketAbi, 'withdrawEthscription', [ids[0], BigInt(0), '0x'])
-          : this.writeVenueContract(escrow, etchMarketAbi, 'withdrawMultipleEthscriptions', [ids, BigInt(0), '0x']);
+          ? this.writeVenueContract(escrow, etchMarketAbi, 'withdrawEthscription', [ids[0], BigInt(0), '0x'], undefined, wallet)
+          : this.writeVenueContract(escrow, etchMarketAbi, 'withdrawMultipleEthscriptions', [ids, BigInt(0), '0x'], undefined, wallet);
       case 'ethscriptions-market':
         if (!(await this.isVenueWithdrawEnabled(venue))) throw new Error('Ethscriptions.com has withdrawals switched off');
-        return this.writeVenueContract(escrow, ethscriptionsMarketAbi, 'withdrawEthscription', [ids[0]]);
+        return this.writeVenueContract(escrow, ethscriptionsMarketAbi, 'withdrawEthscription', [ids[0]], undefined, wallet);
       case 'memescribe-market':
-        return this.writeVenueContract(escrow, memescribeMarketAbi, 'withdrawEthscription', [ids[0]]);
+        return this.writeVenueContract(escrow, memescribeMarketAbi, 'withdrawEthscription', [ids[0]], undefined, wallet);
       default:
         throw new Error(`Withdrawing from ${venue} is not supported`);
     }
@@ -1117,22 +1117,24 @@ export class Web3Service {
    * @returns Promise resolving to the transaction hash if successful
    * @throws Error if no item selected or no address provided
    */
-  async transferHash(hashId: string, toAddress: string): Promise<string | undefined> {
+  async transferHash(hashId: string, toAddress: string, intent?: WalletIntent): Promise<string | undefined> {
     if (!hashId) throw new Error('No item selected');
     if (!toAddress) throw new Error('No address provided');
 
-    await this.switchNetwork();
+    await this.prepareSigner(intent);
 
     const wallet = await getWalletClient(this.config);
+    if (intent) this.assertWallet(intent, wallet.account.address);
     let hash: `0x${string}`;
     try {
       const req = await wallet.prepareTransactionRequest({
         chain: wallet.chain,
-        account: getAccount(this.config).address as `0x${string}`,
+        account: wallet.account.address,
         to: toAddress as `0x${string}`,
         value: BigInt(0),
         data: hashId as `0x${string}`,
       });
+      if (intent) this.assertWallet(intent, wallet.account.address);
       hash = await wallet.sendTransaction(req);
     } catch (err) {
       // A plain transfer only reverts when the recipient runs code that refuses it
@@ -1335,7 +1337,7 @@ export class Web3Service {
     return call;
   }
 
-  private async fetchMultipleEscrowAndListing(rows: PurchaseRow[]) {
+  private async fetchMultipleEscrowAndListing(rows: EscrowPurchaseRow[]) {
     const contract = { address: marketAddress as `0x${string}`, abi: MingoMartMarketABI };
     const contracts = rows.flatMap(row => {
       const args = [row.seller as `0x${string}`, row.hashId as `0x${string}`] as const;

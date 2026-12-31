@@ -481,6 +481,15 @@ form {
       color: rgba(var(--background), 1);
     }
 
+    .custody-review-status {
+      font-size: .875rem;
+      line-height: 1.4;
+
+      p {
+        margin: .5rem 0 0;
+      }
+    }
+
     .description {
       font-size: .75rem;
       color: rgba(var(--text-color), .75);

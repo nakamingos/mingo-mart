@@ -316,12 +316,13 @@
       }
     </form>
   } @else if (isEscrowingBulk) {
-    <form [formGroup]="bulkActionsForm" class="escrow">
+    <form [formGroup]="bulkActionsForm" class="escrow" (ngSubmit)="submitBatchEscrow()">
       <div class="top-bar">
-        <h2 i18n>Bulk Escrow <span class="highlight">{{ bulkActionsForm.value.escrowItems?.length }}</span> items</h2>
+        <h2 i18n>Bulk Escrow <span class="highlight">{{ bulkActionsForm.value.escrowItems?.length }}</span> {{ bulkActionsForm.value.escrowItems?.length === 1 ? 'item' : 'items' }}</h2>
         @if (deselected.length) {
-          <div class="ineligible">{{ deselected.length }} Selected items are not eligible to be escrowed</div>
+          <div class="ineligible">{{ deselected.length }} selected {{ deselected.length === 1 ? 'item is' : 'items are' }} not eligible to be escrowed</div>
         }
+        <ng-container *ngTemplateOutlet="custodyReviewStatus"></ng-container>
       </div>
 
       <div class="image-grid-wrapper">
@@ -335,20 +336,21 @@
         }
       </div>
 
-      @if (bulkActionsForm.value.escrowItems?.length) {
-        <div class="form-actions">
-          <button type="reset" (click)="closeSlideout()">Cancel</button>
-          <button type="submit" (click)="submitBatchEscrow()" [class.disabled]="indexerIsBehind">Escrow All</button>
-        </div>
-      }
+      <div class="form-actions">
+        <button type="button" (click)="closeSlideout()">Cancel</button>
+        @if (bulkActionsForm.value.escrowItems?.length) {
+          <button type="submit" [disabled]="custodyChecking() || indexerIsBehind">Escrow All</button>
+        }
+      </div>
     </form>
   } @else if (isWithdrawingBulk) {
-    <form [formGroup]="bulkActionsForm" class="withdraw">
+    <form [formGroup]="bulkActionsForm" class="withdraw" (ngSubmit)="submitBatchWithdraw()">
       <div class="top-bar">
-        <h2 i18n>Bulk Withdraw <span class="highlight">{{ bulkActionsForm.value.withdrawItems?.length }}</span> items</h2>
+        <h2 i18n>Bulk Withdraw <span class="highlight">{{ bulkActionsForm.value.withdrawItems?.length }}</span> {{ bulkActionsForm.value.withdrawItems?.length === 1 ? 'item' : 'items' }}</h2>
         @if (deselected.length) {
-          <div class="ineligible">{{ deselected.length }} Selected items are not eligible to be withdrawn</div>
+          <div class="ineligible">{{ deselected.length }} selected {{ deselected.length === 1 ? 'item is' : 'items are' }} not eligible to be withdrawn</div>
         }
+        <ng-container *ngTemplateOutlet="custodyReviewStatus"></ng-container>
       </div>
 
       <div class="image-grid-wrapper">
@@ -362,12 +364,12 @@
         }
       </div>
 
-      @if (bulkActionsForm.value.withdrawItems?.length) {
-        <div class="form-actions">
-          <button type="reset" (click)="closeSlideout()">Cancel</button>
-          <button type="submit" (click)="submitBatchWithdraw()" [class.disabled]="indexerIsBehind">Withdraw All</button>
-        </div>
-      }
+      <div class="form-actions">
+        <button type="button" (click)="closeSlideout()">Cancel</button>
+        @if (bulkActionsForm.value.withdrawItems?.length) {
+          <button type="submit" [disabled]="custodyChecking() || indexerIsBehind">Withdraw All</button>
+        }
+      </div>
     </form>
   } @else if (isBuyingBulk) {
     <form class="buy" (ngSubmit)="submitBatchBuy()">
@@ -441,3 +443,29 @@
     </div>
   }
 </app-slideout>
+
+<ng-template #custodyReviewStatus>
+  @if (custodyRemoved().length || custodyChecking() || custodyError()) {
+    <div class="custody-review-status" role="status">
+      @if (custodyRemoved().length) {
+        <div class="ineligible">
+          Removed
+          @for (item of custodyRemoved(); track item.hashId; let last = $last) {
+            #{{ item.groupNumber ?? item.tokenId }}{{ last ? '' : ',' }}
+          }
+        </div>
+        @if (selectedMarketItemsFormArray.length) {
+          <p>Selection changed. Review the remaining items and submit again.</p>
+        } @else {
+          <p>None of the reviewed items are eligible anymore.</p>
+        }
+      }
+      @if (custodyError()) {
+        <p>{{ custodyError() }}</p>
+      }
+      @if (custodyChecking()) {
+        <p>Checking item eligibility…</p>
+      }
+    </div>
+  }
+</ng-template>

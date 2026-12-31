@@ -397,52 +397,101 @@ export class MarketComponent {
     this.selectedMarketItemsFormArray = this.bulkActionsForm.get('listingItems') as FormArray;
   }
 
-  /**
-   * Prepares the UI for bulk escrow of selected items
-   * Filters out items that are already in escrow or invalid, then sets up the form
-   */
-  async escrowSelected(): Promise<void> {
-    this.isEscrowingBulk = true;
-    this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+  private custodyReview: { action: 'escrow' | 'withdraw'; wallet: WalletIntent; items: MarketItem[]; route: ActivatedRoute['snapshot'] } | null = null;
+  custodyChecking = signal(false);
+  custodyError = signal('');
+  custodyRemoved = signal<MarketItem[]>([]);
 
-    const { inEscrow, notInEscrow, invalid } = await this.checkSelected();
-    this.deselected = [ ...inEscrow, ...invalid ];
-
-    const formArray = this.fb.array(notInEscrow.map((item: MarketItem) => this.fb.group({
-      tokenId: [item.tokenId],
-      hashId: [item.hashId],
-      slug: [item.slug],
-      sha: [item.sha],
-      listPrice: [''],
-    }))) as FormArray;
-
-    this.bulkActionsForm.setControl('escrowItems', formArray);
-    this.selectedMarketItemsFormArray = this.bulkActionsForm.get('escrowItems') as FormArray;
+  escrowSelected(): Promise<void> {
+    return this.openCustodyReview('escrow');
   }
 
-  /**
-   * Prepares the UI for bulk withdrawal of selected items
-   * Filters out items that are not in escrow, then sets up the form
-   */
-  async withdrawSelected(): Promise<void> {
-    this.isWithdrawingBulk = true;
-    this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+  withdrawSelected(): Promise<void> {
+    return this.openCustodyReview('withdraw');
+  }
 
-    const { inEscrow, notInEscrow, invalid, inVenueEscrow } = await this.checkSelected();
-    const venueWithdrawable = await this.filterVenueWithdrawable(inVenueEscrow);
-    const withdrawable = [...inEscrow, ...venueWithdrawable];
-    this.deselected = [...notInEscrow, ...invalid.filter((item) => !withdrawable.includes(item))];
+  private async eligibleCustodyItems(action: 'escrow' | 'withdraw', items: MarketItem[], address: string) {
+    const { inEscrow, notInEscrow, inVenueEscrow } = await this.checkSelected(false, items);
+    if (action === 'escrow') return notInEscrow.filter(item => item.owner.toLowerCase() === address && !item.isAuctioned);
+    return [
+      ...inEscrow.filter(item => item.prevOwner?.toLowerCase() === address),
+      ...await this.filterVenueWithdrawable(inVenueEscrow),
+    ];
+  }
 
-    const formArray = this.fb.array(withdrawable.map((item: MarketItem) => this.fb.group({
-      tokenId: [item.tokenId],
-      hashId: [item.hashId],
-      sha: [item.sha],
-      listing: [item.listing],
-      listPrice: [''],
+  private showCustodyItems(action: 'escrow' | 'withdraw', items: MarketItem[]) {
+    const formArray = this.fb.array(items.map(item => this.fb.group({
+      hashId: [item.hashId], sha: [item.sha],
     }))) as FormArray;
+    this.bulkActionsForm.setControl(action === 'escrow' ? 'escrowItems' : 'withdrawItems', formArray);
+    this.selectedMarketItemsFormArray = formArray;
+  }
 
-    this.bulkActionsForm.setControl('withdrawItems', formArray);
-    this.selectedMarketItemsFormArray = this.bulkActionsForm.get('withdrawItems') as FormArray;
+  private async openCustodyReview(action: 'escrow' | 'withdraw') {
+    if (this.custodyChecking()) return;
+    this.isEscrowingBulk = action === 'escrow';
+    this.isWithdrawingBulk = action === 'withdraw';
+    this.custodyError.set('');
+    this.custodyRemoved.set([]);
+    this.deselected = [];
+    this.showCustodyItems(action, []);
+    this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+    this.custodyChecking.set(true);
+    const route = this.route.snapshot;
+    try {
+      const review = { action, wallet: this.web3Svc.captureWallet(), items: [] as MarketItem[], route };
+      this.custodyReview = review;
+      const selected = Object.values(this.selected).map(item => ({ ...item }));
+      const items = await this.eligibleCustodyItems(action, selected, review.wallet.address);
+      if (this.custodyReview !== review || this.route.snapshot !== route) return;
+      this.web3Svc.assertWallet(review.wallet);
+      const eligible = new Set(items.map(item => item.hashId));
+      this.deselected = selected.filter(item => !eligible.has(item.hashId));
+      review.items = items;
+      this.showCustodyItems(action, items);
+    } catch (error) {
+      if (this.slideoutIsForCustody(action) && this.route.snapshot === route) {
+        this.custodyReview = null;
+        this.custodyError.set(txErrorMessage(error));
+      }
+    } finally {
+      this.custodyChecking.set(false);
+    }
+  }
+
+  private slideoutIsForCustody(action: 'escrow' | 'withdraw'): boolean {
+    return action === 'escrow' ? this.isEscrowingBulk : this.isWithdrawingBulk;
+  }
+
+  private async verifyCustodyReview(action: 'escrow' | 'withdraw') {
+    const review = this.custodyReview;
+    if (review?.action !== action || !review.items.length || this.custodyChecking()) return null;
+    this.custodyChecking.set(true);
+    this.custodyError.set('');
+    try {
+      this.web3Svc.assertWallet(review.wallet);
+      const eligible = await this.eligibleCustodyItems(action, review.items, review.wallet.address);
+      if (this.custodyReview !== review || this.route.snapshot !== review.route) return null;
+      this.web3Svc.assertWallet(review.wallet);
+      const eligibleHashes = new Set(eligible.map(item => item.hashId));
+      const removed = review.items.filter(item => !eligibleHashes.has(item.hashId));
+      if (removed.length) {
+        review.items = review.items.filter(item => eligibleHashes.has(item.hashId));
+        this.custodyRemoved.update(items => [...items, ...removed]);
+        this.showCustodyItems(action, review.items);
+        return null;
+      }
+      return review;
+    } catch (error) {
+      if (this.custodyReview === review) {
+        this.custodyReview = null;
+        this.showCustodyItems(action, []);
+        this.custodyError.set(txErrorMessage(error));
+      }
+      return null;
+    } finally {
+      this.custodyChecking.set(false);
+    }
   }
 
   async submitBatchTransfer(): Promise<void> {
@@ -661,18 +710,10 @@ export class MarketComponent {
    * Transfers items to the escrow contract address
    */
   async submitBatchEscrow(): Promise<void> {
-    if (!this.bulkActionsForm.value.escrowItems) return;
-
-    const { notInEscrow } = await this.checkSelected();
-
-    const selected: { [string: MarketItem['hashId']]: MarketItem } = {};
-    notInEscrow.forEach((item: MarketItem) => selected[item.hashId] = item);
-    this.selected = selected;
-
-    const hashIds = Object.values(selected).map((item: MarketItem) => item.hashId);
-    const hexString = Object.keys(selected).map(hashId => hashId?.substring(2)).join('');
-
-    const hex = `0x${hexString}`;
+    const review = await this.verifyCustodyReview('escrow');
+    if (!review || this.custodyReview !== review || this.route.snapshot !== review.route) return;
+    const hashIds = review.items.map(item => item.hashId);
+    const hex = `0x${hashIds.map(hash => hash.slice(2)).join('')}`;
 
     let notification: Notification = {
       id: this.utilSvc.createIdFromString('sendToEscrow' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
@@ -690,7 +731,7 @@ export class MarketComponent {
     try {
       if (!hashIds?.length || hex === '0x') throw new Error('Invalid selection');
 
-      const hash = await this.web3Svc.transferHash(hex, this.escrowAddress);
+      const hash = await this.web3Svc.transferHash(hex, this.escrowAddress, review.wallet);
       if (!hash) throw new Error('Transaction failed');
 
       notification = {
@@ -700,7 +741,8 @@ export class MarketComponent {
       };
       this.store.dispatch(upsertNotification({ notification }));
 
-      const receipt = await this.web3Svc.pollReceipt(hash!);
+      const receipt = await this.web3Svc.pollReceipt(hash);
+      if (receipt.status !== 'success') throw new Error('Escrow transfer reverted');
       notification = {
         ...notification,
         type: 'complete',
@@ -724,26 +766,18 @@ export class MarketComponent {
    * Withdraws items from the escrow contract back to the user's wallet
    */
   async submitBatchWithdraw(): Promise<void> {
-    if (!this.bulkActionsForm.value.withdrawItems) return;
-
-    const { inEscrow, inVenueEscrow } = await this.checkSelected();
-    const venueItems = await this.filterVenueWithdrawable(inVenueEscrow);
-
-    const selected: { [string: MarketItem['hashId']]: MarketItem } = {};
-    inEscrow.forEach((item: MarketItem) => selected[item.hashId] = item);
-    this.selected = selected;
-
-    // Other markets first: each needs its own transaction(s), sent from the user's wallet.
-    if (venueItems.length) {
-      this.closeSlideout();
-      await this.withdrawFromVenues(venueItems);
-      if (!inEscrow.length) {
-        this.clearSelectedAndClose();
-        return;
-      }
+    const review = await this.verifyCustodyReview('withdraw');
+    if (!review || this.custodyReview !== review || this.route.snapshot !== review.route) return;
+    const venueItems = review.items.filter(item => item.owner.toLowerCase() !== this.escrowAddress.toLowerCase());
+    const nativeItems = review.items.filter(item => item.owner.toLowerCase() === this.escrowAddress.toLowerCase());
+    const hashIds = nativeItems.map(item => item.hashId);
+    this.closeSlideout();
+    if (venueItems.length && !await this.withdrawFromVenues(venueItems, review.wallet, review.route)) return;
+    if (this.route.snapshot !== review.route) return;
+    if (!hashIds.length) {
+      this.clearSelectedAndClose();
+      return;
     }
-
-    const hashIds = Object.values(selected).map((item: MarketItem) => item.hashId);
 
     let notification: Notification = {
       id: this.utilSvc.createIdFromString('withdrawHash' + hashIds.map((hashId: string) => hashId.substring(2)).join('')),
@@ -756,12 +790,16 @@ export class MarketComponent {
     };
 
     this.store.dispatch(upsertNotification({ notification }));
-    this.closeSlideout();
 
     try {
-      if (!hashIds?.length) throw new Error('Invalid selection');
+      if (venueItems.length) {
+        const eligible = await this.eligibleCustodyItems('withdraw', nativeItems, review.wallet.address);
+        if (this.route.snapshot !== review.route || eligible.length !== nativeItems.length) {
+          throw new Error('Withdrawal eligibility changed. Review the remaining items again.');
+        }
+      }
 
-      const hash = await this.web3Svc.withdrawBatchHashes(Object.keys(selected));
+      const hash = await this.web3Svc.withdrawBatchHashes(hashIds, review.wallet);
       if (!hash) throw new Error('Transaction failed');
 
       notification = {
@@ -772,6 +810,7 @@ export class MarketComponent {
       this.store.dispatch(upsertNotification({ notification }));
 
       const receipt = await this.web3Svc.pollReceipt(hash!);
+      if (receipt.status !== 'success') throw new Error('Withdrawal reverted');
       notification = {
         ...notification,
         type: 'complete',
@@ -1026,6 +1065,9 @@ export class MarketComponent {
    * Called when the slideout is closed or actions are completed
    */
   resetState() {
+    this.custodyReview = null;
+    this.custodyRemoved.set([]);
+    this.custodyError.set('');
     this.buyGeneration++;
     this.buyPreview.set(null);
     this.buyError.set('');
@@ -1115,7 +1157,7 @@ export class MarketComponent {
    * Withdraws items from the other markets holding them: one transaction per market when it
    * supports batches, otherwise one per item.
    */
-  async withdrawFromVenues(items: MarketItem[]): Promise<void> {
+  private async withdrawFromVenues(items: MarketItem[], wallet: WalletIntent, route: ActivatedRoute['snapshot']): Promise<boolean> {
     const byVenue = new Map<ExternalEscrowVenue, MarketItem[]>();
     for (const item of items) {
       const escrow = getExternalEscrow(item.owner);
@@ -1129,6 +1171,7 @@ export class MarketComponent {
         : venueItems.map((item) => [item]);
 
       for (const group of groups) {
+        if (this.route.snapshot !== route) return false;
         const hashIds = group.map((item) => item.hashId);
         let notification: Notification = {
           id: this.utilSvc.createIdFromString('withdrawFromVenue' + venue + hashIds.map((hashId) => hashId.substring(2)).join('')),
@@ -1145,21 +1188,32 @@ export class MarketComponent {
         this.store.dispatch(upsertNotification({ notification }));
 
         try {
-          const hash = await this.web3Svc.withdrawFromVenue(venue, hashIds);
+          this.web3Svc.assertWallet(wallet);
+          const stillEligible = await this.eligibleCustodyItems('withdraw', group, wallet.address);
+          if (this.route.snapshot !== route || stillEligible.length !== group.length) {
+            throw new Error('Withdrawal eligibility changed. Review the remaining items again.');
+          }
+          const hash = await this.web3Svc.withdrawFromVenue(venue, hashIds, wallet);
           if (!hash) throw new Error('Transaction failed');
           notification = { ...notification, type: 'pending', hash };
           this.store.dispatch(upsertNotification({ notification }));
 
           const receipt = await this.web3Svc.pollReceipt(hash);
+          if (receipt.status !== 'success') throw new Error('Withdrawal reverted');
           notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
           this.store.dispatch(upsertNotification({ notification }));
+          if (this.route.snapshot !== route) return false;
+          this.selected = { ...this.selected };
+          for (const hashId of hashIds) delete this.selected[hashId];
         } catch (err) {
           console.log(err);
           notification = { ...notification, type: 'error', detail: err };
           this.store.dispatch(upsertNotification({ notification }));
+          return false;
         }
       }
     }
+    return true;
   }
 
   /**
